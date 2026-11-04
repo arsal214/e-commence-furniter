@@ -11,6 +11,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // A signed-in user who opens a guest-only page (e.g. /sell/signup) goes to their own home, not the storefront;
+        // a seller mid-sign-up lands on the step they stopped at.
+        $middleware->redirectUsersTo(fn ($request) => $request->user()?->homeUrl() ?? '/');
+        $middleware->redirectGuestsTo(fn ($request) => $request->is('admin', 'admin/*') ? route('admin.login') : route('login'));
         $middleware->alias([
             'admin'       => \App\Http\Middleware\AdminMiddleware::class,
             'seller'      => \App\Http\Middleware\SellerMiddleware::class,

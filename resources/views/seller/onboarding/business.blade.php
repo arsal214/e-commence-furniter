@@ -18,7 +18,7 @@
       </select>
       @error('business_type')<span class="err">{{ $message }}</span>@enderror
     </label>
-    <x-pg.field label="EIN" name="ein" :value="$seller->ein" hint="Format 12-3456789" inputmode="numeric" required />
+    <x-pg.field label="EIN" name="ein" :value="$seller->ein" hint="Format 12-3456789" inputmode="numeric" autocomplete="off" data-reveal required />
     <label class="pg-field {{ $errors->has('state') ? 'has-err' : '' }}">State of registration
       <select name="state" required>
         <option value="">Select…</option>
@@ -35,8 +35,10 @@
     <x-pg.field label="City" name="city" :value="$seller->city" autocomplete="address-level2" required />
     <x-pg.field label="ZIP code" name="zip" :value="$seller->zip" inputmode="numeric" autocomplete="postal-code" required />
   </div>
-  <x-pg.field label="Business registration certificate" name="certificate" type="file" accept=".pdf,.jpg,.jpeg,.png"
+  <x-pg.field label="Business registration certificate" name="certificate" type="file" accept=".pdf,.jpg,.jpeg,.png" :required="! $seller->documents->contains('type', 'registration')"
      hint="Articles of organization, certificate of formation or state business license · PDF, JPG or PNG up to 10 MB{{ $seller->documents->where('type','registration')->count() ? ' · already uploaded, choose a file only to replace it' : '' }}" />
+  <x-pg.field label="Proof of address" name="address_proof" type="file" accept=".pdf,.jpg,.jpeg,.png" :required="! $seller->documents->contains('type', 'address_proof')"
+     hint="A recent bank statement or utility bill showing your business name and address · PDF, JPG or PNG up to 10 MB{{ $seller->documents->where('type','address_proof')->count() ? ' · already uploaded, choose a file only to replace it' : '' }}" />
   <button class="pg-btn" type="submit">Continue</button>
 </form>
 @endsection

@@ -28,6 +28,12 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Store links for the footer app buttons; leave empty until the apps are published.
+    'apps' => [
+        'ios' => env('APP_STORE_URL'),
+        'android' => env('PLAY_STORE_URL'),
+    ],
+
     'stripe' => [
         'key'    => env('STRIPE_KEY'),
         'secret' => env('STRIPE_SECRET'),

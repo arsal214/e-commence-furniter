@@ -79,7 +79,7 @@ class SecurityHeaders
                 . "https://*.googletagmanager.com https://*.google-analytics.com "
                 . "https://*.facebook.net https://*.facebook.com "
                 . "https://*.tiktok.com https://*.tiktokw.us https://*.ibyteimg.com https://*.muscdn.com "
-                . "https://analytics.ahrefs.com https://js.stripe.com "
+                . "https://analytics.ahrefs.com https://*.stripe.com "
                 . "https://www.paypal.com https://www.paypalobjects.com https://www.sandbox.paypal.com "
                 . "https://*.clarity.ms",
             "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com",
@@ -93,10 +93,13 @@ class SecurityHeaders
                 . "https://www.google.com "
                 . "https://*.facebook.com https://*.facebook.net "
                 . "https://*.tiktok.com https://*.tiktokw.us https://*.ibyteimg.com https://*.muscdn.com "
-                . "https://analytics.ahrefs.com https://api.stripe.com "
+                . "https://analytics.ahrefs.com https://*.stripe.com https://*.stripe.network "
                 . "https://www.paypal.com https://www.paypalobjects.com https://www.sandbox.paypal.com "
-                . "https://*.clarity.ms",
-            "frame-src 'self' https://js.stripe.com https://hooks.stripe.com https://*.facebook.com "
+                . "https://*.clarity.ms "
+                // Meta Conversions API Gateway (injected by fbevents.js)
+                // shortcut: *.on.aws is broad, pin to the exact gateway host from Events Manager.
+                . "https://*.conversionsapigateway.com https://*.on.aws",
+            "frame-src 'self' https://*.stripe.com https://*.stripe.network https://*.facebook.com "
                 . "https://www.paypal.com https://www.sandbox.paypal.com",
         ];
 

@@ -62,7 +62,19 @@ it('signs a shopper in and sends them to their account, an admin to the admin', 
     $this->post('/login', ['email' => 'pat@example.com', 'password' => 'correct-horse-1'])->assertRedirect('/my-account');
     $this->assertAuthenticatedAs($u);
     auth()->logout();
-    $this->post('/login', ['email' => 'boss@example.com', 'password' => 'correct-horse-1'])->assertRedirect('/admin');
+    $this->post('/admin/login', ['email' => 'boss@example.com', 'password' => 'correct-horse-1'])->assertRedirect('/admin');
+});
+
+it('keeps admins off the shopper login and shoppers off the admin login', function () {
+    acUser(['email' => 'pat@example.com']);
+    acUser(['email' => 'boss@example.com', 'role' => 'admin']);
+
+    $this->post('/login', ['email' => 'boss@example.com', 'password' => 'correct-horse-1'])->assertSessionHasErrors('email');
+    $this->assertGuest();
+    $this->post('/admin/login', ['email' => 'pat@example.com', 'password' => 'correct-horse-1'])->assertSessionHasErrors('email');
+    $this->assertGuest();
+    $this->get('/admin/login')->assertOk();
+    $this->get('/admin')->assertRedirect(route('admin.login'));
 });
 
 it('refuses a wrong password with one message that does not say which part was wrong', function () {

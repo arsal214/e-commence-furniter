@@ -32,7 +32,7 @@ class OnboardingController extends Controller
             'last_name'  => 'required|string|max:60',
             'email'      => 'required|email:rfc|max:255|unique:users,email',
             'phone'      => ['required', 'regex:/^\+?1?[\s().-]*\d{3}[\s().-]*\d{3}[\s.-]*\d{4}$/'],
-            'password'   => ['required', Password::min(10)],
+            'password'   => ['required', Password::min(8)],
             'agree'      => 'accepted',
         ], [
             'phone.regex'  => 'Enter a US mobile number, e.g. (929) 469-9864.',
@@ -96,6 +96,19 @@ class OnboardingController extends Controller
         return back()->with('status', 'A new code is on its way.');
     }
 
+    /** Fix a typo'd address: only while unverified, then a fresh code goes to the new one. */
+    public function changeEmail(Request $request)
+    {
+        $user = $request->user();
+        abort_if($user->email_verified_at, 403);
+
+        $data = $request->validate(['email' => ['required', 'email:rfc', 'max:255', Rule::unique('users', 'email')->ignore($user->id)]]);
+        $user->forceFill(['email' => $data['email']])->save();
+        $this->codes->issue($user);
+
+        return redirect()->route('seller.verify')->with('status', 'We sent a new code to ' . $data['email'] . '.');
+    }
+
     // ── 3. plan ($19.99/month) ────────────────────────────────────────────────────
 
     public function plan(Request $request)
@@ -121,7 +134,7 @@ class OnboardingController extends Controller
         }
 
         try {
-            return redirect()->away($this->billing->subscribeUrl($seller));
+            return view('seller.onboarding.plan', ['seller' => $seller, 'clientSecret' => $this->billing->subscribeSecret($seller)]);
         } catch (\Throwable $e) {
             Log::error('Seller subscribe failed: ' . $e->getMessage());
 
@@ -184,6 +197,7 @@ class OnboardingController extends Controller
             'city'           => 'required|string|max:80',
             'zip'            => ['required', 'regex:/^\d{5}(-\d{4})?$/'],
             'certificate'    => [$seller->documents()->where('type', 'registration')->exists() ? 'nullable' : 'required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
+            'address_proof'  => [$seller->documents()->where('type', 'address_proof')->exists() ? 'nullable' : 'required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ], [
             'ein.regex' => 'EIN must look like 12-3456789.',
             'zip.regex' => 'Enter a 5-digit US ZIP code.',
@@ -202,6 +216,7 @@ class OnboardingController extends Controller
             'zip' => $data['zip'],
         ]);
         $this->storeDocument($seller, 'registration', $request->file('certificate'));
+        $this->storeDocument($seller, 'address_proof', $request->file('address_proof'));
         $seller->advanceTo('owner');
 
         return redirect()->route('seller.owner');
@@ -270,6 +285,41 @@ class OnboardingController extends Controller
         return view('seller.onboarding.bank');
     }
 
+    /** Step 1 of the bank picker: a Financial Connections session for the Stripe.js modal. */
+    public function bankPicker(Request $request)
+    {
+        if ($redirect = $this->gate($request, 'bank')) {
+            return $redirect;
+        }
+
+        try {
+            return response()->json(['clientSecret' => $this->billing->bankPickerSecret($request->user()->seller)]);
+        } catch (\Throwable $e) {
+            Log::error('Seller bank picker failed: ' . $e->getMessage());
+
+            return response()->json(['message' => 'We could not open the bank list. Please try again or enter your details manually.'], 502);
+        }
+    }
+
+    /** Step 2: the seller picked a bank in the modal; attach it as their payout account. */
+    public function bankAttach(Request $request)
+    {
+        if ($redirect = $this->gate($request, 'bank')) {
+            return $redirect;
+        }
+        $data = $request->validate(['token' => ['required', 'string', 'regex:/^btok_[A-Za-z0-9]+$/']]);
+
+        try {
+            $this->billing->attachBank($request->user()->seller, $data['token']);
+        } catch (\Throwable $e) {
+            Log::error('Seller bank attach failed: ' . $e->getMessage());
+
+            return response()->json(['message' => 'That bank could not be linked. Please try another or enter your details manually.'], 502);
+        }
+
+        return response()->json(['ok' => true]);
+    }
+
     public function bankStart(Request $request)
     {
         if ($redirect = $this->gate($request, 'bank')) {
@@ -277,7 +327,7 @@ class OnboardingController extends Controller
         }
 
         try {
-            return redirect()->away($this->billing->bankUrl($request->user()->seller));
+            return view('seller.onboarding.bank', ['clientSecret' => $this->billing->bankSecret($request->user()->seller)]);
         } catch (\Throwable $e) {
             Log::error('Seller bank link failed: ' . $e->getMessage());
 

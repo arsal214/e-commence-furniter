@@ -49,6 +49,7 @@ function soBusiness(array $over = []): array
         'business_name' => 'Harbor & Hide Goods LLC', 'store_name' => 'Harbor & Hide', 'business_type' => 'LLC', 'ein' => '58-2948163',
         'state' => 'GA', 'business_phone' => '(912) 555-0110', 'address' => '412 E Bay St', 'city' => 'Savannah', 'zip' => '31401',
         'certificate' => UploadedFile::fake()->create('cert.pdf', 200, 'application/pdf'),
+        'address_proof' => UploadedFile::fake()->create('bill.pdf', 100, 'application/pdf'),
     ];
 }
 
@@ -157,17 +158,17 @@ it('keeps guests out of every onboarding step', function () {
 
 // ── plan ─────────────────────────────────────────────────────────────────────────────
 
-it('sends the seller to Stripe Checkout to subscribe', function () {
-    $this->mock(SellerBilling::class)->shouldReceive('subscribeUrl')->once()->andReturn('https://checkout.stripe.test/s1');
+it('mounts embedded Stripe Checkout on the plan page to subscribe', function () {
+    $this->mock(SellerBilling::class)->shouldReceive('subscribeSecret')->once()->andReturn('cs_test_secret_1');
 
-    $this->actingAs(soSellerAt('plan'))->post('/sell/plan')->assertRedirect('https://checkout.stripe.test/s1');
+    $this->actingAs(soSellerAt('plan'))->post('/sell/plan')->assertOk()->assertSee('cs_test_secret_1', false);
 });
 
 it('does not advance when Stripe says the plan is unpaid, and shows a friendly error when Stripe is down', function () {
     $user = soSellerAt('plan');
     $this->mock(SellerBilling::class, function ($m) {
         $m->shouldReceive('confirmSubscription')->andReturn(false);
-        $m->shouldReceive('subscribeUrl')->andThrow(new RuntimeException('stripe down'));
+        $m->shouldReceive('subscribeSecret')->andThrow(new RuntimeException('stripe down'));
     });
 
     $this->actingAs($user)->get('/sell/plan/return?session_id=cs_x')->assertRedirect(route('seller.plan'))->assertSessionHas('error');
@@ -247,12 +248,12 @@ it('rejects an owner under 18, a bad SSN and a missing ID', function () {
 it('submits the application for review only after Stripe confirms the bank', function () {
     $user = soSellerAt('bank');
     $this->mock(SellerBilling::class, function ($m) {
-        $m->shouldReceive('bankUrl')->andReturn('https://connect.stripe.test/onb');
+        $m->shouldReceive('bankSecret')->andReturn('accsess_secret_1');
         $m->shouldReceive('bankReady')->once()->andReturn(false);
         $m->shouldReceive('bankReady')->once()->andReturn(true);
     });
 
-    $this->actingAs($user)->post('/sell/bank')->assertRedirect('https://connect.stripe.test/onb');
+    $this->actingAs($user)->post('/sell/bank')->assertOk()->assertSee('accsess_secret_1', false);
     $this->actingAs($user)->get('/sell/bank/return')->assertRedirect(route('seller.bank'))->assertSessionHas('error');
     expect($user->seller->fresh()->status)->toBe('draft');
 
@@ -276,4 +277,16 @@ it('renders every step on a phone-width page with no horizontal-scroll hazards',
     foreach (['plan', 'business', 'owner', 'bank'] as $step) {
         $this->actingAs(soSellerAt($step))->get("/sell/{$step}")->assertOk()->assertSee('width=device-width', false);
     }
+});
+
+it('opens the bank picker and attaches only a Stripe bank token', function () {
+    $user = soSellerAt('bank');
+    $this->mock(SellerBilling::class, function ($m) {
+        $m->shouldReceive('bankPickerSecret')->once()->andReturn('fcsess_client_secret_1');
+        $m->shouldReceive('attachBank')->once()->with(\Mockery::type(\App\Models\Seller::class), 'btok_abc123');
+    });
+
+    $this->actingAs($user)->postJson('/sell/bank/picker')->assertOk()->assertJson(['clientSecret' => 'fcsess_client_secret_1']);
+    $this->actingAs($user)->postJson('/sell/bank/attach', ['token' => 'acct_evil'])->assertStatus(422);
+    $this->actingAs($user)->postJson('/sell/bank/attach', ['token' => 'btok_abc123'])->assertOk()->assertJson(['ok' => true]);
 });

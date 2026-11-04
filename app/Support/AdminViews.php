@@ -89,9 +89,23 @@ class AdminViews
                 [$label, $bg, $fg] = self::SELLER_STATUS[$s->status] ?? self::SELLER_STATUS['draft'];
 
                 return ['name' => $s->store_name, 'owner' => $s->owner_name, 'city' => trim("{$s->city}, {$s->state}", ', '), 'type' => $s->business_type, 'date' => $s->submitted_at?->format('M j'),
-                    'docs' => $s->documents()->count() . ' of 4 documents', 'initial' => mb_substr($s->store_name ?: '?', 0, 1), 'href' => route('admin.sellers.show', $s), 'status' => $label, 'bg' => $bg, 'fg' => $fg];
+                    'docs' => $s->documents()->count() . ' of 5 documents', 'initial' => mb_substr($s->store_name ?: '?', 0, 1), 'href' => route('admin.sellers.show', $s), 'status' => $label, 'bg' => $bg, 'fg' => $fg];
             })->all(),
         ];
+    }
+
+    /** Live from Stripe; a Stripe outage must not break the approval page. */
+    protected static function bankLine(Seller $seller): string
+    {
+        if (! $seller->stripe_account_id) {
+            return 'Not connected';
+        }
+
+        try {
+            return app(\App\Services\SellerBilling::class)->bankSummary($seller);
+        } catch (\Throwable $e) {
+            return 'Connected through Stripe (details unavailable right now)';
+        }
     }
 
     public static function seller(Seller $seller): array
@@ -101,7 +115,7 @@ class AdminViews
         $checks = SellerController::checks($seller);
         $blockers = SellerController::blockers($seller);
         $mark = ['ok' => ['✓', '#15803D'], 'warn' => ['!', '#92400E'], 'fail' => ['✕', '#B91C1C']];
-        $docLabels = ['registration' => 'Registration certificate', 'id_front' => 'ID, front', 'id_back' => 'ID, back', 'ein_letter' => 'EIN letter (IRS CP 575)'];
+        $docLabels = ['registration' => 'Registration certificate', 'address_proof' => 'Proof of address (bank statement or utility bill)','id_front' => 'ID, front', 'id_back' => 'ID, back', 'ein_letter' => 'EIN certificate'];
 
         return ['app' => [
             'name' => $seller->store_name, 'status' => $label, 'bg' => $bg, 'fg' => $fg,
@@ -109,8 +123,8 @@ class AdminViews
                 'Store name' => $seller->store_name, 'Legal name' => $seller->business_name, 'Business type' => $seller->business_type, 'EIN' => $seller->ein, 'Registered in' => $seller->state,
                 'Business address' => trim("{$seller->address}, {$seller->city} {$seller->zip}", ', '), 'Business phone' => $seller->business_phone,
                 'Owner' => $seller->owner_name . ($seller->owner_title ? " ({$seller->owner_title})" : ''), 'Owner email' => $seller->owner_email, 'Owner phone' => $seller->owner_phone,
-                'Date of birth' => $seller->owner_dob, 'SSN (last 4)' => $seller->owner_ssn_last4, 'Home address' => $seller->owner_address, 'Account email' => $seller->user->email,
-                'Plan' => '$19.99/mo · ' . str_replace('_', ' ', $seller->subscription_status), 'Bank' => $seller->stripe_account_id ? 'Connected through Stripe' : 'Not connected',
+                'Date of birth' => $seller->owner_dob, 'SSN (last 4)' => $seller->owner_ssn_last4, 'Residential address' => $seller->owner_address, 'Account email' => $seller->user->email,
+                'Plan' => '$19.99/mo · ' . str_replace('_', ' ', $seller->subscription_status), 'Bank' => self::bankLine($seller),
                 'Applied' => $seller->submitted_at?->format('M j, Y'),
             ])->map(fn ($v, $k) => ['k' => $k, 'v' => $v ?: '—'])->values()->all(),
             'docs' => collect($docLabels)->map(function ($label, $type) use ($seller) {

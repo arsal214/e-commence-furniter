@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
 
 class SellerController extends Controller
 {
-    public const DOCUMENTS = ['registration', 'id_front', 'id_back', 'ein_letter'];
+    public const DOCUMENTS = ['registration', 'address_proof', 'id_front', 'id_back', 'ein_letter'];
     protected const WEBMAIL = ['gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'aol.com', 'icloud.com', 'mail.com', 'proton.me', 'protonmail.com'];
 
     public function index(Request $request)
@@ -107,7 +107,7 @@ class SellerController extends Controller
             [preg_match('/^\d{2}-\d{7}$/', (string) $seller->ein) && $seller->ein !== '00-0000000' ? 'ok' : 'fail', 'EIN format is valid'],
             [$dupe ? 'fail' : 'ok', $dupe ? 'Another seller already uses this EIN' : 'EIN is not used by another seller'],
             [in_array($domain, self::WEBMAIL, true) ? 'warn' : 'ok', in_array($domain, self::WEBMAIL, true) ? 'Owner email is a free webmail address' : 'Owner email is on a business domain'],
-            [$seller->documents->count() >= count(self::DOCUMENTS) ? 'ok' : 'fail', 'All four documents uploaded'],
+            [$seller->documents->count() >= count(self::DOCUMENTS) ? 'ok' : 'fail', 'All five documents uploaded'],
             [$seller->subscription_status === 'active' ? 'ok' : 'fail', '$19.99 plan is active'],
             [$seller->stripe_account_id ? 'ok' : 'fail', 'Bank connected through Stripe'],
         ];

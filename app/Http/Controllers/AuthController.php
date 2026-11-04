@@ -36,6 +36,15 @@ class AuthController extends Controller
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
             $request->session()->regenerate();
 
+            // Admins sign in at /admin/login only; here they get the same message as a wrong password.
+            if (Auth::user()->isAdmin()) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return back()->withErrors(['email' => 'The provided credentials do not match our records.'])->onlyInput('email');
+            }
+
             // Flow B: accounts created at guest checkout must set their own password
             // before anything else on their first sign-in.
             if (Auth::user()->must_reset_password) {
@@ -49,6 +58,33 @@ class AuthController extends Controller
         return back()->withErrors([
             'email' => 'The provided credentials do not match our records.',
         ])->onlyInput('email');
+    }
+
+    public function showAdminLogin()
+    {
+        if (Auth::check() && Auth::user()->isAdmin()) {
+            return redirect('/admin');
+        }
+
+        return view('auth.admin-login');
+    }
+
+    public function adminLogin(Request $request)
+    {
+        $credentials = $request->validate(['email' => ['required', 'email'], 'password' => ['required']]);
+
+        if (Auth::attempt($credentials) && Auth::user()->isAdmin()) {
+            $request->session()->regenerate();
+
+            return redirect()->intended('/admin');
+        }
+
+        // A valid non-admin login must not stay signed in from here.
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return back()->withErrors(['email' => 'The provided credentials do not match our records.'])->onlyInput('email');
     }
 
     public function showRegister()

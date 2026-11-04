@@ -46,6 +46,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'email_code_expires_at' => 'datetime',
             'password' => 'hashed',
             'must_reset_password' => 'boolean',
             'marketing_opt_out_at' => 'datetime',

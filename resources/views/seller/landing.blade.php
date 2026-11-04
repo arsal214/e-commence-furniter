@@ -10,7 +10,6 @@
     <p>0% commission. One flat plan of ${{ number_format($price, 2) }} a month. Daily payouts to your US bank for delivered orders.</p>
     <div class="pg-actions">
       <a class="pg-btn" href="{{ route('seller.signup') }}">Open your store</a>
-      <a class="pg-btn ghost" href="{{ route('seller.pricing') }}">See pricing</a>
     </div>
     <small>Billed monthly · cancel any time · US-registered businesses only</small>
   </div>

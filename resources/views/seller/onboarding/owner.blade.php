@@ -14,12 +14,12 @@
     <x-pg.field label="Email" name="owner_email" type="email" :value="$seller->owner_email ?? auth()->user()->email" required />
     <x-pg.field label="Phone" name="owner_phone" type="tel" :value="$seller->owner_phone" inputmode="tel" required />
     <x-pg.field label="Date of birth" name="owner_dob" type="date" :value="null" autocomplete="bday" required />
-    <x-pg.field label="SSN (last 4)" name="owner_ssn_last4" inputmode="numeric" maxlength="4" autocomplete="off" required />
+    <x-pg.field label="SSN (last 4)" name="owner_ssn_last4" inputmode="numeric" maxlength="4" autocomplete="off" data-reveal required />
   </div>
-  <x-pg.field label="Home address" name="owner_address" :value="$seller->owner_address" autocomplete="street-address" required />
+  <x-pg.field label="Residential address" name="owner_address" :value="$seller->owner_address" autocomplete="street-address" required />
   <x-pg.field label="Government photo ID, front" name="id_front" type="file" accept=".pdf,.jpg,.jpeg,.png" hint="Driver's license or passport · up to 10 MB{{ $has('id_front') }}" />
   <x-pg.field label="Government photo ID, back" name="id_back" type="file" accept=".pdf,.jpg,.jpeg,.png" hint="Up to 10 MB{{ $has('id_back') }}" />
-  <x-pg.field label="EIN letter (IRS CP 575)" name="ein_letter" type="file" accept=".pdf,.jpg,.jpeg,.png" hint="Up to 10 MB{{ $has('ein_letter') }}" />
+  <x-pg.field label="EIN certificate" name="ein_letter" type="file" accept=".pdf,.jpg,.jpeg,.png" hint="Up to 10 MB{{ $has('ein_letter') }}" />
   <button class="pg-btn" type="submit">Continue</button>
 </form>
 @endsection

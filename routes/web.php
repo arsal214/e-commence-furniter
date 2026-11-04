@@ -21,6 +21,9 @@ Route::post('/login',   [AuthController::class, 'login']);
 Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
 Route::post('/register',[AuthController::class, 'register']);
 Route::post('/logout',  [AuthController::class, 'logout'])->name('logout');
+// The only way into the admin: /admin/login. The shopper/seller /login refuses admin accounts.
+Route::get('/admin/login',  [AuthController::class, 'showAdminLogin'])->name('admin.login');
+Route::post('/admin/login', [AuthController::class, 'adminLogin'])->middleware('throttle:10,1,admin-login');
 
 Route::get('/forgot-password',  [HomeController::class, 'forgerPassword'])->name('password.request');
 Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->name('password.email');
@@ -47,6 +50,7 @@ Route::prefix('sell')->group(function () {
         Route::get('verify', [$c, 'verifyForm'])->name('seller.verify');
         Route::post('verify', [$c, 'verify'])->middleware('throttle:10,1,sell-verify')->name('seller.verify.check');
         Route::post('verify/resend', [$c, 'resend'])->middleware('throttle:3,1,sell-resend')->name('seller.verify.resend');
+        Route::post('verify/email', [$c, 'changeEmail'])->middleware('throttle:3,1,sell-change-email')->name('seller.verify.email');
         Route::get('plan', [$c, 'plan'])->name('seller.plan');
         Route::post('plan', [$c, 'subscribe'])->middleware('throttle:10,1,sell-plan')->name('seller.plan.subscribe');
         Route::get('plan/return', [$c, 'planReturn'])->name('seller.plan.return');
@@ -56,6 +60,8 @@ Route::prefix('sell')->group(function () {
         Route::post('owner', [$c, 'owner'])->name('seller.owner.save');
         Route::get('bank', [$c, 'bank'])->name('seller.bank');
         Route::post('bank', [$c, 'bankStart'])->middleware('throttle:10,1,sell-bank')->name('seller.bank.start');
+        Route::post('bank/picker', [$c, 'bankPicker'])->middleware('throttle:10,1,sell-bank-picker')->name('seller.bank.picker');
+        Route::post('bank/attach', [$c, 'bankAttach'])->middleware('throttle:10,1,sell-bank-attach')->name('seller.bank.attach');
         Route::get('bank/return', [$c, 'bankReturn'])->name('seller.bank.return');
         Route::get('review', [$c, 'review'])->name('seller.review');
     });

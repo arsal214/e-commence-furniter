@@ -3,7 +3,6 @@
 
 @section('content')
 <h1>Create your seller account</h1>
-<p class="pg-muted">You'll verify your email, choose the plan, then add your business and bank details. No commission on your sales, just $19.99 a month.</p>
 
 <form method="POST" action="{{ route('seller.signup.store') }}" data-once style="display:flex;flex-direction:column;gap:14px">
   @csrf
@@ -13,11 +12,11 @@
   </div>
   <x-pg.field label="Business email" name="email" type="email" autocomplete="email" required />
   <x-pg.field label="Mobile phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" hint="US numbers only" required />
-  <x-pg.field label="Password" name="password" type="password" autocomplete="new-password" hint="At least 10 characters" required />
+  <x-pg.field label="Password" name="password" type="password" autocomplete="new-password" hint="At least 8 characters" required />
 
   <label style="display:flex;gap:10px;font-size:13px;line-height:1.5;align-items:flex-start">
     <input type="checkbox" name="agree" value="1" required style="margin-top:3px;width:18px;height:18px">
-    <span>I agree to the Seller Agreement, the Prohibited Items policy and the Privacy Policy.</span>
+    <span>I agree to the <a href="{{ url('/seller-agreement') }}" target="_blank" rel="noopener">Seller Agreement</a>, the <a href="{{ url('/prohibited-items') }}" target="_blank" rel="noopener">Prohibited Items policy</a> and the <a href="{{ route('privacy-policy') }}" target="_blank" rel="noopener">Privacy Policy</a>.</span>
   </label>
   @error('agree')<span class="pg-err">{{ $message }}</span>@enderror
 

@@ -12,7 +12,7 @@ class AdminMiddleware
     public function handle(Request $request, Closure $next): Response
     {
         if (!Auth::check() || !Auth::user()->isAdmin()) {
-            return redirect()->route('login')->with('error', 'Access denied. Admin only.');
+            return redirect()->route('admin.login');
         }
         return $next($request);
     }

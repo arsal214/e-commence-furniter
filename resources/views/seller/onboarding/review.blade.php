@@ -10,7 +10,7 @@
   @foreach([
     'Email verified' => true,
     'Seller plan, $19.99/month' => $seller->subscription_status === 'active',
-    'Business details and registration certificate' => $seller->documents->contains('type', 'registration'),
+    'Business details, registration certificate and proof of address' => $seller->documents->contains('type', 'registration') && $seller->documents->contains('type', 'address_proof'),
     'Owner details and ID' => $seller->documents->contains('type', 'id_front'),
     'Bank account' => (bool) $seller->stripe_account_id,
   ] as $label => $ok)

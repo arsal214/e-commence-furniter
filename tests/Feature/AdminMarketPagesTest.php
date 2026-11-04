@@ -47,9 +47,9 @@ it('keeps every marketplace admin page behind the admin login', function () {
     $pages = ['/admin', '/admin/disputes', '/admin/payouts', '/admin/subscriptions', '/admin/marketing', '/admin/reports'];
 
     foreach ([null, User::factory()->create(), Seller::first()->user] as $who) {
-        foreach ($pages as $u) { ($who ? $this->actingAs($who) : $this)->get($u)->assertRedirect(route('login')); }
-        ($who ? $this->actingAs($who) : $this)->post("/admin/disputes/{$d->id}", ['action' => 'refund'])->assertRedirect(route('login'));
-        ($who ? $this->actingAs($who) : $this)->post("/admin/marketing/banners/{$slider->id}")->assertRedirect(route('login'));
+        foreach ($pages as $u) { ($who ? $this->actingAs($who) : $this)->get($u)->assertRedirect(route('admin.login')); }
+        ($who ? $this->actingAs($who) : $this)->post("/admin/disputes/{$d->id}", ['action' => 'refund'])->assertRedirect(route('admin.login'));
+        ($who ? $this->actingAs($who) : $this)->post("/admin/marketing/banners/{$slider->id}")->assertRedirect(route('admin.login'));
     }
     expect($d->fresh()->status)->toBe('open')->and($slider->fresh()->is_active)->toBeTrue();
 });

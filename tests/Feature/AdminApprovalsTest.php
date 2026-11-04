@@ -39,7 +39,7 @@ function aaApplicant(array $over = [], bool $complete = true): Seller
         'subscription_status' => $complete ? 'active' : 'none', 'stripe_account_id' => $complete ? 'acct_1' : null,
     ]);
     if ($complete) {
-        foreach (['registration', 'id_front', 'id_back', 'ein_letter'] as $type) {
+        foreach (['registration', 'address_proof', 'id_front', 'id_back', 'ein_letter'] as $type) {
             Storage::disk('local')->put("seller-documents/{$seller->id}/{$type}.pdf", 'PDFDATA');
             $seller->documents()->create(['type' => $type, 'path' => "seller-documents/{$seller->id}/{$type}.pdf"]);
         }
@@ -65,8 +65,8 @@ it('keeps guests, shoppers and sellers out of every approval screen', function (
              'post' => ["/admin/sellers/{$s->id}/decision", "/admin/moderation/{$p->id}"]];
 
     foreach ([null, User::factory()->create(), $s->user] as $who) {
-        foreach ($urls['get'] as $u) { ($who ? $this->actingAs($who) : $this)->get($u)->assertRedirect(route('login')); }
-        foreach ($urls['post'] as $u) { ($who ? $this->actingAs($who) : $this)->post($u, ['action' => 'approve'])->assertRedirect(route('login')); }
+        foreach ($urls['get'] as $u) { ($who ? $this->actingAs($who) : $this)->get($u)->assertRedirect(route('admin.login')); }
+        foreach ($urls['post'] as $u) { ($who ? $this->actingAs($who) : $this)->post($u, ['action' => 'approve'])->assertRedirect(route('admin.login')); }
     }
     expect($s->fresh()->status)->toBe('in_review')->and($p->fresh()->moderation_status)->toBe('pending');
 });
@@ -172,7 +172,7 @@ it('serves documents to an admin only, inline, never cached, and 404s for anythi
     $this->get("/admin/sellers/{$s->id}/documents/passwd")->assertNotFound();
     $this->get("/admin/sellers/{$s->id}/documents/..%2F..%2F.env")->assertNotFound();
 
-    $this->actingAs($s->user)->get("/admin/sellers/{$s->id}/documents/registration")->assertRedirect(route('login'));
+    $this->actingAs($s->user)->get("/admin/sellers/{$s->id}/documents/registration")->assertRedirect(route('admin.login'));
     expect(Storage::disk('public')->allFiles())->toBe([]);
 });
 

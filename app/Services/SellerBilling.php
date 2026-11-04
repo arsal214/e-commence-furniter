@@ -21,14 +21,26 @@ class SellerBilling
         return new StripeClient(config('services.stripe.secret'));
     }
 
-    /** Stripe Checkout URL for the $19.99/month seller plan. */
-    public function subscribeUrl(Seller $seller): string
+    /** The $19.99/month plan's price id: found by lookup key on this Stripe account, created the first time it is missing. */
+    protected function planPriceId(StripeClient $stripe): string
     {
-        if (! config('services.stripe.seller_price_id')) {
-            throw new \RuntimeException('STRIPE_SELLER_PRICE_ID is not set.');
+        $found = $stripe->prices->all(['lookup_keys' => ['seller_plan_monthly'], 'active' => true, 'limit' => 1])->data;
+        if ($found) {
+            return $found[0]->id;
         }
 
+        return $stripe->prices->create([
+            'unit_amount' => 1999, 'currency' => 'usd', 'recurring' => ['interval' => 'month'],
+            'lookup_key' => 'seller_plan_monthly', 'transfer_lookup_key' => true,
+            'product_data' => ['name' => 'Seller plan'],
+        ])->id;
+    }
+
+    /** Client secret that mounts Stripe's embedded Checkout for the $19.99/month seller plan on our own page. */
+    public function subscribeSecret(Seller $seller): string
+    {
         $stripe = $this->stripe();
+        $priceId = config('services.stripe.seller_price_id') ?: $this->planPriceId($stripe);
         if (! $seller->stripe_customer_id) {
             $customer = $stripe->customers->create(['email' => $seller->user->email, 'name' => $seller->user->name, 'metadata' => ['seller_id' => $seller->id]]);
             $seller->update(['stripe_customer_id' => $customer->id]);
@@ -38,13 +50,13 @@ class SellerBilling
             'mode' => 'subscription',
             'customer' => $seller->stripe_customer_id,
             'client_reference_id' => (string) $seller->id,
-            'line_items' => [['price' => config('services.stripe.seller_price_id'), 'quantity' => 1]],
-            'success_url' => route('seller.plan.return') . '?session_id={CHECKOUT_SESSION_ID}',
-            'cancel_url' => route('seller.plan'),
+            'line_items' => [['price' => $priceId, 'quantity' => 1]],
+            'ui_mode' => 'embedded',
+            'return_url' => route('seller.plan.return') . '?session_id={CHECKOUT_SESSION_ID}',
             'subscription_data' => ['metadata' => ['seller_id' => $seller->id]],
         ]);
 
-        return $session->url;
+        return $session->client_secret;
     }
 
     /** True when the Checkout session belongs to this seller and the subscription is paid. */
@@ -65,28 +77,63 @@ class SellerBilling
         return true;
     }
 
-    /** Stripe-hosted page where the seller adds their US bank and verifies identity. */
-    public function bankUrl(Seller $seller): string
+    protected function ensureAccount(Seller $seller): void
     {
-        $stripe = $this->stripe();
-
-        if (! $seller->stripe_account_id) {
-            $account = $stripe->accounts->create([
-                'type' => 'express',
-                'country' => 'US',
-                'email' => $seller->user->email,
-                'capabilities' => ['transfers' => ['requested' => true]],
-                'metadata' => ['seller_id' => $seller->id],
-            ]);
-            $seller->update(['stripe_account_id' => $account->id]);
+        if ($seller->stripe_account_id) {
+            return;
         }
 
-        return $stripe->accountLinks->create([
+        $account = $this->stripe()->accounts->create([
+            'type' => 'express',
+            'country' => 'US',
+            'email' => $seller->user->email,
+            'capabilities' => ['card_payments' => ['requested' => true], 'transfers' => ['requested' => true]],
+            'metadata' => ['seller_id' => $seller->id],
+        ]);
+        $seller->update(['stripe_account_id' => $account->id]);
+    }
+
+    /** Client secret for Stripe's bank picker (search Chase, Bank of America, ...) that links the seller's own bank. */
+    public function bankPickerSecret(Seller $seller): string
+    {
+        $this->ensureAccount($seller);
+
+        return $this->stripe()->financialConnections->sessions->create([
+            'account_holder' => ['type' => 'account', 'account' => $seller->stripe_account_id],
+            'permissions' => ['payment_method'],
+            'filters' => ['countries' => ['US']],
+        ])->client_secret;
+    }
+
+    /** Makes the bank the seller picked their payout account. $token is the btok_ id Stripe.js returned. */
+    public function attachBank(Seller $seller, string $token): void
+    {
+        $this->stripe()->accounts->createExternalAccount($seller->stripe_account_id, ['external_account' => $token, 'default_for_currency' => true]);
+    }
+
+    /** Client secret that mounts Stripe's embedded onboarding (US bank and identity) on our own page. */
+    public function bankSecret(Seller $seller): string
+    {
+        $this->ensureAccount($seller);
+
+        return $this->stripe()->accountSessions->create([
             'account' => $seller->stripe_account_id,
-            'type' => 'account_onboarding',
-            'refresh_url' => route('seller.bank'),
-            'return_url' => route('seller.bank.return'),
-        ])->url;
+            'components' => ['account_onboarding' => ['enabled' => true]],
+        ])->client_secret;
+    }
+
+    /** What the seller added on Stripe, for the admin to see. We never store account numbers; Stripe keeps the full number. */
+    public function bankSummary(Seller $seller): string
+    {
+        $a = $this->stripe()->accounts->retrieve($seller->stripe_account_id, ['expand' => ['external_accounts']]);
+        $bank = $a->external_accounts->data[0] ?? null;
+        if (! $bank) {
+            return 'Stripe account created, but no bank added yet';
+        }
+
+        return trim(($bank->bank_name ?: 'Bank') . ' · account ending ' . $bank->last4 . ' · routing ' . $bank->routing_number
+            . ' · ' . $bank->status . ($a->payouts_enabled ? ' · payouts enabled' : ' · payouts not enabled yet')
+            . ($a->requirements->currently_due ? ' · Stripe still needs: ' . implode(', ', $a->requirements->currently_due) : ''));
     }
 
     /** Takes dollars off the next invoice (a negative customer balance Stripe applies automatically). */
