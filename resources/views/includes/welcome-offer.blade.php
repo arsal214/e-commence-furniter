@@ -2,30 +2,33 @@
      expiry and the discount (WelcomeOfferService). Loads after the page has painted and
      renders nothing unless /welcome/status says an offer is live for this visitor. --}}
 <style>
-    .pgw-bar{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px 44px 10px 16px;background:#172430;color:#fff;font-size:14px;line-height:1.35}
+    .pgw-bar{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px 44px 10px 16px;background:#111827;color:#fff;font-size:14px;line-height:1.35;font-family:inherit;border-top:2px solid #EA580C}
     .pgw-bar[hidden],.pgw-modal[hidden],.pgw-cart[hidden],.pgw-pline[hidden]{display:none}
-    .pgw-bar button.pgw-cta{background:#bb976d;color:#fff;border:0;border-radius:8px;padding:8px 16px;font-weight:700;cursor:pointer}
+    .pgw-bar button.pgw-cta{background:#EA580C;color:#111827;border:0;border-radius:999px;padding:9px 20px;font-weight:800;cursor:pointer;transition:background .15s}
+    .pgw-bar button.pgw-cta:hover{background:#FB923C}
     .pgw-bar .pgw-x{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;color:#fff;font-size:22px;line-height:1;padding:8px;cursor:pointer}
     .pgw-count{font-variant-numeric:tabular-nums;font-weight:700}
     body.pgw-has-bar #back-to-top{bottom:4.75rem !important}   /* keep the back-to-top button clear of the bar */
     .pgw-modal{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px}
-    .pgw-scrim{position:absolute;inset:0;background:rgba(15,23,32,.6)}
-    .pgw-box{position:relative;background:#fff;color:#172430;border-radius:14px;max-width:440px;width:100%;padding:28px 24px;max-height:92vh;overflow:auto}
-    .pgw-box h2{margin:0 0 6px;font-size:22px}
-    .pgw-close{position:absolute;right:10px;top:10px;background:none;border:0;font-size:26px;line-height:1;padding:8px;cursor:pointer;color:#172430}
+    .pgw-scrim{position:absolute;inset:0;background:rgba(17,24,39,.6)}
+    .pgw-box{position:relative;background:#fff;color:#111827;border-radius:22px;max-width:440px;width:100%;padding:32px 28px;box-shadow:0 24px 60px rgba(17,24,39,.35);max-height:92vh;overflow:auto}
+    .pgw-box h2{margin:0 0 6px;font-size:24px;font-weight:800;letter-spacing:-.02em}
+    .pgw-close{position:absolute;right:10px;top:10px;background:none;border:0;font-size:26px;line-height:1;padding:8px;cursor:pointer;color:#111827}
     .pgw-tickets{list-style:none;margin:16px 0;padding:0;display:grid;gap:8px}
-    .pgw-tickets li{border:2px dashed #bb976d;border-radius:10px;padding:10px 14px;font-weight:700;background:#faf5ee}
-    .pgw-box input[type=email]{width:100%;border:1px solid #d5dbe0;border-radius:8px;padding:11px 12px;font-size:16px}
-    .pgw-box .pgw-go{width:100%;margin-top:10px;background:#bb976d;color:#fff;border:0;border-radius:8px;padding:12px;font-weight:700;font-size:16px;cursor:pointer}
+    .pgw-tickets li{border:1.5px dashed #EA580C;border-radius:14px;padding:11px 16px;font-weight:700;background:#FFF7ED;color:#C2410C}
+    .pgw-box input[type=email]{width:100%;border:1px solid #D1D5DB;border-radius:999px;padding:12px 18px;font-size:16px;outline:0}
+    .pgw-box input[type=email]:focus{border-color:#EA580C;box-shadow:0 0 0 3px rgba(234,88,12,.18)}
+    .pgw-box .pgw-go{width:100%;margin-top:10px;background:#C2410C;color:#fff;border:0;border-radius:999px;padding:13px;font-weight:800;font-size:16px;cursor:pointer;transition:background .15s}
+    .pgw-box .pgw-go:hover{background:#9A3412}
     .pgw-box .pgw-go[disabled]{opacity:.6;cursor:wait}
-    .pgw-sms{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:12px;color:#556270}
+    .pgw-sms{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:12px;color:#4B5563}
     .pgw-err{color:#b42318;font-size:13px;margin-top:8px}
-    .pgw-fine{font-size:12px;color:#6b7680;margin-top:10px}
-    .pgw-cart{border:1px solid #e5d9c8;background:#faf5ee;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
-    .pgw-track{height:6px;background:#eadfce;border-radius:99px;margin-top:8px;overflow:hidden}
-    .pgw-track i{display:block;height:100%;background:#bb976d}
-    .pgw-pline{margin:10px 0;padding:10px 12px;border:1px dashed #bb976d;border-radius:10px;background:#faf5ee;font-size:14px}
-    .pgw-pline button{background:none;border:0;color:#8a6a40;font-weight:700;text-decoration:underline;cursor:pointer;padding:0 0 0 6px}
+    .pgw-fine{font-size:12px;color:#6B7280;margin-top:10px}
+    .pgw-cart{border:1px solid #FED7AA;background:#FFF7ED;border-radius:14px;padding:10px 14px;margin-bottom:12px;font-size:14px}
+    .pgw-track{height:6px;background:#FFEDD5;border-radius:99px;margin-top:8px;overflow:hidden}
+    .pgw-track i{display:block;height:100%;background:#EA580C}
+    .pgw-pline{margin:10px 0;padding:10px 12px;border:1px dashed #EA580C;border-radius:14px;background:#FFF7ED;font-size:14px}
+    .pgw-pline button{background:none;border:0;color:#C2410C;font-weight:700;text-decoration:underline;cursor:pointer;padding:0 0 0 6px}
 </style>
 
 {{-- data-autopen: milliseconds after load before the offer opens by itself. Product pages open it for every new visitor (once per session); other pages wait for Unlock, scroll depth or exit intent. --}}

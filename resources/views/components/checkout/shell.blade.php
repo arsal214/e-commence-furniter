@@ -15,7 +15,7 @@
 @push('styles')
 <style>
 /* ── Checkout (co-) ────────────────────────────────────────────
-   Gold #EA580C is an accent tone only — it fails 4.5:1 on white,
+   Orange #EA580C is an accent tone only — it fails 4.5:1 on white,
    so link/label text uses the darker --co-gold-ink. */
 .co {
     --co-gold:      #EA580C;
@@ -37,15 +37,15 @@
     color: var(--co-text);
 }
 .dark .co {
-    --co-surface: rgba(23, 36, 48, .5);
-    --co-bg:      #0a0806;
-    --co-border:  rgba(212, 169, 106, .2);
-    --co-text:    #f3ede4;
-    --co-muted:   #a89f93;
+    --co-surface: rgba(17, 24, 39, .5);
+    --co-bg:      #0F172A;
+    --co-border:  rgba(251, 146, 60, .2);
+    --co-text:    #F3F4F6;
+    --co-muted:   #9CA3AF;
     --co-danger:  #ff9c94;
     --co-success: #6ee7a8;
     --co-gold-ink:#FB923C;
-    --co-field:   rgba(10, 8, 6, .4);
+    --co-field:   rgba(15, 23, 42, .4);
 }
 
 .co__wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
@@ -69,7 +69,7 @@
     background: var(--co-surface);
     color: var(--co-muted);
 }
-.co-step--done .co-step__dot    { background: var(--co-gold); border-color: var(--co-gold); color: #0a0806; }
+.co-step--done .co-step__dot    { background: var(--co-gold); border-color: var(--co-gold); color: #0F172A; }
 .co-step--done                  { color: var(--co-gold-ink); }
 .co-step--current .co-step__dot { border-color: var(--co-gold); color: var(--co-gold-ink); box-shadow: 0 0 0 4px rgba(234,88,12, .16); }
 .co-step--current               { color: var(--co-text); }
@@ -184,7 +184,7 @@
     box-shadow: 0 12px 32px -8px rgba(31, 26, 21, .22);
     overflow: hidden;
 }
-.dark .co-combo__panel { background: #14100c; border-color: rgba(212, 169, 106, .28); }
+.dark .co-combo__panel { background: #14100c; border-color: rgba(251, 146, 60, .28); }
 .co-combo__panel[hidden] { display: none; }
 
 .co-combo__list {
@@ -243,7 +243,7 @@
     min-width: 21px; height: 21px; padding: 0 5px;
     display: grid; place-items: center;
     border-radius: 100px;
-    background: var(--co-gold); color: #0a0806;
+    background: var(--co-gold); color: #0F172A;
     font-size: 11px; font-weight: 700;
     font-variant-numeric: tabular-nums;
     border: 2px solid var(--co-surface);
@@ -313,7 +313,7 @@
     background: var(--co-field);
     transition: background .2s ease, border-color .2s ease;
 }
-.co-check__box svg { opacity: 0; transform: scale(.6); transition: opacity .18s ease, transform .18s cubic-bezier(.34, 1.56, .64, 1); color: #0a0806; }
+.co-check__box svg { opacity: 0; transform: scale(.6); transition: opacity .18s ease, transform .18s cubic-bezier(.34, 1.56, .64, 1); color: #0F172A; }
 .co-check__input:checked + .co-check__box { background: var(--co-gold); border-color: var(--co-gold); }
 .co-check__input:checked + .co-check__box svg { opacity: 1; transform: scale(1); }
 .co-check__input:focus-visible + .co-check__box { outline: 2px solid var(--co-gold); outline-offset: 2px; }
@@ -517,7 +517,7 @@
 .co-modal[hidden] { display: none; }
 .co-modal__scrim {
     position: absolute; inset: 0;
-    background: rgba(10, 8, 6, .62);          /* strong enough to isolate the dialog */
+    background: rgba(15, 23, 42, .62);          /* strong enough to isolate the dialog */
     -webkit-backdrop-filter: blur(3px);
     backdrop-filter: blur(3px);
 }
@@ -529,7 +529,7 @@
     border-radius: 20px;
     padding: 30px 26px 26px;
     text-align: center;
-    box-shadow: 0 30px 70px -20px rgba(10, 8, 6, .5);
+    box-shadow: 0 30px 70px -20px rgba(15, 23, 42, .5);
     animation: co-pop .25s cubic-bezier(.22, 1, .36, 1) both;
 }
 @keyframes co-pop { from { opacity: 0; transform: scale(.95) translateY(8px); } to { opacity: 1; transform: none; } }

@@ -13,13 +13,13 @@
      * Optional: $eyebrow, $heading, $ctaLabel, $ctaUrl, $promoCode, $promoNote,
      *           $unsubscribeUrl, $plainText
      */
-    $gold     = '#BB976D'; // brand gold — fills and text on dark only
-    $goldText = '#8A6A3F'; // AA-safe gold for text on light backgrounds
+    $gold     = '#EA580C'; // brand gold — fills and text on dark only
+    $goldText = '#C2410C'; // AA-safe gold for text on light backgrounds
     $ink      = '#1A1A1A';
     $body     = '#3D3A36';
-    $muted    = '#6B6560';
-    $line     = '#E8E1D7';
-    $warm     = '#FAF7F3';
+    $muted    = '#6B7280';
+    $line     = '#E5E7EB';
+    $warm     = '#F9FAFB';
 
     $preheader   = \Illuminate\Support\Str::limit($plainText ?? '', 140);
     $hasHeadline = filled($eyebrow ?? null) || filled($heading ?? null);
@@ -81,15 +81,15 @@
         }
     </style>
 </head>
-<body style="margin:0; padding:0; background-color:#F4F0EA;">
+<body style="margin:0; padding:0; background-color:#F3F4F6;">
 
 {{-- Inbox preview line. Without this, clients scrape the first markup they find. --}}
-<div style="display:none; max-height:0; overflow:hidden; mso-hide:all; font-size:1px; line-height:1px; color:#F4F0EA; opacity:0;">
+<div style="display:none; max-height:0; overflow:hidden; mso-hide:all; font-size:1px; line-height:1px; color:#F3F4F6; opacity:0;">
     {{ $preheader }}
     &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847;
 </div>
 
-<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color:#F4F0EA;">
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color:#F3F4F6;">
     <tr>
         <td align="center" style="padding:32px 12px;">
 
@@ -175,16 +175,16 @@
                 <tr>
                     <td class="sp-x" align="center" bgcolor="{{ $ink }}" style="background-color:{{ $ink }}; padding:28px 40px;">
                         <a href="{{ url('/shop') }}" style="font-family:Arial,Helvetica,sans-serif; font-size:12px; line-height:18px; color:{{ $gold }}; text-decoration:none;">Shop</a>
-                        <span style="font-family:Arial,Helvetica,sans-serif; font-size:12px; line-height:18px; color:#5A544E; padding:0 8px;">|</span>
+                        <span style="font-family:Arial,Helvetica,sans-serif; font-size:12px; line-height:18px; color:#4B5563; padding:0 8px;">|</span>
                         <a href="{{ url('/track-order') }}" style="font-family:Arial,Helvetica,sans-serif; font-size:12px; line-height:18px; color:{{ $gold }}; text-decoration:none;">Track Order</a>
-                        <span style="font-family:Arial,Helvetica,sans-serif; font-size:12px; line-height:18px; color:#5A544E; padding:0 8px;">|</span>
+                        <span style="font-family:Arial,Helvetica,sans-serif; font-size:12px; line-height:18px; color:#4B5563; padding:0 8px;">|</span>
                         <a href="{{ url('/faq') }}" style="font-family:Arial,Helvetica,sans-serif; font-size:12px; line-height:18px; color:{{ $gold }}; text-decoration:none;">FAQ</a>
 
-                        <div style="font-family:Arial,Helvetica,sans-serif; font-size:11px; line-height:18px; color:#8A847E; padding-top:16px;">
+                        <div style="font-family:Arial,Helvetica,sans-serif; font-size:11px; line-height:18px; color:#6B7280; padding-top:16px;">
                             &copy; {{ date('Y') }} PeytonGhalib. All rights reserved.<br>
                             You are receiving this offer because you have an account or subscribed with us.
                             @if (filled($unsubscribeUrl ?? null))
-                                <br><a href="{{ $unsubscribeUrl }}" style="color:#8A847E; text-decoration:underline;">Unsubscribe from offers</a>
+                                <br><a href="{{ $unsubscribeUrl }}" style="color:#6B7280; text-decoration:underline;">Unsubscribe from offers</a>
                             @endif
                         </div>
                     </td>

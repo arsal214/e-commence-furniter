@@ -18,19 +18,19 @@
 @push('styles')
 <style>
 /* ── Auth (pgh-auth) ───────────────────────────────────────────
-   Brand tokens. Gold #bb976d is a decorative/accent tone only —
+   Brand tokens. Orange #EA580C is a decorative/accent tone only —
    it fails 4.5:1 on white, so link text uses the darker --au-gold-ink. */
 .pgh-auth {
-    --au-gold:      #bb976d;
-    --au-gold-soft: #d4a96a;
-    --au-gold-ink:  #8a6a3f;  /* AA-compliant gold for text on light */
-    --au-ink:       #0a0806;
-    --au-navy:      #172430;
-    --au-cream:     #faf9f7;
+    --au-gold:      #EA580C;
+    --au-gold-soft: #FB923C;
+    --au-gold-ink:  #C2410C;  /* AA-compliant gold for text on light */
+    --au-ink:       #0F172A;
+    --au-navy:      #111827;
+    --au-cream:     #F9FAFB;
     --au-surface:   rgba(255, 255, 255, .82);
-    --au-border:    rgba(187, 151, 109, .28);
-    --au-text:      #1f1a15;
-    --au-muted:     #6b6157;
+    --au-border:    rgba(234, 88, 12, .28);
+    --au-text:      #111827;
+    --au-muted:     #6B7280;
     --au-danger:    #b42318;
     --au-success:   #15803d;
     --au-field:     #ffffff;
@@ -41,25 +41,25 @@
     justify-content: center;
     font-family: var(--pg-font-body);
     background:
-        radial-gradient(900px 500px at 50% -10%, rgba(187, 151, 109, .16), transparent 62%),
-        radial-gradient(700px 500px at 50% 110%, rgba(187, 151, 109, .10), transparent 60%),
+        radial-gradient(900px 500px at 50% -10%, rgba(234, 88, 12, .16), transparent 62%),
+        radial-gradient(700px 500px at 50% 110%, rgba(234, 88, 12, .10), transparent 60%),
         var(--au-cream);
     color: var(--au-text);
 }
 
 .dark .pgh-auth {
-    --au-surface: rgba(23, 36, 48, .55);
-    --au-border:  rgba(212, 169, 106, .22);
-    --au-text:    #f3ede4;
-    --au-muted:   #a89f93;
+    --au-surface: rgba(17, 24, 39, .55);
+    --au-border:  rgba(251, 146, 60, .22);
+    --au-text:    #F3F4F6;
+    --au-muted:   #9CA3AF;
     --au-danger:  #ff9c94;
     --au-success: #6ee7a8;
-    --au-gold-ink:#d4a96a;   /* gold reads fine on near-black */
-    --au-field:   rgba(10, 8, 6, .45);
+    --au-gold-ink:#FB923C;   /* gold reads fine on near-black */
+    --au-field:   rgba(15, 23, 42, .45);
 
     background:
-        radial-gradient(900px 500px at 50% -10%, rgba(187, 151, 109, .18), transparent 62%),
-        radial-gradient(700px 500px at 50% 110%, rgba(187, 151, 109, .12), transparent 60%),
+        radial-gradient(900px 500px at 50% -10%, rgba(234, 88, 12, .18), transparent 62%),
+        radial-gradient(700px 500px at 50% 110%, rgba(234, 88, 12, .12), transparent 60%),
         var(--au-ink);
 }
 
@@ -106,7 +106,7 @@
     border: 1px solid var(--au-border);
     border-radius: 20px;
     padding: 26px 24px 24px;
-    box-shadow: 0 1px 2px rgba(10, 8, 6, .04), 0 18px 50px -12px rgba(10, 8, 6, .16);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 18px 50px -12px rgba(15, 23, 42, .16);
     animation: au-rise .55s cubic-bezier(.22, 1, .36, 1) both;
 }
 @media (min-width: 640px) { .pgh-auth__card { padding: 30px 36px 28px; } }
@@ -145,7 +145,7 @@
     letter-spacing: 2px;
     text-transform: uppercase;
     color: var(--au-gold-ink);
-    background: rgba(187, 151, 109, .12);
+    background: rgba(234, 88, 12, .12);
     border: 1px solid var(--au-border);
     border-radius: 100px;
     padding: 5px 12px;
@@ -233,10 +233,10 @@
     transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
 }
 .pgh-field__input::placeholder { color: var(--au-muted); opacity: .75; }
-.pgh-field__input:hover { border-color: rgba(187, 151, 109, .5); }
+.pgh-field__input:hover { border-color: rgba(234, 88, 12, .5); }
 .pgh-field__input:focus-visible {
     border-color: var(--au-gold);
-    box-shadow: 0 0 0 4px rgba(187, 151, 109, .18);
+    box-shadow: 0 0 0 4px rgba(234, 88, 12, .18);
 }
 .pgh-field__input--toggle { padding-right: 50px; }
 
@@ -264,7 +264,7 @@
     cursor: pointer;
     transition: color .2s ease, background .2s ease;
 }
-.pgh-field__toggle:hover { color: var(--au-gold-ink); background: rgba(187, 151, 109, .1); }
+.pgh-field__toggle:hover { color: var(--au-gold-ink); background: rgba(234, 88, 12, .1); }
 .pgh-field__toggle:focus-visible { outline: 2px solid var(--au-gold); outline-offset: 2px; }
 .pgh-field__toggle .au-eye-off { display: none; }
 .pgh-field__toggle[aria-pressed="true"] .au-eye-on  { display: none; }
@@ -281,7 +281,7 @@
 .pgh-strength__bar {
     height: 4px;
     border-radius: 100px;
-    background: rgba(187, 151, 109, .2);
+    background: rgba(234, 88, 12, .2);
     transition: background .3s ease;
 }
 .pgh-strength[data-score="1"] .pgh-strength__bar:nth-child(-n+1),
@@ -290,8 +290,8 @@
 .pgh-strength[data-score="4"] .pgh-strength__bar:nth-child(-n+4) { background: var(--au-strength, var(--au-gold)); }
 
 .pgh-strength[data-score="1"] { --au-strength: #b42318; }
-.pgh-strength[data-score="2"] { --au-strength: #c77a17; }
-.pgh-strength[data-score="3"] { --au-strength: #bb976d; }
+.pgh-strength[data-score="2"] { --au-strength: #C2410C; }
+.pgh-strength[data-score="3"] { --au-strength: #EA580C; }
 .pgh-strength[data-score="4"] { --au-strength: #15803d; }
 .dark .pgh-strength[data-score="1"] { --au-strength: #ff9c94; }
 .dark .pgh-strength[data-score="4"] { --au-strength: #6ee7a8; }
@@ -348,7 +348,7 @@
     background: var(--au-gold);
     border-color: var(--au-gold);
 }
-.pgh-check__input:checked + .pgh-check__box svg { opacity: 1; transform: scale(1); color: #0a0806; }
+.pgh-check__input:checked + .pgh-check__box svg { opacity: 1; transform: scale(1); color: #0F172A; }
 .pgh-check__input:focus-visible + .pgh-check__box { outline: 2px solid var(--au-gold); outline-offset: 2px; }
 .pgh-check:active .pgh-check__box { transform: scale(.92); }
 .pgh-check__text { font-size: 13.5px; color: var(--au-muted); }
@@ -380,7 +380,7 @@
     font-size: 12.5px;
     line-height: 1.55;
     color: var(--au-muted);
-    background: rgba(187, 151, 109, .08);
+    background: rgba(234, 88, 12, .08);
     border: 1px solid var(--au-border);
     border-radius: 12px;
     padding: 11px 13px;
@@ -404,15 +404,15 @@
     font-size: 15px;
     font-weight: 700;
     letter-spacing: .3px;
-    color: #0a0806;
-    background: linear-gradient(135deg, #d4a96a 0%, #bb976d 55%, #a9855c 100%);
+    color: #0F172A;
+    background: linear-gradient(135deg, #FB923C 0%, #EA580C 55%, #C2410C 100%);
     border: 0;
     border-radius: 999px;
     cursor: pointer;
-    box-shadow: 0 6px 20px -6px rgba(187, 151, 109, .55);
+    box-shadow: 0 6px 20px -6px rgba(234, 88, 12, .55);
     transition: transform .18s cubic-bezier(.34, 1.56, .64, 1), box-shadow .2s ease, filter .2s ease;
 }
-.pgh-submit:hover  { transform: translateY(-2px); box-shadow: 0 12px 28px -8px rgba(187, 151, 109, .7); filter: brightness(1.04); }
+.pgh-submit:hover  { transform: translateY(-2px); box-shadow: 0 12px 28px -8px rgba(234, 88, 12, .7); filter: brightness(1.04); }
 .pgh-submit:active { transform: translateY(0) scale(.99); }
 .pgh-submit:focus-visible { outline: 2px solid var(--au-gold-ink); outline-offset: 3px; }
 

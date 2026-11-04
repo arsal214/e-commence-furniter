@@ -73,7 +73,7 @@
             </div>
             <div>
                 <label class="block text-xs font-medium text-gray-600 mb-1">Blob Color</label>
-                <input type="color" name="badge_color" value="{{ old('badge_color', '#BB976D') }}"
+                <input type="color" name="badge_color" value="{{ old('badge_color', '#EA580C') }}"
                        class="h-[38px] w-full border border-gray-200 rounded-lg px-1 py-1 outline-none">
             </div>
         </div>
@@ -108,7 +108,7 @@
 
     <div class="flex gap-3">
         <button type="submit"
-                class="px-6 py-2.5 bg-[#EA580C] text-white text-sm font-medium rounded-lg hover:bg-[#a8845a] transition-colors">
+                class="px-6 py-2.5 bg-[#EA580C] text-white text-sm font-medium rounded-lg hover:bg-[#C2410C] transition-colors">
             Create Slide
         </button>
         <a href="{{ route('admin.sliders.index') }}"

@@ -22,13 +22,13 @@
     $adminNote    = $adminNote ?? null;
     $cta          = $cta ?? null;
 
-    $gold      = '#BB976D'; // brand gold — fills and text on dark only (2.7:1 on white)
-    $goldText  = '#8A6A3F'; // AA-safe gold for text on light backgrounds (4.98:1)
+    $gold      = '#EA580C'; // brand gold — fills and text on dark only (2.7:1 on white)
+    $goldText  = '#C2410C'; // AA-safe gold for text on light backgrounds (4.98:1)
     $ink       = '#1A1A1A';
     $body      = '#3D3A36';
-    $muted     = '#6B6560';
-    $line      = '#E8E1D7';
-    $warm      = '#FAF7F3';
+    $muted     = '#6B7280';
+    $line      = '#E5E7EB';
+    $warm      = '#F9FAFB';
 
     $steps   = ['Placed', 'Processing', 'Shipped', 'Out for delivery', 'Delivered'];
     $current = ['pending' => 1, 'processing' => 2, 'shipped' => 3, 'out_for_delivery' => 4, 'delivered' => 5][$order->status] ?? 1;
@@ -77,15 +77,15 @@
         }
     </style>
 </head>
-<body style="margin:0; padding:0; background-color:#F4F0EA;">
+<body style="margin:0; padding:0; background-color:#F3F4F6;">
 
 {{-- Inbox preview line. Without this, clients scrape the first markup they find. --}}
-<div style="display:none; max-height:0; overflow:hidden; mso-hide:all; font-size:1px; line-height:1px; color:#F4F0EA; opacity:0;">
+<div style="display:none; max-height:0; overflow:hidden; mso-hide:all; font-size:1px; line-height:1px; color:#F3F4F6; opacity:0;">
     {{ $intro }}
     &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847;
 </div>
 
-<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color:#F4F0EA;">
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color:#F3F4F6;">
     <tr>
         <td align="center" style="padding:32px 12px;">
 
@@ -160,7 +160,7 @@
                             <tr>
                                 <td align="center" style="padding:28px 24px;">
                                     @if (! empty($cta['eyebrow']))
-                                        <div style="font-family:Arial,Helvetica,sans-serif; font-size:10px; line-height:14px; letter-spacing:2px; color:#A9A29B; text-transform:uppercase;">{{ $cta['eyebrow'] }}</div>
+                                        <div style="font-family:Arial,Helvetica,sans-serif; font-size:10px; line-height:14px; letter-spacing:2px; color:#9CA3AF; text-transform:uppercase;">{{ $cta['eyebrow'] }}</div>
                                     @endif
                                     @if (! empty($cta['amount']))
                                         <div class="track-no" style="font-family:Georgia,'Times New Roman',serif; font-size:30px; line-height:38px; font-weight:bold; color:{{ $gold }}; padding:8px 0 20px 0; mso-line-height-rule:exactly;">{{ $cta['amount'] }}</div>
@@ -178,7 +178,7 @@
                                     <!--<![endif]-->
 
                                     @if (! empty($cta['caption']))
-                                        <div style="font-family:Arial,Helvetica,sans-serif; font-size:12px; line-height:18px; color:#A9A29B; padding-top:16px;">{{ $cta['caption'] }}</div>
+                                        <div style="font-family:Arial,Helvetica,sans-serif; font-size:12px; line-height:18px; color:#9CA3AF; padding-top:16px;">{{ $cta['caption'] }}</div>
                                     @endif
                                 </td>
                             </tr>
@@ -194,7 +194,7 @@
                         <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" bgcolor="{{ $ink }}" style="background-color:{{ $ink }};">
                             <tr>
                                 <td align="center" style="padding:28px 24px;">
-                                    <div style="font-family:Arial,Helvetica,sans-serif; font-size:10px; line-height:14px; letter-spacing:2px; color:#A9A29B; text-transform:uppercase;">Tracking Number</div>
+                                    <div style="font-family:Arial,Helvetica,sans-serif; font-size:10px; line-height:14px; letter-spacing:2px; color:#9CA3AF; text-transform:uppercase;">Tracking Number</div>
                                     <div class="track-no unstyle-auto-detected-links" style="font-family:Georgia,'Times New Roman',serif; font-size:26px; line-height:34px; letter-spacing:3px; font-weight:bold; color:{{ $gold }}; padding:8px 0 20px 0; mso-line-height-rule:exactly;">{{ $order->tracking_number }}</div>
 
                                     {{-- Bulletproof button: VML for Outlook, anchor everywhere else --}}
@@ -213,13 +213,13 @@
                                             <tr>
                                                 @if ($order->carrier)
                                                     <td class="stack stack-pb" valign="top" align="center" style="padding-top:18px; font-family:Arial,Helvetica,sans-serif;">
-                                                        <div style="font-size:10px; line-height:14px; letter-spacing:1px; color:#A9A29B; text-transform:uppercase;">Carrier</div>
+                                                        <div style="font-size:10px; line-height:14px; letter-spacing:1px; color:#9CA3AF; text-transform:uppercase;">Carrier</div>
                                                         <div style="font-size:14px; line-height:20px; font-weight:bold; color:#FFFFFF; padding-top:4px;">{{ $order->carrier }}</div>
                                                     </td>
                                                 @endif
                                                 @if ($order->supplier_tracking)
                                                     <td class="stack unstyle-auto-detected-links" valign="top" align="center" style="padding-top:18px; font-family:Arial,Helvetica,sans-serif;">
-                                                        <div style="font-size:10px; line-height:14px; letter-spacing:1px; color:#A9A29B; text-transform:uppercase;">Carrier Tracking</div>
+                                                        <div style="font-size:10px; line-height:14px; letter-spacing:1px; color:#9CA3AF; text-transform:uppercase;">Carrier Tracking</div>
                                                         <div style="font-size:14px; line-height:20px; font-weight:bold; color:#FFFFFF; padding-top:4px;">{{ $order->supplier_tracking }}</div>
                                                     </td>
                                                 @endif
@@ -370,12 +370,12 @@
                 <tr>
                     <td class="sp-x" align="center" bgcolor="{{ $ink }}" style="background-color:{{ $ink }}; padding:28px 40px;">
                         <a href="{{ url('/') }}" style="font-family:Arial,Helvetica,sans-serif; font-size:12px; line-height:18px; color:{{ $gold }}; text-decoration:none;">Visit Store</a>
-                        <span style="font-family:Arial,Helvetica,sans-serif; font-size:12px; line-height:18px; color:#5A544E; padding:0 8px;">|</span>
+                        <span style="font-family:Arial,Helvetica,sans-serif; font-size:12px; line-height:18px; color:#4B5563; padding:0 8px;">|</span>
                         <a href="{{ url('/track-order') }}" style="font-family:Arial,Helvetica,sans-serif; font-size:12px; line-height:18px; color:{{ $gold }}; text-decoration:none;">Track Order</a>
-                        <span style="font-family:Arial,Helvetica,sans-serif; font-size:12px; line-height:18px; color:#5A544E; padding:0 8px;">|</span>
+                        <span style="font-family:Arial,Helvetica,sans-serif; font-size:12px; line-height:18px; color:#4B5563; padding:0 8px;">|</span>
                         <a href="{{ url('/faq') }}" style="font-family:Arial,Helvetica,sans-serif; font-size:12px; line-height:18px; color:{{ $gold }}; text-decoration:none;">FAQ</a>
 
-                        <div style="font-family:Arial,Helvetica,sans-serif; font-size:11px; line-height:18px; color:#8A847E; padding-top:16px;">
+                        <div style="font-family:Arial,Helvetica,sans-serif; font-size:11px; line-height:18px; color:#6B7280; padding-top:16px;">
                             &copy; {{ date('Y') }} PeytonGhalib. All rights reserved.<br>
                             This is a transactional message for order {{ $order->tracking_number }}.
                         </div>

@@ -210,8 +210,8 @@
             theme: isDark ? 'night' : 'stripe',
             variables: {
                 colorPrimary:    '#EA580C',
-                colorBackground: isDark ? '#12100e' : '#ffffff',
-                colorText:       isDark ? '#f3ede4' : '#111827',
+                colorBackground: isDark ? '#0F172A' : '#ffffff',
+                colorText:       isDark ? '#F3F4F6' : '#111827',
                 colorDanger:     isDark ? '#ff9c94' : '#b42318',
                 /* A literal stack, not var(--pg-font-body): the Payment Element
                    renders in a cross-origin iframe that cannot see this page's
