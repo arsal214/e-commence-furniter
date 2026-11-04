@@ -62,7 +62,7 @@ class MarketController extends Controller
     public function deals(Request $request)
     {
         return $this->page($request, Product::visible()->whereRaw('products.sale_price > 0 AND products.sale_price < products.price'), [
-            'title' => "Today's Deals | PeytonGhalib", 'description' => 'Discounted products from independent US sellers on PeytonGhalib. Buyer Protection on every order.',
+            'title' => "Exclusive Offers | PeytonGhalib", 'description' => 'Select pieces at special prices from verified makers on PeytonGhalib. Buyer Protection on every order.',
             'heading' => "Today's deals", 'kicker' => 'DEALS',
         ]);
     }
@@ -117,7 +117,7 @@ class MarketController extends Controller
 
         return view('market.store', PageViews::store($store, $products) + [
             'title' => "{$store->store_name} | Peyton Ghalib",
-            'description' => $store->about ? str($store->about)->limit(150)->toString() : "Shop {$store->store_name}, a verified US seller on Peyton Ghalib.",
+            'description' => $store->about ? str($store->about)->limit(150)->toString() : "Shop {$store->store_name}, a verified seller on Peyton Ghalib.",
         ]);
     }
 

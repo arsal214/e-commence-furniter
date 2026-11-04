@@ -184,7 +184,7 @@ class MarketViews
             'cd' => [$pad(intdiv($left, 3600)), $pad(intdiv($left % 3600, 60)), $pad($left % 60)], 'deals' => $deals->map(fn ($p) => self::card($p))->all(),
             'trust' => [
                 ['icon' => $ic['shield'], 'h' => 'Buyer Protection', 'p' => "Full refund if an order doesn't arrive or isn't as described."],
-                ['icon' => $ic['badge'], 'h' => 'Verified US sellers', 'p' => 'Every store passes business and identity checks.'],
+                ['icon' => $ic['badge'], 'h' => 'Verified sellers', 'p' => 'Every store passes business and identity checks.'],
                 ['icon' => $ic['ret'], 'h' => 'Easy returns', 'p' => 'Start a return from your orders in a few taps.'],
                 ['icon' => $ic['lock'], 'h' => 'Secure checkout', 'p' => 'Payments are encrypted and processed securely.'],
             ],
