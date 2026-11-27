@@ -130,7 +130,7 @@ class AdminViews
             'docs' => collect($docLabels)->map(function ($label, $type) use ($seller) {
                 $doc = $seller->documents->firstWhere('type', $type);
 
-                return ['t' => $label, 'href' => $doc ? route('admin.sellers.document', [$seller, $type]) : '#', 'open' => $doc ? 'Open document' : 'Missing', 's' => $doc ? 'Uploaded ' . $doc->created_at->format('M j') : 'Missing', 'c' => $doc ? '#15803D' : '#B91C1C'];
+                return ['t' => $label, 'href' => $doc ? route('admin.sellers.document', [$seller, $type]) : '#', 'open' => $doc ? 'Open document' : 'Missing', 's' => $doc ? 'Uploaded ' . $doc->created_at->format('M j') . ($doc->stripe_file_id ? " · Stripe copy {$doc->stripe_file_id}" : ' · not in Stripe yet') : 'Missing', 'c' => $doc ? '#15803D' : '#B91C1C'];
             })->values()->all(),
             'checks' => collect($checks)->map(fn ($c) => ['m' => $mark[$c[0]][0], 't' => $c[1], 'c' => $mark[$c[0]][1]])->all(),
             'canDecide' => in_array($seller->status, ['in_review', 'info_requested'], true), 'decided' => ! in_array($seller->status, ['in_review', 'info_requested'], true),
@@ -169,6 +169,7 @@ class AdminViews
         $colors = ['open' => ['Open', '#FEE2E2', '#B91C1C'], 'refunded' => ['Refunded', '#ECFDF3', '#15803D'], 'closed_seller' => ['Closed · seller', '#F3F4F6', '#374151']];
 
         return [
+            'riskCases' => \App\Models\RiskCase::with('order')->orderByRaw("status = 'open' desc")->latest('id')->limit(100)->get(),
             'dispTabs' => self::tabs(['open' => 'Open', 'resolved' => 'Resolved', 'all' => 'All'], $tab, route('admin.disputes.index')),
             'disputes' => $rows->map(function (Dispute $d) use ($colors) {
                 [$label, $bg, $fg] = $colors[$d->status];
@@ -184,7 +185,7 @@ class AdminViews
     {
         $now = now();
         $paidToday = Payout::where('status', 'paid')->whereDate('paid_at', $now->toDateString());
-        $held = Shipment::where('status', 'delivered')->whereNull('payout_id')->whereIn('order_id', Dispute::where('status', 'open')->pluck('order_id'));
+        $held = Shipment::where('status', 'delivered')->whereNull('payout_id')->whereIn('order_id', Dispute::where('status', 'open')->pluck('order_id')->merge(\App\Models\RiskCase::heldOrderIds()));
         $due = Shipment::where('status', 'delivered')->whereNull('payout_id')->where('release_at', '<=', $now->copy()->addDay());
         $colors = ['paid' => ['Paid', '#ECFDF3', '#15803D'], 'scheduled' => ['Scheduled', '#DBEAFE', '#1E40AF'], 'held' => ['Held', '#FEF3C7', '#92400E'], 'failed' => ['Failed', '#FEE2E2', '#B91C1C']];
 

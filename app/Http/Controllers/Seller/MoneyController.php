@@ -28,6 +28,10 @@ class MoneyController extends Controller
         $data = $request->validate(['carrier' => 'required|in:USPS,UPS,FedEx,DHL,Other', 'tracking' => ['required', 'string', 'min:6', 'max:60', 'regex:/^[A-Za-z0-9 \-]+$/']],
             ['tracking.regex' => 'A tracking number has only letters, numbers, spaces and dashes.', 'tracking.min' => 'That tracking number looks too short.']);
 
+        if (\App\Models\RiskCase::holds($s->order_id)) {
+            return back()->with('error', 'This order is on hold while the payment is checked. Please do not ship it yet.');
+        }
+
         return $shipments->markShipped($s, $data['carrier'], trim($data['tracking']))
             ? redirect()->route('seller.orders', ['tab' => 'shipped'])->with('status', 'Marked as shipped. The buyer has the tracking number.')
             : back()->with('error', 'This order was already marked as shipped.');

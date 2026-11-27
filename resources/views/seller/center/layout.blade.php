@@ -19,6 +19,7 @@
       <span style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px">
         <a href="{{ route('seller.business') }}"><b>Update business details</b></a>
         <a href="{{ route('seller.owner') }}"><b>Update owner details</b></a>
+        <a href="{{ route('seller.review') }}">Check my verification</a>
         <form method="POST" action="{{ route('seller.resubmit') }}" data-once>@csrf<button class="pg-btn sm" type="submit">Resubmit for review</button></form>
       </span></div>
   @elseif($seller->status === 'rejected')

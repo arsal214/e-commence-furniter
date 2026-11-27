@@ -371,6 +371,33 @@ class OnboardingController extends Controller
         return view('seller.onboarding.review', ['seller' => $request->user()->seller]);
     }
 
+    public function identityStart(Request $request, \App\Services\SellerVerification $verification)
+    {
+        if ($redirect = $this->gate($request, 'done')) {
+            return $redirect;
+        }
+
+        try {
+            $url = $verification->identityUrl($request->user()->seller);
+        } catch (\Throwable $e) {
+            Log::error('Seller identity check failed to start: ' . $e->getMessage());
+
+            return redirect()->route('seller.review')->with('error', 'We could not open the ID check. Please try again in a moment.');
+        }
+
+        return $url ? redirect()->away($url) : redirect()->route('seller.review');
+    }
+
+    public function identityReturn(Request $request, \App\Services\SellerVerification $verification)
+    {
+        if ($redirect = $this->gate($request, 'done')) {
+            return $redirect;
+        }
+        $verification->refresh($request->user()->seller);
+
+        return redirect()->route('seller.review');
+    }
+
     // ── helpers ───────────────────────────────────────────────────────────────────
 
     /** Sends the applicant back to the step they have actually reached if they jump ahead. */
@@ -434,7 +461,8 @@ class OnboardingController extends Controller
 
         $old = $seller->documents()->where('type', $type)->first();
         $path = $file->store("seller-documents/{$seller->id}", 'local');
-        $seller->documents()->updateOrCreate(['type' => $type], ['path' => $path]);
+        $doc = $seller->documents()->updateOrCreate(['type' => $type], ['path' => $path, 'stripe_file_id' => null]);
+        app(\App\Services\SellerDocumentVault::class)->upload($doc);
         if ($old) {
             \Illuminate\Support\Facades\Storage::disk('local')->delete($old->path);
         }

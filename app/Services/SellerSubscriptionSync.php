@@ -30,10 +30,15 @@ class SellerSubscriptionSync
         return match ($event->type) {
             'customer.subscription.updated' => $this->apply($obj->customer, $obj->id, self::STATUS[$obj->status] ?? null, $event),
             'customer.subscription.deleted' => $this->apply($obj->customer, $obj->id, 'cancelled', $event),
-            'invoice.paid' => $this->apply($obj->customer, $obj->subscription ?? null, 'active', $event),
+            'invoice.paid' => $this->apply($obj->customer, $this->subscriptionOf($obj), 'active', $event),
             'invoice.payment_failed' => $this->paymentFailed($obj, $event),
             default => false,
         };
+    }
+
+    protected function subscriptionOf(object $invoice): ?string
+    {
+        return $invoice->parent->subscription_details->subscription ?? $invoice->subscription ?? null;
     }
 
     protected function apply(?string $customerId, ?string $subscriptionId, ?string $status, object $event): bool
@@ -70,7 +75,7 @@ class SellerSubscriptionSync
 
     protected function paymentFailed(object $invoice, object $event): bool
     {
-        if (! $this->apply($invoice->customer, $invoice->subscription ?? null, 'past_due', $event)) {
+        if (! $this->apply($invoice->customer, $this->subscriptionOf($invoice), 'past_due', $event)) {
             return false;
         }
 

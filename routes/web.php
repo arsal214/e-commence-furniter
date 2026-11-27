@@ -64,6 +64,8 @@ Route::prefix('sell')->group(function () {
         Route::post('bank/attach', [$c, 'bankAttach'])->middleware('throttle:10,1,sell-bank-attach')->name('seller.bank.attach');
         Route::get('bank/return', [$c, 'bankReturn'])->name('seller.bank.return');
         Route::get('review', [$c, 'review'])->name('seller.review');
+        Route::post('identity', [$c, 'identityStart'])->middleware('throttle:10,1,sell-identity')->name('seller.identity.start');
+        Route::get('identity/return', [$c, 'identityReturn'])->name('seller.identity.return');
     });
 });
 
@@ -157,6 +159,7 @@ Route::prefix('admin')->middleware(['auth', 'admin'])->group(function () {
     Route::get('/store', [Admin\DashboardController::class, 'index'])->name('admin.dashboard');
     Route::get('disputes',                [Admin\MarketAdminController::class, 'disputes'])->name('admin.disputes.index');
     Route::post('disputes/{dispute}',     [Admin\MarketAdminController::class, 'decideDispute'])->name('admin.disputes.decide');
+    Route::post('risk/{riskCase}',        [Admin\MarketAdminController::class, 'decideRisk'])->name('admin.risk.decide');
     Route::get('payouts',                 [Admin\MarketAdminController::class, 'payouts'])->name('admin.payouts.index');
     Route::get('subscriptions',           [Admin\MarketAdminController::class, 'subscriptions'])->name('admin.subscriptions.index');
     Route::get('marketing',               [Admin\MarketAdminController::class, 'marketing'])->name('admin.marketing.index');

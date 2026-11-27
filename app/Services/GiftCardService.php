@@ -77,7 +77,7 @@ class GiftCardService
     /** Stripe's own notice that a Checkout session finished (covers shoppers who never came back). */
     public function handleWebhook(object $event): bool
     {
-        if ($event->type !== 'checkout.session.completed' || empty($event->data->object->metadata->gift_card_id)) {
+        if (! in_array($event->type, ['checkout.session.completed', 'checkout.session.async_payment_succeeded'], true) || empty($event->data->object->metadata->gift_card_id)) {
             return false;
         }
         $session = $event->data->object;

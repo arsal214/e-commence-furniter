@@ -23,6 +23,8 @@ class SellerController extends Controller
 
     public function show(Seller $seller)
     {
+        app(\App\Services\SellerVerification::class)->refresh($seller);
+
         return view('admin.market', ['page' => 'seller', 'heading' => 'Seller review'] + \App\Support\AdminViews::seller($seller));
     }
 
@@ -92,6 +94,11 @@ class SellerController extends Controller
         }
         if (! $seller->stripe_account_id) {
             $out[] = 'no bank account is connected';
+        } elseif (! $seller->stripe_payouts_enabled) {
+            $out[] = 'Stripe has not verified the business and bank yet';
+        }
+        if ($seller->identity_status !== 'verified') {
+            $out[] = 'the owner has not passed the Stripe Identity check';
         }
 
         return $out;
@@ -110,6 +117,8 @@ class SellerController extends Controller
             [$seller->documents->count() >= count(self::DOCUMENTS) ? 'ok' : 'fail', 'All five documents uploaded'],
             [$seller->subscription_status === 'active' ? 'ok' : 'fail', '$19.99 plan is active'],
             [$seller->stripe_account_id ? 'ok' : 'fail', 'Bank connected through Stripe'],
+            [$seller->stripe_payouts_enabled ? 'ok' : 'fail', 'Stripe business verification: ' . ($seller->stripe_payouts_enabled ? 'payouts enabled' : 'not complete') . ($seller->stripe_requirements ? " (needs: {$seller->stripe_requirements})" : '')],
+            [$seller->identity_status === 'verified' ? 'ok' : 'fail', 'Owner ID and selfie (Stripe Identity): ' . str_replace('_', ' ', $seller->identity_status ?: 'not started') . '. Compare the verified name with the owner name in Stripe.'],
         ];
     }
 

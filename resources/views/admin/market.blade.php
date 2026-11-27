@@ -5,6 +5,7 @@
 
 @section('content')
 <div style="display:flex;flex-direction:column;gap:18px;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#111827">
+  @includeWhen($page === 'disputes', 'admin.risk-cases')
   @include('admin.dc.' . $page)
 </div>
 

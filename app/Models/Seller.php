@@ -23,7 +23,7 @@ class Seller extends Model
         'onboarding_step', 'submitted_at', 'logo', 'about', 'status', 'admin_note', 'approved_at',
         'level', 'delivered_sales', 'points', 'subscription_status', 'stripe_customer_id', 'stripe_subscription_id', 'subscription_event_at',
         'referral_code', 'referred_by', 'referral_credited_at', 'sale_percent', 'sale_active', 'ads_active', 'ads_daily_budget',
-        'stripe_account_id', 'handling_days', 'return_window_days', 'return_shipping_payer', 'free_shipping_over',
+        'stripe_account_id', 'stripe_payouts_enabled', 'stripe_requirements', 'identity_session_id', 'identity_status', 'identity_error', 'handling_days', 'return_window_days', 'return_shipping_payer', 'free_shipping_over',
     ];
 
     protected $casts = [
@@ -32,6 +32,7 @@ class Seller extends Model
         'subscription_event_at' => 'datetime',
         'referral_credited_at' => 'datetime',
         'sale_active' => 'boolean',
+        'stripe_payouts_enabled' => 'boolean',
         'ads_active' => 'boolean',
         'ads_daily_budget' => 'decimal:2',
         'owner_dob' => 'encrypted',

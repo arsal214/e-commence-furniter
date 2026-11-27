@@ -653,7 +653,10 @@ class CheckoutController extends Controller
             'currency' => 'usd',
             'automatic_payment_methods' => ['enabled' => true], // Apple Pay / Google Pay / Link per dashboard settings
             'metadata' => ['order_id' => $order->id],
-        ]);
+            'description' => 'Order ' . $order->tracking_number,
+        ] + ($order->address ? ['shipping' => ['name' => $order->name, 'phone' => $order->phone, 'address' => array_filter([
+            'line1' => $order->address, 'line2' => $order->address2, 'city' => $order->city, 'state' => $order->state, 'postal_code' => $order->zip, 'country' => $order->country,
+        ])]] : []));
     }
 
     /**

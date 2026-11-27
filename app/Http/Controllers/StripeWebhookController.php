@@ -18,15 +18,33 @@ class StripeWebhookController extends Controller
 {
     public function __invoke(Request $request, OrderSettlement $settlement, \App\Services\SellerSubscriptionSync $subscriptions)
     {
-        $secret = config('services.stripe.webhook_secret');
-        if (! $secret) {
+        // Two Stripe endpoints point here ("Your account" and "Connected accounts"), each with its own secret.
+        $secrets = array_filter([config('services.stripe.webhook_secret'), config('services.stripe.connect_webhook_secret')]);
+        if (! $secrets) {
             return response('Webhook not configured.', 503);
         }
 
-        try {
-            $event = Webhook::constructEvent($request->getContent(), (string) $request->header('Stripe-Signature'), $secret);
-        } catch (\Throwable $e) {
+        $event = null;
+        foreach ($secrets as $secret) {
+            try {
+                $event = Webhook::constructEvent($request->getContent(), (string) $request->header('Stripe-Signature'), $secret);
+                break;
+            } catch (\Throwable $e) {
+                // try the other endpoint's secret
+            }
+        }
+        if (! $event) {
             return response('Invalid signature.', 400);
+        }
+
+        // Seller KYC, Identity checks and failed bank payouts.
+        if (app(\App\Services\SellerVerification::class)->handle($event)) {
+            return response('OK', 200);
+        }
+
+        // Chargebacks, fraud warnings, Radar reviews and refunds.
+        if (app(\App\Services\StripeRisk::class)->handle($event)) {
+            return response('OK', 200);
         }
 
         // Seller $19.99 plan: subscription and invoice events.

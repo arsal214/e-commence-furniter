@@ -78,9 +78,8 @@ class DisputeService
             }
 
             // Money back means no payout for these items. If the seller was already paid, staff recover it.
-            $shipment?->update(['status' => 'refunded', 'net' => 0]);
-            $shipment && app(RewardsService::class)->onRefund($shipment->fresh());
-            $d->update(['status' => 'refunded', 'resolved_at' => now(), 'stripe_refund_id' => $refundId, 'resolution_note' => $shipment?->payout_id ? 'Seller was already paid: recover from the seller.' : null]);
+            $recover = $shipment ? app(StripeRisk::class)->clawBack($shipment, 1.0, "claim-{$d->id}") : null;
+            $d->update(['status' => 'refunded', 'resolved_at' => now(), 'stripe_refund_id' => $refundId, 'resolution_note' => $recover]);
 
             return true;
         });

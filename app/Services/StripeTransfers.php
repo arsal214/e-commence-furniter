@@ -19,10 +19,23 @@ class StripeTransfers
     {
         $t = $this->stripe()->transfers->create([
             'amount' => (int) round((float) $payout->amount * 100), 'currency' => 'usd', 'destination' => $account,
+            'transfer_group' => "payout-{$payout->id}",
             'description' => "Peyton Ghalib payout #{$payout->id}", 'metadata' => ['payout_id' => $payout->id, 'seller_id' => $payout->seller_id],
         ], ['idempotency_key' => "payout-{$payout->id}"]);
 
         return $t->id;
+    }
+
+    /** The transfer already made for a payout, if Stripe has one. */
+    public function find(Payout $payout): ?string
+    {
+        return $this->stripe()->transfers->all(['transfer_group' => "payout-{$payout->id}", 'limit' => 1])->data[0]->id ?? null;
+    }
+
+    /** Takes money back from a seller's connected account. */
+    public function reverse(string $transferId, float $amount, string $key): string
+    {
+        return $this->stripe()->transfers->createReversal($transferId, ['amount' => (int) round($amount * 100)], ['idempotency_key' => $key])->id;
     }
 
     /** Refunds part of a card payment. Throws when the order was not paid by card through Stripe. */

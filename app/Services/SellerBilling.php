@@ -22,7 +22,7 @@ class SellerBilling
     }
 
     /** The $19.99/month plan's price id: found by lookup key on this Stripe account, created the first time it is missing. */
-    protected function planPriceId(StripeClient $stripe): string
+    public function planPriceId(StripeClient $stripe): string
     {
         $found = $stripe->prices->all(['lookup_keys' => ['seller_plan_monthly'], 'active' => true, 'limit' => 1])->data;
         if ($found) {
