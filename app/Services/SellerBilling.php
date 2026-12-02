@@ -108,7 +108,16 @@ class SellerBilling
     /** Makes the bank the seller picked their payout account. $token is the btok_ id Stripe.js returned. */
     public function attachBank(Seller $seller, string $token): void
     {
-        $this->stripe()->accounts->createExternalAccount($seller->stripe_account_id, ['external_account' => $token, 'default_for_currency' => true]);
+        try {
+            $this->stripe()->accounts->createExternalAccount($seller->stripe_account_id, ['external_account' => $token, 'default_for_currency' => true]);
+        } catch (\Stripe\Exception\PermissionException $e) {
+            // Once Stripe's own form has opened for an Express account, only that form may change the bank.
+            // The page continues to it, where the seller adds or checks the bank.
+            if ($e->getStripeCode() !== 'oauth_not_supported') {
+                throw $e;
+            }
+            \Illuminate\Support\Facades\Log::info("Seller {$seller->id}: bank must be added in Stripe's form.");
+        }
     }
 
     /** Client secret that mounts Stripe's embedded onboarding (US bank and identity) on our own page. */
