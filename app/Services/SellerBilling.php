@@ -11,7 +11,7 @@ use Stripe\StripeClient;
 
 /**
  * Everything the seller sign-up needs from Stripe. Card details and bank/ID details are
- * entered on Stripe's own pages (Checkout and Connect Express), so our servers never
+ * entered on Stripe's own pages (Checkout and Connect embedded components), so our servers never
  * see a card number or a bank account number.
  */
 class SellerBilling
@@ -77,20 +77,41 @@ class SellerBilling
         return true;
     }
 
-    protected function ensureAccount(Seller $seller): void
+    /**
+     * The seller's Stripe account, created when missing. We collect requirements (so no Stripe login popup and
+     * the bank can be attached by API), which also makes the platform liable for negative balances.
+     * An unfinished account of the old Express kind is replaced; a finished one is kept.
+     */
+    protected function ensureAccount(Seller $seller): Account
     {
+        $stripe = $this->stripe();
         if ($seller->stripe_account_id) {
-            return;
+            $account = $stripe->accounts->retrieve($seller->stripe_account_id);
+            if ($this->platformCollects($account) || $account->details_submitted) {
+                return $account;
+            }
         }
 
-        $account = $this->stripe()->accounts->create([
-            'type' => 'express',
+        $account = $stripe->accounts->create([
+            'controller' => [
+                'requirement_collection' => 'application',
+                'stripe_dashboard' => ['type' => 'none'],
+                'fees' => ['payer' => 'application'],
+                'losses' => ['payments' => 'application'],
+            ],
             'country' => 'US',
             'email' => $seller->user->email,
             'capabilities' => ['card_payments' => ['requested' => true], 'transfers' => ['requested' => true]],
             'metadata' => ['seller_id' => $seller->id],
         ]);
         $seller->update(['stripe_account_id' => $account->id]);
+
+        return $account;
+    }
+
+    private function platformCollects(Account $account): bool
+    {
+        return ($account->controller->requirement_collection ?? null) === 'application';
     }
 
     /** Client secret for Stripe's bank picker (search Chase, Bank of America, ...) that links the seller's own bank. */
@@ -123,11 +144,30 @@ class SellerBilling
     /** Client secret that mounts Stripe's embedded onboarding (US bank and identity) on our own page. */
     public function bankSecret(Seller $seller): string
     {
-        $this->ensureAccount($seller);
+        $onboarding = ['enabled' => true];
+        if ($this->platformCollects($this->ensureAccount($seller))) {
+            $onboarding['features'] = ['disable_stripe_user_authentication' => true, 'external_account_collection' => true];
+        }
 
         return $this->stripe()->accountSessions->create([
             'account' => $seller->stripe_account_id,
-            'components' => ['account_onboarding' => ['enabled' => true]],
+            'components' => ['account_onboarding' => $onboarding],
+        ])->client_secret;
+    }
+
+    /**
+     * Client secret for changing the bank on our own page, or null for an old Express account.
+     * Stripe's own login stays on here, so a stolen site password cannot redirect payouts.
+     */
+    public function manageSecret(Seller $seller): ?string
+    {
+        if (! $this->platformCollects($this->stripe()->accounts->retrieve($seller->stripe_account_id))) {
+            return null;
+        }
+
+        return $this->stripe()->accountSessions->create([
+            'account' => $seller->stripe_account_id,
+            'components' => ['account_management' => ['enabled' => true]],
         ])->client_secret;
     }
 
@@ -173,7 +213,7 @@ class SellerBilling
         return $this->stripe()->billingPortal->sessions->create(['customer' => $seller->stripe_customer_id, 'return_url' => route('seller.billing')])->url;
     }
 
-    /** Stripe's Express dashboard, where the seller manages the bank account. */
+    /** Old accounts only: Stripe's Express dashboard, where the seller manages the bank account. */
     public function bankLoginUrl(Seller $seller): string
     {
         return $this->stripe()->accounts->createLoginLink($seller->stripe_account_id)->url;

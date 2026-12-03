@@ -165,6 +165,78 @@ class StripeRiskTest extends TestCase
         $this->assertSame('active', $seller->fresh()->subscription_status);
     }
 
+    public function test_a_stripe_controlled_account_does_not_block_the_bank_step_but_other_errors_do(): void
+    {
+        [$seller] = $this->parcel();
+        $billing = fn (string $code) => new class($code) extends \App\Services\SellerBilling {
+            public function __construct(private string $code) {}
+
+            protected function stripe(): \Stripe\StripeClient
+            {
+                return new class($this->code) extends \Stripe\StripeClient {
+                    public function __construct(private string $code) {}
+
+                    public function __get($name)
+                    {
+                        return new class($this->code) {
+                            public function __construct(private string $code) {}
+
+                            public function createExternalAccount(): never
+                            {
+                                throw \Stripe\Exception\PermissionException::factory('no', 403, null, null, null, $this->code);
+                            }
+                        };
+                    }
+                };
+            }
+        };
+
+        $billing('oauth_not_supported')->attachBank($seller, 'btok_1');
+        $this->expectException(\Stripe\Exception\PermissionException::class);
+        $billing('account_invalid')->attachBank($seller, 'btok_1');
+    }
+
+    public function test_only_an_unfinished_express_account_is_replaced(): void
+    {
+        [$seller] = $this->parcel();
+        $run = function (string $collection, bool $submitted) use ($seller): string {
+            $seller->update(['stripe_account_id' => 'acct_old']);
+            $billing = new class(\Stripe\Account::constructFrom(['id' => 'acct_old', 'details_submitted' => $submitted, 'controller' => ['requirement_collection' => $collection]])) extends \App\Services\SellerBilling {
+                public function __construct(private \Stripe\Account $account) {}
+
+                protected function stripe(): \Stripe\StripeClient
+                {
+                    return new class($this->account) extends \Stripe\StripeClient {
+                        public function __construct(private \Stripe\Account $account) {}
+
+                        public function __get($name)
+                        {
+                            return new class($this->account) {
+                                public function __construct(private \Stripe\Account $account) {}
+
+                                public function retrieve() { return $this->account; }
+
+                                public function create(array $params)
+                                {
+                                    return isset($params['components'])
+                                        ? (object) ['client_secret' => 'secret']
+                                        : \Stripe\Account::constructFrom(['id' => 'acct_new', 'controller' => $params['controller']]);
+                                }
+                            };
+                        }
+                    };
+                }
+            };
+            $billing->bankSecret($seller);
+
+            return $seller->stripe_account_id;
+        };
+
+        $this->assertSame('acct_new', $run('stripe', false));
+        $this->assertSame('acct_old', $run('stripe', true));
+        $this->assertSame('acct_old', $run('application', false));
+    }
+
     public function test_admin_disputes_page_lists_the_chargeback(): void
     {
         $this->parcel();

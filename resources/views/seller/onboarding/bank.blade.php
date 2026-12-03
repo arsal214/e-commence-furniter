@@ -2,7 +2,7 @@
 @section('title', 'Add your bank')
 
 @section('content')
-<h1>Where should we send payouts?</h1>
+<h1>{{ empty($manage) ? 'Where should we send payouts?' : 'Your payout bank' }}</h1>
 <p class="pg-muted">A US bank account in your business's name. We pay out daily for delivered orders. Bank and ID details are handled by our payments partner. Peyton Ghalib never sees or stores your full account number.</p>
 
 @isset($clientSecret)
@@ -21,10 +21,12 @@
             fetchClientSecret: function () { return Promise.resolve(@json($clientSecret)); },
             appearance: { variables: { colorPrimary: '#EA580C', borderRadius: '12px', fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif' } },
           });
-          var onboarding = connect.create('account-onboarding');
+          var onboarding = connect.create(@json(empty($manage) ? 'account-onboarding' : 'account-management'));
           onboarding.setOnLoaderStart(function () { msg.style.display = 'none'; });
           onboarding.setOnLoadError(function (e) { fail('Bank setup could not load: ' + ((e && e.error && e.error.message) || 'unknown error')); });
+          @if(empty($manage))
           onboarding.setOnExit(function () { window.location.href = @json(route('seller.bank.return')); });
+          @endif
           document.getElementById('onboarding').appendChild(onboarding);
         } catch (e) { fail('Bank setup could not start: ' + e.message); }
       };

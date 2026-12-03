@@ -86,6 +86,10 @@ class MoneyController extends Controller
         }
 
         try {
+            if ($secret = $billing->manageSecret($seller)) {
+                return view('seller.onboarding.bank', ['clientSecret' => $secret, 'manage' => true]);
+            }
+
             return redirect()->away($billing->bankLoginUrl($seller));
         } catch (\Throwable $e) {
             report($e);
