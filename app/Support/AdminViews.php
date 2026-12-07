@@ -78,16 +78,30 @@ class AdminViews
         $tab = $request->query('tab', 'review');
         $groups = ['review' => ['in_review', 'info_requested'], 'Approved' => ['approved'], 'Rejected' => ['rejected'], 'draft' => ['draft']];
         // The review queue is oldest first; the other tabs are newest first so a fresh sign-up is never cut off by the limit.
-        $rows = Seller::with('user')->when(isset($groups[$tab]), fn ($q) => $q->whereIn('status', $groups[$tab]))
+        $rows = Seller::with('user')->withCount('documents')->when(isset($groups[$tab]), fn ($q) => $q->whereIn('status', $groups[$tab]))
             ->when($tab === 'review', fn ($q) => $q->orderBy('submitted_at'), fn ($q) => $q->latest('id'))->limit(100)->get();
+        $counts = Seller::selectRaw('status, count(*) c')->groupBy('status')->pluck('c', 'status');
+        $tabs = ['review' => ['Needs review', 'clock-outline'], 'Approved' => ['Approved', 'check-decagram-outline'], 'Rejected' => ['Rejected', 'close-circle-outline'], 'draft' => ['Not finished', 'progress-pencil'], 'all' => ['All sellers', 'store-outline']];
+        $steps = ['verify' => 'Identity check', 'business' => 'Business details', 'owner' => 'Owner details', 'bank' => 'Bank account', 'done' => 'Submit'];
 
         return [
-            'appTabs' => self::tabs(['review' => 'Needs review', 'Approved' => 'Approved', 'Rejected' => 'Rejected', 'draft' => 'Not finished', 'all' => 'All'], $tab, route('admin.sellers.index'), ['draft' => Seller::where('status', 'draft')->count()]),
-            'appRows' => $rows->map(function (Seller $s) {
+            'appTabs' => collect($tabs)->map(fn ($t, $key) => [
+                'label' => $t[0], 'icon' => $t[1], 'href' => route('admin.sellers.index', ['tab' => $key]), 'active' => $tab === $key,
+                'count' => (int) (isset($groups[$key]) ? $counts->only($groups[$key])->sum() : $counts->sum()),
+            ])->values()->all(),
+            'appRows' => $rows->map(function (Seller $s) use ($steps) {
                 [$label, $bg, $fg] = self::SELLER_STATUS[$s->status] ?? self::SELLER_STATUS['draft'];
+                $draft = $s->status === 'draft';
+                $name = $s->store_name ?: $s->owner_name;
+                $date = ($s->submitted_at ?? $s->created_at)?->format('M j');
+                // Unfinished sign-ups have gaps, and some use their email as their name: show neither blanks nor repeats.
+                $meta = array_filter([$draft ? $s->user?->email : $s->owner_name, trim("{$s->city}, {$s->state}", ', '), $s->business_type], fn ($v) => $v && $v !== $name);
 
-                return ['name' => $s->store_name ?: $s->owner_name, 'owner' => $s->status === 'draft' ? $s->user?->email : $s->owner_name, 'city' => trim("{$s->city}, {$s->state}", ', '), 'type' => $s->business_type, 'date' => ($s->submitted_at ?? $s->created_at)?->format('M j'),
-                    'docs' => $s->status === 'draft' ? 'Stopped at: ' . $s->onboarding_step : $s->documents()->count() . ' of 5 documents', 'initial' => mb_substr($s->store_name ?: $s->owner_name ?: '?', 0, 1), 'href' => route('admin.sellers.show', $s), 'status' => $label, 'bg' => $bg, 'fg' => $fg];
+                return ['name' => $name, 'meta' => implode(' · ', [...$meta, ($draft ? 'started ' : 'applied ') . $date]),
+                    'note' => $draft ? 'Stopped at: ' . ($steps[$s->onboarding_step] ?? $s->onboarding_step) : "{$s->documents_count} of 5 documents",
+                    'done' => $draft ? $s->stepIndex() : min($s->documents_count, 5), 'of' => $draft ? 4 : 5,
+                    'initial' => mb_substr($name ?: '?', 0, 1), 'href' => route('admin.sellers.show', $s), 'action' => in_array($s->status, ['in_review', 'info_requested'], true) ? 'Review' : 'View',
+                    'status' => $label, 'bg' => $bg, 'fg' => $fg];
             })->all(),
         ];
     }

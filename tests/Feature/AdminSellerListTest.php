@@ -20,6 +20,8 @@ class AdminSellerListTest extends TestCase
         foreach (['draft', 'all'] as $tab) {
             $rows = AdminViews::sellers(Request::create('/admin/sellers', 'GET', ['tab' => $tab]))['appRows'];
             $this->assertSame('Half Way', $rows[0]['name']);
+            $this->assertStringNotContainsString('·  ·', $rows[0]['meta']);
+            $this->assertStringStartsWith('Stopped at: ', $rows[0]['note']);
         }
         $this->assertSame([], AdminViews::sellers(Request::create('/admin/sellers'))['appRows']);
     }
