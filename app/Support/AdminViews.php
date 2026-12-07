@@ -144,7 +144,7 @@ class AdminViews
 
                 return ['t' => $label, 'href' => $doc ? route('admin.sellers.document', [$seller, $type]) : '#', 'open' => $doc ? 'Open document' : 'Missing', 's' => $doc ? 'Uploaded ' . $doc->created_at->format('M j') . ($doc->stripe_file_id ? " · Stripe copy {$doc->stripe_file_id}" : ' · not in Stripe yet') : 'Missing', 'c' => $doc ? '#15803D' : '#B91C1C'];
             })->values()->all(),
-            'checks' => collect($checks)->map(fn ($c) => ['m' => $mark[$c[0]][0], 't' => $c[1], 'c' => $mark[$c[0]][1]])->all(),
+            'checks' => collect($checks)->map(fn ($c) => ['state' => $c[0], 'm' => $mark[$c[0]][0], 't' => $c[1], 'need' => $c[2] ?? []])->all(),
             'canDecide' => in_array($seller->status, ['in_review', 'info_requested'], true), 'decided' => in_array($seller->status, ['approved', 'rejected'], true),
             'blockers' => $blockers ? implode('; ', $blockers) : '', 'postUrl' => route('admin.sellers.decide', $seller), 'note' => $seller->admin_note,
         ]];

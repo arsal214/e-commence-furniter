@@ -25,4 +25,13 @@ class AdminSellerListTest extends TestCase
         }
         $this->assertSame([], AdminViews::sellers(Request::create('/admin/sellers'))['appRows']);
     }
+
+    public function test_stripe_codes_are_readable(): void
+    {
+        $this->assertSame(
+            ['Overdue: Stripe has paused this account until these are sent', 'Home address', 'Social Security number (SSN)', 'Extra question from Stripe: other form'],
+            \App\Services\SellerVerification::readable('requirements.past_due. individual.address.city, individual.address.state, individual.id_number, interv_1Ab.other_form'),
+        );
+        $this->assertSame([], \App\Services\SellerVerification::readable(null));
+    }
 }

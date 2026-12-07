@@ -123,7 +123,7 @@ class SellerBilling
 
         return trim(($bank->bank_name ?: 'Bank') . ' · account ending ' . $bank->last4 . ' · routing ' . $bank->routing_number
             . ' · ' . $bank->status . ($a->payouts_enabled ? ' · payouts enabled' : ' · payouts not enabled yet')
-            . ($a->requirements->currently_due ? ' · Stripe still needs: ' . implode(', ', $a->requirements->currently_due) : ''));
+            . ($a->requirements->currently_due ? ' · Stripe still needs: ' . implode(', ', SellerVerification::readable(implode(', ', $a->requirements->currently_due))) : ''));
     }
 
     /** Old accounts only: Stripe's Express dashboard, where the seller manages the bank account. */

@@ -11,6 +11,7 @@
     <style>
         [x-cloak] { display: none !important; }
     </style>
+    @include('admin.layouts.theme')
 </head>
 <body class="bg-[#F4F5F7] text-gray-800 font-sans antialiased">
 

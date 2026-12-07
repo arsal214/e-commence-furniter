@@ -100,7 +100,7 @@ class SellerController extends Controller
         return $out;
     }
 
-    /** @return list<array{0:string,1:string,2:string}> [state ok|warn|fail, text] */
+    /** @return list<array{0:string,1:string,2?:list<string>}> [state ok|warn|fail, text, what is still missing] */
     public static function checks(Seller $seller): array
     {
         $domain = strtolower(substr(strrchr((string) $seller->owner_email, '@') ?: '', 1));
@@ -112,7 +112,7 @@ class SellerController extends Controller
             [in_array($domain, self::WEBMAIL, true) ? 'warn' : 'ok', in_array($domain, self::WEBMAIL, true) ? 'Owner email is a free webmail address' : 'Owner email is on a business domain'],
             [$seller->documents->count() >= count(self::DOCUMENTS) ? 'ok' : 'fail', 'All five documents uploaded'],
             [$seller->stripe_account_id ? 'ok' : 'fail', 'Bank connected through Stripe'],
-            [$seller->stripe_payouts_enabled ? 'ok' : 'fail', 'Stripe business verification: ' . ($seller->stripe_payouts_enabled ? 'payouts enabled' : 'not complete') . ($seller->stripe_requirements ? " (needs: {$seller->stripe_requirements})" : '')],
+            [$seller->stripe_payouts_enabled ? 'ok' : 'fail', 'Stripe business verification: ' . ($seller->stripe_payouts_enabled ? 'payouts enabled' : 'not complete'), \App\Services\SellerVerification::readable($seller->stripe_requirements)],
             [$seller->identity_status === 'verified' ? 'ok' : 'fail', 'Owner ID and selfie (Stripe Identity): ' . str_replace('_', ' ', $seller->identity_status ?: 'not started') . '. Compare the verified name with the owner name in Stripe.'],
         ];
     }

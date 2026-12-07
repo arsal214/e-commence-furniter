@@ -52,6 +52,36 @@ class SellerVerification
         return false;
     }
 
+    /** Stripe's requirement codes (individual.address.city, ...) as a short list a person can read. @return list<string> */
+    public static function readable(?string $codes): array
+    {
+        $out = [];
+        // A disabled_reason may lead the stored string ("requirements.past_due. a, b").
+        foreach (preg_split('/\.?(?:,|\s|$)\s*/', (string) $codes, -1, PREG_SPLIT_NO_EMPTY) as $code) {
+            $company = str_starts_with($code, 'company.');
+            $out[] = match (true) {
+                $code === 'requirements.past_due' => 'Overdue: Stripe has paused this account until these are sent',
+                $code === 'requirements.pending_verification', $code === 'under_review' => 'Stripe is still reviewing this account',
+                str_starts_with($code, 'rejected.') => 'Stripe rejected this account (' . str_replace('_', ' ', substr($code, 9)) . ')',
+                str_starts_with($code, 'interv_') => 'Extra question from Stripe: ' . str_replace(['_', '.'], ' ', substr(strstr($code, '.') ?: '.details', 1)),
+                str_contains($code, '.address') => $company ? 'Business address' : 'Home address',
+                str_contains($code, 'verification.additional_document') => 'Second ID document',
+                str_contains($code, 'verification.document') => $company ? 'Business verification document' : 'Photo of ID document',
+                str_ends_with($code, 'id_number'), str_ends_with($code, 'ssn_last_4') => 'Social Security number (SSN)',
+                str_ends_with($code, 'tax_id') => 'Business tax ID (EIN)',
+                str_contains($code, '.dob.') => 'Date of birth',
+                str_ends_with($code, '_name') => 'Legal name',
+                str_starts_with($code, 'tos_acceptance') => 'Acceptance of Stripe terms',
+                $code === 'external_account' => 'Bank account',
+                $code === 'business_profile.mcc' => 'Business category',
+                str_starts_with($code, 'business_profile.') => 'Business website or description',
+                default => ucfirst(str_replace(['_', '.'], ' ', preg_replace('/^(individual|company|requirements)\./', '', $code))),
+            };
+        }
+
+        return array_values(array_unique($out));
+    }
+
     public function syncAccount(Seller $seller, object $account): void
     {
         $due = array_unique(array_merge($this->list($account->requirements->currently_due ?? []), $this->list($account->requirements->past_due ?? [])));
