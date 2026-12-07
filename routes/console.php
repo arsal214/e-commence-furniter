@@ -18,5 +18,4 @@ Artisan::command('stripe:sync-documents', function () {
 Schedule::command('stripe:sync-documents')->dailyAt('05:00')->withoutOverlapping();
 Schedule::call(fn () => app(\App\Services\ShipmentService::class)->autoDeliverDue())->hourly()->name('shipments-auto-deliver')->withoutOverlapping();
 Schedule::call(fn () => app(\App\Services\PayoutService::class)->releaseDue())->dailyAt('06:00')->name('payouts-release')->withoutOverlapping();
-Schedule::call(fn () => app(\App\Services\AdService::class)->billAll())->dailyAt('03:00')->name('ads-bill')->withoutOverlapping();
 Schedule::call(fn () => app(\App\Services\RewardsService::class)->expireInactive())->dailyAt('04:00')->name('rewards-expire')->withoutOverlapping();

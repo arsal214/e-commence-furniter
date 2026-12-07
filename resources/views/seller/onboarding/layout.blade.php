@@ -17,8 +17,8 @@
 
   <main class="pg-wrap">
     @isset($step)
-      <div class="pg-steps" aria-label="Step {{ $step }} of 6">
-        @foreach(range(1, 6) as $i)<i class="{{ $i <= $step ? 'on' : '' }}"></i>@endforeach
+      <div class="pg-steps" aria-label="Step {{ $step }} of 5">
+        @foreach(range(1, 5) as $i)<i class="{{ $i <= $step ? 'on' : '' }}"></i>@endforeach
       </div>
     @endisset
     <div class="pg-card">

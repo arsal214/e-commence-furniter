@@ -171,6 +171,11 @@ class OrderController extends Controller
 
         $order->update($data);
 
+        // Marked paid by hand: sellers still need their parcel and the commission taken (safe to repeat).
+        if (($data['payment_status'] ?? null) === 'paid') {
+            app(\App\Services\ShipmentService::class)->createForOrder($order);
+        }
+
         // Notify the customer on any status change they'd care about. Carrier and
         // tracking fields are saved above, so the shipped email can include them.
         $notified = false;

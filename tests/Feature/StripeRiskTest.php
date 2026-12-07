@@ -155,16 +155,6 @@ class StripeRiskTest extends TestCase
         $this->assertStringNotContainsString('Stripe', implode(' | ', SellerController::blockers($seller)));
     }
 
-    public function test_an_old_subscriptions_invoice_in_the_new_api_shape_is_ignored(): void
-    {
-        [$seller] = $this->parcel();
-        $seller->update(['stripe_customer_id' => 'cus_1', 'stripe_subscription_id' => 'sub_new', 'subscription_status' => 'active']);
-
-        $this->hook('invoice.payment_failed', ['id' => 'in_1', 'customer' => 'cus_1', 'parent' => ['subscription_details' => ['subscription' => 'sub_old']]])->assertOk();
-
-        $this->assertSame('active', $seller->fresh()->subscription_status);
-    }
-
     public function test_a_stripe_controlled_account_does_not_block_the_bank_step_but_other_errors_do(): void
     {
         [$seller] = $this->parcel();

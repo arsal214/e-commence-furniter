@@ -1,12 +1,10 @@
 <?php
 
 return [
-    // Seller plan.
-    'plan_price' => 19.99,
-
-    // Card processing, charged by Stripe and taken out of what each seller earns on an order.
-    'fee_percent' => (float) env('MARKET_FEE_PERCENT', 2.9),
-    'fee_fixed' => (float) env('MARKET_FEE_FIXED', 0.30),
+    // The only thing a seller pays: a share of each sale, plus an extra share while promoted listings are on.
+    // Card processing comes out of the platform's commission.
+    'commission_percent' => 5,
+    'promoted_percent' => 1,
 
     // Optional ipapi.co key; the free tier works without one (see App\Services\GeoIp).
     'geo_ip_key' => env('GEO_IP_KEY'),
@@ -17,15 +15,6 @@ return [
 
     // Claims can be opened this many days after the order.
     'claim_window_days' => 90,
-
-    // Rewards: sellers earn 1 point per $10 delivered; 100 points take $1 off the plan.
-    'seller_points_per_dollar' => 0.1,
-    'points_per_credit_dollar' => 100,
-
-    // Promoted listings: a fixed price per real click, and the daily budget range a seller can choose.
-    'ad_cost_per_click' => (float) env('MARKET_AD_CPC', 0.25),
-    'ad_min_budget' => 1,
-    'ad_max_budget' => 50,
 
     // Smallest payout worth a bank transfer.
     'min_payout' => 1.00,

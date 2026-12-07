@@ -32,7 +32,7 @@ Route::post('/reset-password',         [AuthController::class, 'resetPassword'])
 Route::get('/forger-password', fn() => redirect('/forgot-password', 301));
 
 // ──────────────────────────────────────────────
-//  Seller sign-up: account -> email code -> plan -> business -> owner -> bank -> review
+//  Seller sign-up: account -> email code -> business -> owner -> bank -> review
 // ──────────────────────────────────────────────
 Route::prefix('sell')->group(function () {
     $c = \App\Http\Controllers\Seller\OnboardingController::class;
@@ -51,9 +51,6 @@ Route::prefix('sell')->group(function () {
         Route::post('verify', [$c, 'verify'])->middleware('throttle:10,1,sell-verify')->name('seller.verify.check');
         Route::post('verify/resend', [$c, 'resend'])->middleware('throttle:3,1,sell-resend')->name('seller.verify.resend');
         Route::post('verify/email', [$c, 'changeEmail'])->middleware('throttle:3,1,sell-change-email')->name('seller.verify.email');
-        Route::get('plan', [$c, 'plan'])->name('seller.plan');
-        Route::post('plan', [$c, 'subscribe'])->middleware('throttle:10,1,sell-plan')->name('seller.plan.subscribe');
-        Route::get('plan/return', [$c, 'planReturn'])->name('seller.plan.return');
         Route::get('business', [$c, 'businessForm'])->name('seller.business');
         Route::post('business', [$c, 'business'])->name('seller.business.save');
         Route::get('owner', [$c, 'ownerForm'])->name('seller.owner');
@@ -83,16 +80,13 @@ Route::prefix('seller')->name('seller.')->middleware(['auth', 'seller'])->group(
     Route::get('payouts/export',    [$m, 'payoutsCsv'])->name('payouts.export');
     Route::post('payouts/bank',     [$m, 'bank'])->middleware('throttle:10,1,bank-link')->name('payouts.bank');
     Route::get('levels',            [$m, 'levels'])->name('levels');
-    Route::post('points/redeem',    [$m, 'redeem'])->middleware('throttle:10,1,redeem')->name('points.redeem');
     Route::get('billing',           [$m, 'billing'])->name('billing');
-    Route::post('billing/portal',   [$m, 'portal'])->middleware('throttle:10,1,portal')->name('billing.portal');
     Route::post('resubmit', [\App\Http\Controllers\Seller\DashboardController::class, 'resubmit'])->name('resubmit');
     Route::get('messages', [\App\Http\Controllers\Seller\MessageController::class, 'index'])->name('messages');
     Route::post('messages/{conversation}', [\App\Http\Controllers\Seller\MessageController::class, 'reply'])->middleware('throttle:60,1,seller-message')->name('messages.reply');
     $in = \App\Http\Controllers\Seller\InsightsController::class;
     Route::get('performance', [$in, 'performance'])->name('performance');
     Route::post('reviews/{review}/reply', [$in, 'reply'])->middleware('throttle:30,1,review-reply')->name('reviews.reply');
-    Route::get('referrals', [$in, 'referrals'])->name('referrals');
     Route::get('help', [$in, 'help'])->name('help');
     $mk = \App\Http\Controllers\Seller\MarketingController::class;
     Route::get('marketing', [$mk, 'index'])->name('marketing');
@@ -161,7 +155,6 @@ Route::prefix('admin')->middleware(['auth', 'admin'])->group(function () {
     Route::post('disputes/{dispute}',     [Admin\MarketAdminController::class, 'decideDispute'])->name('admin.disputes.decide');
     Route::post('risk/{riskCase}',        [Admin\MarketAdminController::class, 'decideRisk'])->name('admin.risk.decide');
     Route::get('payouts',                 [Admin\MarketAdminController::class, 'payouts'])->name('admin.payouts.index');
-    Route::get('subscriptions',           [Admin\MarketAdminController::class, 'subscriptions'])->name('admin.subscriptions.index');
     Route::get('marketing',               [Admin\MarketAdminController::class, 'marketing'])->name('admin.marketing.index');
     Route::post('marketing/banners/{slider}', [Admin\MarketAdminController::class, 'toggleBanner'])->name('admin.marketing.banner');
     Route::get('reports',                 [Admin\MarketAdminController::class, 'reports'])->name('admin.reports.index');

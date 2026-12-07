@@ -10,5 +10,5 @@
     
     
     <span style="font-size:12px;color:#4B5563;text-align:center;line-height:1.5">By continuing you agree to our <a href="/terms-and-conditions">Terms</a> and <a href="/privacy-policy">Privacy Policy</a>.</span>
-    <a href="/sell" style="border-radius:16px;background:#111827;color:#FFFFFF;padding:16px 18px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:14px">Are you a business? Sell with 0% commission<span style="color:#FDBA74">→</span></a>
+    <a href="/sell" style="border-radius:16px;background:#111827;color:#FFFFFF;padding:16px 18px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:14px">Are you a business? Sell with no monthly fee<span style="color:#FDBA74">→</span></a>
   </div>

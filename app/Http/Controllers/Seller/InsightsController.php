@@ -4,11 +4,10 @@ namespace App\Http\Controllers\Seller;
 
 use App\Http\Controllers\Controller;
 use App\Models\Review;
-use App\Services\ReferralService;
 use App\Support\SellerInsights;
 use Illuminate\Http\Request;
 
-/** Seller Center: how the store is doing (performance) and the invite-a-seller program. */
+/** Seller Center: how the store is doing (performance). */
 class InsightsController extends Controller
 {
     public function performance(Request $request)
@@ -33,12 +32,5 @@ class InsightsController extends Controller
     public function help(Request $request)
     {
         return view('seller.center.help', ['seller' => $request->user()->seller]);
-    }
-
-    public function referrals(Request $request, ReferralService $referrals)
-    {
-        $seller = $request->user()->seller;
-
-        return view('seller.center.referrals', ['seller' => $seller] + SellerInsights::referrals($seller, $referrals));
     }
 }

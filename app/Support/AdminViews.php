@@ -45,8 +45,8 @@ class AdminViews
         $flagged = Product::whereNotNull('seller_id')->where('moderation_status', 'flagged')->count();
         $disputes = Dispute::where('status', 'open')->count();
         $oldest = Dispute::where('status', 'open')->min('created_at');
-        $active = Seller::where('subscription_status', 'active')->count();
-        $failed = Seller::where('subscription_status', 'past_due')->count();
+        $active = Seller::where('status', 'approved')->count();
+        $commission = Shipment::where('status', '!=', 'refunded')->where('created_at', '>=', now()->subDays(30))->sum('fee');
         $levels = Seller::where('status', 'approved')->selectRaw('level, count(*) c')->groupBy('level')->pluck('c', 'level');
         $top = max(1, (int) $levels->max());
 
@@ -60,16 +60,12 @@ class AdminViews
         foreach (Dispute::with('order', 'seller')->where('status', 'open')->oldest()->limit(2)->get() as $d) {
             $attention->push(['t' => $d->order->tracking_number . ' · ' . (DisputeLabels::reason($d->reason)), 's' => 'Opened ' . $d->created_at->diffForHumans() . ' · ' . $d->seller->store_name, 'tag' => 'Dispute', 'bg' => '#FEE2E2', 'fg' => '#B91C1C', 'href' => route('admin.disputes.index')]);
         }
-        if ($failed) {
-            $attention->push(['t' => $failed . ' ' . str('seller')->plural($failed) . ' with failed payments', 's' => 'Stores hidden until paid', 'tag' => 'Billing', 'bg' => '#DBEAFE', 'fg' => '#1E40AF', 'href' => route('admin.subscriptions.index')]);
-        }
-
         return [
             'kpis' => [
                 ['h' => 'Seller applications waiting', 'v' => (string) $review, 's' => 'Target: review within 2 business days', 'c' => '#92400E', 'href' => route('admin.sellers.index')],
                 ['h' => 'Listings to moderate', 'v' => (string) $mod, 's' => "{$flagged} flagged by the automatic check", 'c' => '#B91C1C', 'href' => route('admin.moderation.index')],
                 ['h' => 'Open disputes', 'v' => (string) $disputes, 's' => $oldest ? 'Oldest: ' . \Illuminate\Support\Carbon::parse($oldest)->diffForHumans(null, true) : 'None open', 'c' => '#B91C1C', 'href' => route('admin.disputes.index')],
-                ['h' => 'Active sellers', 'v' => number_format($active), 's' => '$19.99/mo · ' . ($active + $failed ? round($active / ($active + $failed) * 100, 1) : 100) . '% paid up', 'c' => '#15803D', 'href' => route('admin.subscriptions.index')],
+                ['h' => 'Active sellers', 'v' => number_format($active), 's' => MarketViews::money($commission) . ' commission in 30 days', 'c' => '#15803D', 'href' => route('admin.sellers.index', ['tab' => 'Approved'])],
             ],
             'attention' => $attention->all(),
             'levelMix' => collect(['new' => ['New Seller', '#9CA3AF'], 'rising' => ['Rising Seller', '#2563EB'], 'top' => ['Top Seller', '#7C3AED'], 'elite' => ['Elite Seller', '#B45309']])
@@ -80,16 +76,18 @@ class AdminViews
     public static function sellers(Request $request): array
     {
         $tab = $request->query('tab', 'review');
-        $groups = ['review' => ['in_review', 'info_requested'], 'Approved' => ['approved'], 'Rejected' => ['rejected']];
-        $rows = Seller::with('user')->where('onboarding_step', 'done')->when(isset($groups[$tab]), fn ($q) => $q->whereIn('status', $groups[$tab]))->orderBy('submitted_at')->limit(100)->get();
+        $groups = ['review' => ['in_review', 'info_requested'], 'Approved' => ['approved'], 'Rejected' => ['rejected'], 'draft' => ['draft']];
+        // The review queue is oldest first; the other tabs are newest first so a fresh sign-up is never cut off by the limit.
+        $rows = Seller::with('user')->when(isset($groups[$tab]), fn ($q) => $q->whereIn('status', $groups[$tab]))
+            ->when($tab === 'review', fn ($q) => $q->orderBy('submitted_at'), fn ($q) => $q->latest('id'))->limit(100)->get();
 
         return [
-            'appTabs' => self::tabs(['review' => 'Needs review', 'Approved' => 'Approved', 'Rejected' => 'Rejected', 'all' => 'All'], $tab, route('admin.sellers.index')),
+            'appTabs' => self::tabs(['review' => 'Needs review', 'Approved' => 'Approved', 'Rejected' => 'Rejected', 'draft' => 'Not finished', 'all' => 'All'], $tab, route('admin.sellers.index'), ['draft' => Seller::where('status', 'draft')->count()]),
             'appRows' => $rows->map(function (Seller $s) {
                 [$label, $bg, $fg] = self::SELLER_STATUS[$s->status] ?? self::SELLER_STATUS['draft'];
 
-                return ['name' => $s->store_name, 'owner' => $s->owner_name, 'city' => trim("{$s->city}, {$s->state}", ', '), 'type' => $s->business_type, 'date' => $s->submitted_at?->format('M j'),
-                    'docs' => $s->documents()->count() . ' of 5 documents', 'initial' => mb_substr($s->store_name ?: '?', 0, 1), 'href' => route('admin.sellers.show', $s), 'status' => $label, 'bg' => $bg, 'fg' => $fg];
+                return ['name' => $s->store_name ?: $s->owner_name, 'owner' => $s->status === 'draft' ? $s->user?->email : $s->owner_name, 'city' => trim("{$s->city}, {$s->state}", ', '), 'type' => $s->business_type, 'date' => ($s->submitted_at ?? $s->created_at)?->format('M j'),
+                    'docs' => $s->status === 'draft' ? 'Stopped at: ' . $s->onboarding_step : $s->documents()->count() . ' of 5 documents', 'initial' => mb_substr($s->store_name ?: $s->owner_name ?: '?', 0, 1), 'href' => route('admin.sellers.show', $s), 'status' => $label, 'bg' => $bg, 'fg' => $fg];
             })->all(),
         ];
     }
@@ -118,13 +116,13 @@ class AdminViews
         $docLabels = ['registration' => 'Registration certificate', 'address_proof' => 'Proof of address (bank statement or utility bill)','id_front' => 'ID, front', 'id_back' => 'ID, back', 'ein_letter' => 'EIN certificate'];
 
         return ['app' => [
-            'name' => $seller->store_name, 'status' => $label, 'bg' => $bg, 'fg' => $fg,
+            'name' => $seller->store_name ?: $seller->owner_name, 'status' => $label, 'bg' => $bg, 'fg' => $fg,
             'fields' => collect([
                 'Store name' => $seller->store_name, 'Legal name' => $seller->business_name, 'Business type' => $seller->business_type, 'EIN' => $seller->ein, 'Registered in' => $seller->state,
                 'Business address' => trim("{$seller->address}, {$seller->city} {$seller->zip}", ', '), 'Business phone' => $seller->business_phone,
                 'Owner' => $seller->owner_name . ($seller->owner_title ? " ({$seller->owner_title})" : ''), 'Owner email' => $seller->owner_email, 'Owner phone' => $seller->owner_phone,
                 'Date of birth' => $seller->owner_dob, 'SSN (last 4)' => $seller->owner_ssn_last4, 'Residential address' => $seller->owner_address, 'Account email' => $seller->user->email,
-                'Plan' => '$19.99/mo · ' . str_replace('_', ' ', $seller->subscription_status), 'Bank' => self::bankLine($seller),
+                'Bank' => self::bankLine($seller),
                 'Applied' => $seller->submitted_at?->format('M j, Y'),
             ])->map(fn ($v, $k) => ['k' => $k, 'v' => $v ?: '—'])->values()->all(),
             'docs' => collect($docLabels)->map(function ($label, $type) use ($seller) {
@@ -133,7 +131,7 @@ class AdminViews
                 return ['t' => $label, 'href' => $doc ? route('admin.sellers.document', [$seller, $type]) : '#', 'open' => $doc ? 'Open document' : 'Missing', 's' => $doc ? 'Uploaded ' . $doc->created_at->format('M j') . ($doc->stripe_file_id ? " · Stripe copy {$doc->stripe_file_id}" : ' · not in Stripe yet') : 'Missing', 'c' => $doc ? '#15803D' : '#B91C1C'];
             })->values()->all(),
             'checks' => collect($checks)->map(fn ($c) => ['m' => $mark[$c[0]][0], 't' => $c[1], 'c' => $mark[$c[0]][1]])->all(),
-            'canDecide' => in_array($seller->status, ['in_review', 'info_requested'], true), 'decided' => ! in_array($seller->status, ['in_review', 'info_requested'], true),
+            'canDecide' => in_array($seller->status, ['in_review', 'info_requested'], true), 'decided' => in_array($seller->status, ['approved', 'rejected'], true),
             'blockers' => $blockers ? implode('; ', $blockers) : '', 'postUrl' => route('admin.sellers.decide', $seller), 'note' => $seller->admin_note,
         ]];
     }
@@ -202,26 +200,6 @@ class AdminViews
 
                 return ['seller' => $p->seller->store_name, 'level' => ucfirst($p->seller->level) . ' Seller', 'hold' => $hold === 0 ? 'same day' : "{$hold} " . str('day')->plural($hold),
                     'bank' => $p->failure_reason ?: ($p->seller->stripe_account_id ? 'Stripe ••' . substr($p->seller->stripe_account_id, -4) : 'No bank'), 'amt' => MarketViews::money($p->amount), 'status' => $label, 'bg' => $bg, 'fg' => $fg];
-            })->all(),
-        ];
-    }
-
-    public static function subs(): array
-    {
-        $active = Seller::where('subscription_status', 'active')->count();
-        $colors = ['active' => ['Active', '#ECFDF3', '#15803D'], 'past_due' => ['Payment failed · hidden', '#FEE2E2', '#B91C1C'], 'cancelled' => ['Cancelled', '#F3F4F6', '#374151'], 'none' => ['Not subscribed', '#DBEAFE', '#1E40AF']];
-
-        return [
-            'subKpis' => [
-                ['h' => 'Active subscriptions', 'v' => number_format($active), 's' => 'MRR ' . MarketViews::money($active * config('marketplace.plan_price'))],
-                ['h' => 'Failed right now', 'v' => (string) Seller::where('subscription_status', 'past_due')->count(), 's' => 'Stores hidden'],
-                ['h' => 'Cancelled (30 days)', 'v' => (string) Seller::where('subscription_status', 'cancelled')->where('subscription_event_at', '>=', now()->subDays(30))->count(), 's' => 'Churn'],
-                ['h' => 'New sellers (30 days)', 'v' => (string) Seller::where('submitted_at', '>=', now()->subDays(30))->count(), 's' => 'Applications received'],
-            ],
-            'subRows' => Seller::where('onboarding_step', 'done')->orderByRaw("subscription_status = 'past_due' desc")->latest('id')->limit(100)->get()->map(function (Seller $s) use ($colors) {
-                [$label, $bg, $fg] = $colors[$s->subscription_status] ?? $colors['none'];
-
-                return ['seller' => $s->store_name, 'note' => $s->subscription_event_at ? 'Last update ' . $s->subscription_event_at->format('M j, Y') : 'No billing event yet', 'status' => $label, 'bg' => $bg, 'fg' => $fg];
             })->all(),
         ];
     }

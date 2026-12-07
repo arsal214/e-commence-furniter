@@ -7,7 +7,6 @@ use Illuminate\Support\Str;
 
 class Seller extends Model
 {
-    public const SUBSCRIPTION_PRICE = 19.99;
 
     /** Delivered-sales thresholds (checked top-down) and the payout hold in days each level earns. */
     public const LEVELS = [
@@ -42,7 +41,7 @@ class Seller extends Model
     ];
 
     /** Sign-up steps in order. A seller can open any step up to the one they have reached. */
-    public const STEPS = ['verify', 'plan', 'business', 'owner', 'bank', 'done'];
+    public const STEPS = ['verify', 'business', 'owner', 'bank', 'done'];
 
     protected static function booted(): void
     {
@@ -100,15 +99,15 @@ class Seller extends Model
         return self::LEVELS[$this->level]['hold'] ?? 3;
     }
 
-    /** Buyers see a store only when it is approved AND its $19.99 subscription is current. */
+    /** Buyers see a store only when it is approved. */
     public function isLive(): bool
     {
-        return $this->status === 'approved' && $this->subscription_status === 'active';
+        return $this->status === 'approved';
     }
 
     public function scopeLive($query)
     {
-        return $query->where('sellers.status', 'approved')->where('sellers.subscription_status', 'active');
+        return $query->where('sellers.status', 'approved');
     }
 
     public function user()       { return $this->belongsTo(User::class); }

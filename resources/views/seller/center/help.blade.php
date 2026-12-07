@@ -9,7 +9,6 @@
     ['Return & Refund Policy', 'How returns work for your buyers', '/return-policy'],
     ['Buyer Protection', 'When we step in and refund a buyer', '/buyer-protection'],
     ['Shipping Policy', 'What shoppers are promised about delivery', '/shipping-policy'],
-    ['Referral program terms', 'Invite a seller, earn a free month', '/referral-terms'],
     ['Intellectual property & DMCA', 'Reporting and answering infringement claims', '/ip-policy'],
   ];
 @endphp

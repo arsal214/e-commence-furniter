@@ -10,7 +10,7 @@
    },
    {
     "h": "For sellers",
-    "p": "Sellers pay one flat subscription of $19.99 a month and we take 0% commission on sales. Sellers keep what they earn and are paid daily to their US bank account for delivered orders."
+    "p": "Sellers pay no monthly fee. We take 5% commission on each sale, and sellers are paid daily to their US bank account for delivered orders."
    },
    {
     "h": "How we keep it trustworthy",
@@ -285,40 +285,36 @@
     "p": "You must verify your email and submit your business name, registration certificate, EIN, business address and owner details (name, email, phone, date of birth and government ID). Our team reviews every application manually and may request more information."
    },
    {
-    "h": "3. Subscription and fees",
-    "p": "The seller plan costs $19.99 per month, billed in advance. Peyton Ghalib charges 0% commission on sales. Card-processing fees (currently 2.9% + $0.30 per order) are deducted from each order's payout."
+    "h": "3. Fees",
+    "p": "There is no monthly fee. Peyton Ghalib charges 5% commission on the amount buyers pay for your items, deducted from each order's payout; card processing is included. While promoted listings are switched on, the commission is 6%."
    },
    {
-    "h": "4. Failed payments",
-    "p": "If your subscription payment fails, your store and listings are hidden from buyers immediately. Everything is restored automatically as soon as payment succeeds."
-   },
-   {
-    "h": "5. Payouts",
+    "h": "4. Payouts",
     "p": "We pay out daily to your bank account for orders that have been delivered, after a short hold that depends on your seller level: New — 3 days, Rising — 2 days, Top — 1 day, Elite — same day. We may hold funds related to open claims."
    },
    {
-    "h": "6. Listings",
+    "h": "5. Listings",
     "p": "Listings must be accurate, legal and follow our Prohibited Items policy. New listings are reviewed before they go live."
    },
    {
-    "h": "7. Shipping and service",
+    "h": "6. Shipping and service",
     "p": "Ship within your stated handling time, upload tracking, and reply to buyer messages within 24 hours. Your average response time is shown to buyers."
    },
    {
-    "h": "8. Returns",
+    "h": "7. Returns",
     "p": "You set your return window (14, 30 or 60 days) and who pays return shipping, but you must accept returns for damaged, defective or incorrect items at your cost."
    },
    {
-    "h": "9. Seller levels and rewards",
-    "p": "Levels are based on total delivered sales: New ($0), Rising ($1,000), Top ($10,000) and Elite ($50,000). You earn 1 point per $10 in delivered sales; 100 points equal $1 off your subscription."
+    "h": "8. Seller levels",
+    "p": "Levels are based on total delivered sales: New ($0), Rising ($1,000), Top ($10,000) and Elite ($50,000)."
    },
    {
-    "h": "10. Taxes",
+    "h": "9. Taxes",
     "p": "Peyton Ghalib collects and remits sales tax where it acts as marketplace facilitator. We issue Form 1099-K where required. You remain responsible for your own income taxes."
    },
    {
-    "h": "11. Suspension and termination",
-    "p": "We may suspend or close stores that break this agreement, receive excessive valid claims, or provide false verification information. You may cancel your subscription at any time; it ends at the close of the current billing period."
+    "h": "10. Suspension and termination",
+    "p": "We may suspend or close stores that break this agreement, receive excessive valid claims, or provide false verification information. You may close your store at any time."
    }
   ]
  },
@@ -418,40 +414,12 @@
     "p": "Points expire after 12 months without account activity (any purchase or redemption)."
    },
    {
-    "h": "Seller points",
-    "p": "Sellers earn 1 point per $10 in delivered sales. 100 points = $1 off the monthly subscription."
-   },
-   {
     "h": "Gift cards",
     "p": "Digital gift cards are available from $10 to $500, never expire and have no fees. They can't be redeemed for cash except where required by law."
    },
    {
     "h": "Changes and fraud",
     "p": "We may change or end the program with 30 days' notice. Points obtained through fraud or abuse may be removed."
-   }
-  ]
- },
- "referral-terms": {
-  "group": "Legal",
-  "legal": true,
-  "title": "Referral Program Terms",
-  "intro": "Invite a business to sell on Peyton Ghalib and earn free months.",
-  "sections": [
-   {
-    "h": "How it works",
-    "p": "Share your referral link. When the business you refer is approved and pays its first month, you get one month free ($19.99 credit) on your next bill."
-   },
-   {
-    "h": "Limits",
-    "p": "Earn up to 12 free months per calendar year. Credits have no cash value and can't be transferred."
-   },
-   {
-    "h": "Eligibility",
-    "p": "The referred business must be new to Peyton Ghalib and independent of yours. Self-referrals and duplicate accounts are not allowed."
-   },
-   {
-    "h": "Changes",
-    "p": "We may change or end the program at any time; credits already earned will be honored."
    }
   ]
  }

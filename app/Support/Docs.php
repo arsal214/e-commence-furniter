@@ -10,7 +10,7 @@ class Docs
         'about' => '/about', 'contact' => '/contact', 'accessibility' => '/accessibility',
         'shipping' => '/shipping-policy', 'returns' => '/return-policy', 'buyer-protection' => '/buyer-protection',
         'seller-agreement' => '/seller-agreement', 'prohibited' => '/prohibited-items',
-        'terms' => '/terms-and-conditions', 'privacy' => '/privacy-policy', 'cookies' => '/cookies', 'ip' => '/ip-policy', 'ccpa' => '/do-not-sell', 'referral-terms' => '/referral-terms', 'rewards-terms' => '/rewards-terms',
+        'terms' => '/terms-and-conditions', 'privacy' => '/privacy-policy', 'cookies' => '/cookies', 'ip' => '/ip-policy', 'ccpa' => '/do-not-sell', 'rewards-terms' => '/rewards-terms',
     ];
 
     public static function all(): array

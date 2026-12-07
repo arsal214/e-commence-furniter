@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Seller;
 
 use App\Http\Controllers\Controller;
 use App\Models\AdClick;
-use App\Services\AdService;
 use App\Services\CouponService;
 use App\Services\StoreSale;
 use Illuminate\Http\Request;
@@ -13,15 +12,13 @@ use Illuminate\Validation\Rule;
 /** Seller Center: coupons, a store-wide sale and promoted listings. */
 class MarketingController extends Controller
 {
-    public function index(Request $request, AdService $ads)
+    public function index(Request $request)
     {
         $seller = $request->user()->seller;
-        $monthClicks = AdClick::where('seller_id', $seller->id)->where('created_at', '>=', now()->startOfMonth());
 
         return view('seller.center.marketing', [
             'seller' => $seller, 'coupons' => $seller->coupons()->latest('id')->get(),
-            'spentToday' => $ads->spentToday($seller), 'cpc' => AdService::cpc(), 'monthClicks' => (clone $monthClicks)->count(), 'monthCost' => (float) (clone $monthClicks)->sum('cost'),
-            'min' => config('marketplace.ad_min_budget'), 'max' => config('marketplace.ad_max_budget'),
+            'monthClicks' => AdClick::where('seller_id', $seller->id)->where('created_at', '>=', now()->startOfMonth())->count(),
         ]);
     }
 
@@ -76,17 +73,9 @@ class MarketingController extends Controller
 
     public function ads(Request $request)
     {
-        $seller = $request->user()->seller;
-        $data = $request->validate([
-            'enabled' => ['nullable', 'boolean'],
-            'budget' => ['required', 'numeric', 'min:' . config('marketplace.ad_min_budget'), 'max:' . config('marketplace.ad_max_budget')],
-        ]);
+        $request->validate(['enabled' => ['nullable', 'boolean']]);
         $on = $request->boolean('enabled');
-
-        if ($on && ! $seller->stripe_customer_id) {
-            return back()->with('error', 'Promoted listings are billed on your plan invoice, so your plan must be active first.');
-        }
-        $seller->update(['ads_active' => $on, 'ads_daily_budget' => round((float) $data['budget'], 2)]);
+        $request->user()->seller->update(['ads_active' => $on]);
 
         return back()->with('status', $on ? 'Promoted listings are on.' : 'Promoted listings are off.');
     }

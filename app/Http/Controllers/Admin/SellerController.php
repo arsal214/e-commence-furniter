@@ -61,7 +61,6 @@ class SellerController extends Controller
         }
 
         $this->notify($result['seller'], $result['status'], $data['note'] ?? null);
-        app(\App\Services\ReferralService::class)->creditFor($result['seller']->fresh());
 
         return redirect()->route('admin.sellers.index')->with('success', $result['seller']->store_name . ': ' . str_replace('_', ' ', $result['status']) . '. The seller was emailed.');
     }
@@ -82,15 +81,12 @@ class SellerController extends Controller
         ]);
     }
 
-    /** Hard stops: approving without these would let an unpaid or unverified store go live. */
+    /** Hard stops: approving without these would let an unverified store go live. */
     public static function blockers(Seller $seller): array
     {
         $out = [];
         if ($seller->documents->pluck('type')->intersect(self::DOCUMENTS)->count() < count(self::DOCUMENTS)) {
             $out[] = 'a required document is missing';
-        }
-        if ($seller->subscription_status !== 'active') {
-            $out[] = 'the $19.99 plan is not active';
         }
         if (! $seller->stripe_account_id) {
             $out[] = 'no bank account is connected';
@@ -115,7 +111,6 @@ class SellerController extends Controller
             [$dupe ? 'fail' : 'ok', $dupe ? 'Another seller already uses this EIN' : 'EIN is not used by another seller'],
             [in_array($domain, self::WEBMAIL, true) ? 'warn' : 'ok', in_array($domain, self::WEBMAIL, true) ? 'Owner email is a free webmail address' : 'Owner email is on a business domain'],
             [$seller->documents->count() >= count(self::DOCUMENTS) ? 'ok' : 'fail', 'All five documents uploaded'],
-            [$seller->subscription_status === 'active' ? 'ok' : 'fail', '$19.99 plan is active'],
             [$seller->stripe_account_id ? 'ok' : 'fail', 'Bank connected through Stripe'],
             [$seller->stripe_payouts_enabled ? 'ok' : 'fail', 'Stripe business verification: ' . ($seller->stripe_payouts_enabled ? 'payouts enabled' : 'not complete') . ($seller->stripe_requirements ? " (needs: {$seller->stripe_requirements})" : '')],
             [$seller->identity_status === 'verified' ? 'ok' : 'fail', 'Owner ID and selfie (Stripe Identity): ' . str_replace('_', ' ', $seller->identity_status ?: 'not started') . '. Compare the verified name with the owner name in Stripe.'],

@@ -14,7 +14,7 @@
             <div style="flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:16px">
               <div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:12px">
                 <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">Promoted listings</b><button data-act="togglePromo" aria-label="Toggle ads" style="width:48px;height:28px;border-radius:999px;border:0;background:{{ $promoBg ?? '' }};position:relative;cursor:pointer"><span style="position:absolute;top:2px;left:{{ $promoX ?? '' }};width:24px;height:24px;border-radius:50%;background:#FFFFFF;transition:left .2s"></span></button></div>
-                <span style="font-size:14px;color:#4B5563;line-height:1.5">Show your products at the top of search and category pages. You only pay when a shopper clicks.</span>
+                <span style="font-size:14px;color:#4B5563;line-height:1.5">Show your products at the top of search and category pages. Clicks are free; commission is 1% higher while it is on.</span>
                 <label style="display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:600">Daily budget: <b style="font-size:20px">{{ $promoBudget ?? '' }}</b><input type="range" min="1" max="50" value="{{ $promoRaw ?? '' }}" style="accent-color:#C2410C"></label>
                 <span style="font-size:13px;color:#374151">Estimated reach: ~{{ $promoReach ?? '' }} shoppers / day</span>
               </div>

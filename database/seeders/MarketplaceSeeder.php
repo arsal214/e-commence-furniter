@@ -77,7 +77,7 @@ class MarketplaceSeeder extends Seeder
 
         $this->settleHistory($seller);
 
-        // Lifetime sales (and so the level) count what was delivered; no points are given for old orders.
+        // Lifetime sales (and so the level) count what was delivered.
         $sales = round((float) Shipment::where('seller_id', $seller->id)->where('status', 'delivered')->sum('gross'), 2);
         $seller->update(['delivered_sales' => $sales, 'level' => Seller::levelFor($sales)]);
 
@@ -126,7 +126,6 @@ class MarketplaceSeeder extends Seeder
             'submitted_at' => now(),
             'status' => 'approved',
             'approved_at' => now(),
-            'subscription_status' => 'active',
         ]);
     }
 }

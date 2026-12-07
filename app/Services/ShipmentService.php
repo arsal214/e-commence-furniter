@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Mail\OrderShippedMail;
 use App\Models\Order;
-use App\Models\PointEntry;
 use App\Models\Seller;
 use App\Models\Shipment;
 use Illuminate\Support\Facades\DB;
@@ -15,23 +14,19 @@ use Illuminate\Support\Facades\Mail;
 class ShipmentService
 {
     /**
-     * One shipment per seller in a paid order, with what the seller earns after card processing.
+     * One shipment per seller in a paid order, with what the seller earns after commission.
      * Safe to call twice: a seller's shipment for an order is created once.
      */
     public function createForOrder(Order $order): void
     {
         $order->loadMissing('items');
-        $total = round((float) $order->items->sum('total') - (float) $order->items->sum('coupon_discount'), 2);
-        if ($total <= 0) {
-            return;
-        }
+        $lines = $order->items->whereNotNull('seller_id')->groupBy('seller_id');
+        $promoted = Seller::whereIn('id', $lines->keys())->where('ads_active', true)->pluck('id');
 
-        // Stripe charges one fee on the whole payment; each seller carries their share of it.
-        $orderFee = round((float) $order->total * config('marketplace.fee_percent') / 100 + config('marketplace.fee_fixed'), 2);
-
-        foreach ($order->items->whereNotNull('seller_id')->groupBy('seller_id') as $sellerId => $lines) {
-            $gross = round((float) $lines->sum('total') - (float) $lines->sum('coupon_discount'), 2); // what the buyer paid for these items
-            $fee = min($gross, round($orderFee * $gross / $total, 2));
+        foreach ($lines as $sellerId => $items) {
+            $gross = round((float) $items->sum('total') - (float) $items->sum('coupon_discount'), 2); // what the buyer paid for these items
+            $percent = config('marketplace.commission_percent') + ($promoted->contains($sellerId) ? config('marketplace.promoted_percent') : 0);
+            $fee = round($gross * $percent / 100, 2);
 
             Shipment::firstOrCreate(['order_id' => $order->id, 'seller_id' => $sellerId], ['status' => 'pending', 'gross' => $gross, 'fee' => $fee, 'net' => round($gross - $fee, 2)]);
         }
@@ -54,7 +49,7 @@ class ShipmentService
         });
     }
 
-    /** Idempotent: points and lifetime sales are added once, by the call that flips the status. */
+    /** Idempotent: lifetime sales are added once, by the call that flips the status. */
     public function markDelivered(Shipment $shipment): bool
     {
         return DB::transaction(function () use ($shipment) {
@@ -67,11 +62,7 @@ class ShipmentService
             $s->update(['status' => 'delivered', 'delivered_at' => now()]);
 
             $sales = round((float) $seller->delivered_sales + (float) $s->gross, 2);
-            $earned = (int) floor((float) $s->gross * config('marketplace.seller_points_per_dollar'));
-            $seller->update(['delivered_sales' => $sales, 'level' => Seller::levelFor($sales), 'points' => $seller->points + $earned]);
-            if ($earned > 0) {
-                PointEntry::create(['seller_id' => $seller->id, 'delta' => $earned, 'reason' => 'Order ' . $s->order->tracking_number . ' delivered ($' . number_format((float) $s->gross, 2) . ')']);
-            }
+            $seller->update(['delivered_sales' => $sales, 'level' => Seller::levelFor($sales)]);
 
             // The hold is the level the seller has when the parcel arrives: it never gets longer afterwards.
             $s->update(['release_at' => now()->addDays($seller->fresh()->holdDays())]);

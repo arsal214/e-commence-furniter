@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Services\SellerBilling;
 use Illuminate\Console\Command;
 use Stripe\StripeClient;
 use Stripe\Util\ApiVersion;
@@ -12,11 +11,10 @@ class StripeSetup extends Command
 {
     protected $signature = 'stripe:setup {--url= : Public https address of the site; also creates the two webhook endpoints}';
 
-    protected $description = 'Create the seller plan, billing portal and webhook endpoints in Stripe';
+    protected $description = 'Create the webhook endpoints in Stripe';
 
     public const PLATFORM_EVENTS = [
         'payment_intent.succeeded', 'checkout.session.completed', 'checkout.session.async_payment_succeeded',
-        'customer.subscription.updated', 'customer.subscription.deleted', 'invoice.paid', 'invoice.payment_failed',
         'charge.refunded', 'charge.dispute.created', 'charge.dispute.updated', 'charge.dispute.closed',
         'radar.early_fraud_warning.created', 'review.opened', 'review.closed',
         'identity.verification_session.verified', 'identity.verification_session.requires_input',
@@ -25,7 +23,7 @@ class StripeSetup extends Command
 
     public const CONNECT_EVENTS = ['account.updated', 'payout.failed'];
 
-    public function handle(SellerBilling $billing): int
+    public function handle(): int
     {
         $secret = (string) config('services.stripe.secret');
         if (! $secret) {
@@ -42,9 +40,6 @@ class StripeSetup extends Command
         $stripe = new StripeClient($secret);
         $this->info('Stripe mode: ' . (str_contains($secret, '_live_') ? 'LIVE' : 'test'));
 
-        $this->line('Seller plan price: ' . (config('services.stripe.seller_price_id') ?: $billing->planPriceId($stripe)));
-        $this->line('Billing portal: ' . $this->portal($stripe));
-
         if ($url) {
             $this->webhook($stripe, "{$url}/stripe/webhook", false, self::PLATFORM_EVENTS, 'STRIPE_WEBHOOK_SECRET');
             $this->webhook($stripe, "{$url}/stripe/webhook", true, self::CONNECT_EVENTS, 'STRIPE_CONNECT_WEBHOOK_SECRET');
@@ -53,19 +48,6 @@ class StripeSetup extends Command
         }
 
         return self::SUCCESS;
-    }
-
-    protected function portal(StripeClient $stripe): string
-    {
-        if ($existing = $stripe->billingPortal->configurations->all(['active' => true, 'limit' => 1])->data) {
-            return $existing[0]->id . ' (already set up)';
-        }
-
-        return $stripe->billingPortal->configurations->create(['features' => [
-            'payment_method_update' => ['enabled' => true],
-            'invoice_history' => ['enabled' => true],
-            'subscription_cancel' => ['enabled' => true, 'mode' => 'at_period_end'],
-        ]])->id . ' (created)';
     }
 
     protected function webhook(StripeClient $stripe, string $url, bool $connect, array $events, string $envName): void

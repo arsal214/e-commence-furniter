@@ -5,13 +5,12 @@ namespace App\Http\Controllers\Seller;
 use App\Http\Controllers\Controller;
 use App\Models\Payout;
 use App\Models\Shipment;
-use App\Services\PointsService;
 use App\Services\SellerBilling;
 use App\Services\ShipmentService;
 use App\Support\SellerViews;
 use Illuminate\Http\Request;
 
-/** Seller Center: orders to ship, payouts, levels and points, billing. */
+/** Seller Center: orders to ship, payouts, levels, fees. */
 class MoneyController extends Controller
 {
     public function orders(Request $request)
@@ -105,35 +104,8 @@ class MoneyController extends Controller
         return view('seller.center.page', ['seller' => $seller, 'page' => 'levels'] + SellerViews::levels($seller));
     }
 
-    public function redeem(Request $request, PointsService $points)
-    {
-        $result = $points->redeem($request->user()->seller);
-
-        return is_int($result)
-            ? back()->with('status', "\${$result} will come off your next monthly bill.")
-            : back()->with('error', $result);
-    }
-
     public function billing(Request $request)
     {
-        $seller = $request->user()->seller;
-
-        return view('seller.center.page', ['seller' => $seller, 'page' => 'billing'] + SellerViews::billing($seller));
-    }
-
-    public function portal(Request $request, SellerBilling $billing)
-    {
-        $seller = $request->user()->seller;
-        if (! $seller->stripe_customer_id) {
-            return back()->with('error', 'You have not subscribed yet.');
-        }
-
-        try {
-            return redirect()->away($billing->portalUrl($seller));
-        } catch (\Throwable $e) {
-            report($e);
-
-            return back()->with('error', 'We could not open the billing page just now. Please try again in a moment.');
-        }
+        return view('seller.center.page', ['seller' => $request->user()->seller, 'page' => 'billing']);
     }
 }

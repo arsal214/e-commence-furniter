@@ -46,8 +46,7 @@ class OnboardingController extends Controller
                 'password' => $data['password'],
                 'role' => 'seller',
             ]);
-            $referrer = app(\App\Services\ReferralService::class)->referrerFor(request()->cookie(\App\Services\ReferralService::COOKIE));
-            Seller::create(['user_id' => $user->id, 'owner_name' => $user->name, 'owner_phone' => $this->phone($data['phone']), 'referred_by' => $referrer?->id]);
+            Seller::create(['user_id' => $user->id, 'owner_name' => $user->name, 'owner_phone' => $this->phone($data['phone'])]);
 
             return $user;
         });
@@ -63,6 +62,10 @@ class OnboardingController extends Controller
 
     public function verifyForm(Request $request)
     {
+        // A shopper account has no seller application to verify.
+        if (! $request->user()->seller) {
+            return redirect()->route('seller.landing');
+        }
         if ($request->user()->email_verified_at) {
             return $this->resume($request->user()->seller);
         }
@@ -74,6 +77,7 @@ class OnboardingController extends Controller
     {
         $request->validate(['code' => 'required|digits:6']);
         $user = $request->user();
+        abort_unless($user->seller, 404);
 
         $result = $this->codes->check($user, $request->string('code'));
         if ($result !== 'ok') {
@@ -84,9 +88,9 @@ class OnboardingController extends Controller
             }]);
         }
 
-        $user->seller->advanceTo('plan');
+        $user->seller->advanceTo('business');
 
-        return redirect()->route('seller.plan');
+        return redirect()->route('seller.business');
     }
 
     public function resend(Request $request)
@@ -109,66 +113,7 @@ class OnboardingController extends Controller
         return redirect()->route('seller.verify')->with('status', 'We sent a new code to ' . $data['email'] . '.');
     }
 
-    // ── 3. plan ($19.99/month) ────────────────────────────────────────────────────
-
-    public function plan(Request $request)
-    {
-        if ($redirect = $this->gate($request, 'plan')) {
-            return $redirect;
-        }
-
-        return view('seller.onboarding.plan', ['seller' => $request->user()->seller]);
-    }
-
-    public function subscribe(Request $request)
-    {
-        if ($redirect = $this->gate($request, 'plan')) {
-            return $redirect;
-        }
-
-        $seller = $request->user()->seller;
-        if ($seller->subscription_status === 'active') {
-            $seller->advanceTo('business');
-
-            return redirect()->route('seller.business');
-        }
-
-        try {
-            return view('seller.onboarding.plan', ['seller' => $seller, 'clientSecret' => $this->billing->subscribeSecret($seller)]);
-        } catch (\Throwable $e) {
-            Log::error('Seller subscribe failed: ' . $e->getMessage());
-
-            return back()->with('error', 'We could not open the payment page. Please try again in a moment.');
-        }
-    }
-
-    public function planReturn(Request $request)
-    {
-        if ($redirect = $this->gate($request, 'plan')) {
-            return $redirect;
-        }
-
-        $seller = $request->user()->seller;
-        $paid = $seller->subscription_status === 'active';
-
-        if (! $paid && $request->filled('session_id')) {
-            try {
-                $paid = $this->billing->confirmSubscription($seller, $request->string('session_id'));
-            } catch (\Throwable $e) {
-                Log::warning('Seller plan confirm failed: ' . $e->getMessage());
-            }
-        }
-
-        if (! $paid) {
-            return redirect()->route('seller.plan')->with('error', 'We could not confirm your payment yet. If you were charged, refresh in a minute.');
-        }
-
-        $seller->advanceTo('business');
-
-        return redirect()->route('seller.business');
-    }
-
-    // ── 4. business ───────────────────────────────────────────────────────────────
+    // ── 3. business ───────────────────────────────────────────────────────────────
 
     public function businessForm(Request $request)
     {
@@ -222,7 +167,7 @@ class OnboardingController extends Controller
         return redirect()->route('seller.owner');
     }
 
-    // ── 5. owner ──────────────────────────────────────────────────────────────────
+    // ── 4. owner ──────────────────────────────────────────────────────────────────
 
     public function ownerForm(Request $request)
     {
@@ -274,7 +219,7 @@ class OnboardingController extends Controller
         return redirect()->route('seller.bank');
     }
 
-    // ── 6. bank (Stripe Connect Express) ──────────────────────────────────────────
+    // ── 5. bank (Stripe Connect Express) ──────────────────────────────────────────
 
     public function bank(Request $request)
     {
@@ -360,7 +305,7 @@ class OnboardingController extends Controller
         return redirect()->route('seller.review');
     }
 
-    // ── 7. submitted ──────────────────────────────────────────────────────────────
+    // ── 6. submitted ──────────────────────────────────────────────────────────────
 
     public function review(Request $request)
     {

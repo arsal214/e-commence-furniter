@@ -13,7 +13,7 @@
                 <div style="height:8px;border-radius:4px;background:#374151"><div style="height:8px;border-radius:4px;background:#EA580C;width:{{ $lv['pct'] ?? '' }}"></div></div>
                 <span style="font-size:12px;color:#D1D5DB">{{ $lv['have'] ?? '' }} of {{ $lv['goal'] ?? '' }} lifetime · payouts {{ $lv['hold'] ?? '' }}</span>
               </div>
-              <div style="background:#FFF7ED;border-radius:18px;padding:18px;display:flex;justify-content:space-between;align-items:center;gap:12px"><span style="display:flex;flex-direction:column"><span style="font-size:12px;font-weight:800;color:#9A3412;letter-spacing:.1em">REWARD POINTS</span><b style="font-size:24px;font-weight:800">{{ $points ?? '' }}</b><span style="font-size:12px;color:#7C2D12">= {{ $pointsVal ?? '' }} off your plan</span></span><?php if(!empty($notRedeemed)): ?><button data-post="/seller/points/redeem" style="height:40px;padding:0 14px;border-radius:999px;border:0;background:#C2410C;color:#FFFFFF;font-weight:800;font-size:13px;cursor:pointer">Redeem {{ $redeemAmount ?? '' }}</button><?php endif; ?><?php if(!empty($redeemed)): ?><span style="font-size:13px;font-weight:700;color:#15803D">✓ Applied</span><?php endif; ?></div>
+              
             </div>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:16px">
@@ -28,7 +28,7 @@
                 <?php foreach($checklist ?? [] as $__k => $c): ?><a href="{{ $c['href'] ?? '' }}" style="display:flex;gap:10px;align-items:center;font-size:14px;color:{{ $c['fg'] ?? '' }};text-decoration:{{ $c['deco'] ?? '' }};min-height:30px"><span style="width:20px;height:20px;border-radius:50%;border:1.5px solid {{ $c['bd'] ?? '' }};background:{{ $c['bg'] ?? '' }};color:#FFFFFF;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none">{{ $c['mark'] ?? '' }}</span>{{ $c['t'] ?? '' }}</a><?php endforeach; ?>
               </div>
               <div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:8px"><b style="font-size:16px">Inventory alerts</b><?php foreach($lowStock ?? [] as $__k => $l): ?><div style="display:flex;justify-content:space-between;gap:10px;font-size:14px"><span>{{ $l['name'] ?? '' }}</span><b style="color:#B91C1C;white-space:nowrap">{{ $l['left'] ?? '' }}</b></div><?php endforeach; ?><a href="/seller/products" style="font-size:13px;font-weight:700">Restock →</a></div>
-              <div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between"><b style="font-size:16px">Subscription</b><a href="/seller/billing" style="font-size:13px;font-weight:700">Billing →</a></div><span style="font-size:14px;color:#374151">Seller plan · $19.99/mo · {{ $planLine ?? '' }}</span></div>
+              
             </div>
           </div>
         

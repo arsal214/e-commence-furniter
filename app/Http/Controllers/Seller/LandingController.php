@@ -3,20 +3,15 @@
 namespace App\Http\Controllers\Seller;
 
 use App\Http\Controllers\Controller;
-use App\Models\Seller;
 
 class LandingController extends Controller
 {
-    public function index(\Illuminate\Http\Request $request)
+    public function index()
     {
-        $this->rememberReferral($request);
-
         return view('seller.landing', [
-            'price' => Seller::SUBSCRIPTION_PRICE,
             'steps' => [
                 ['Create your account', 'Name, business email, phone and password.'],
                 ['Verify your email', 'Enter the 6-digit code we send you.'],
-                ['Choose the plan', '$19.99/month, 0% commission. Cancel any time.'],
                 ['Add business details', 'Legal name, EIN and registration certificate.'],
                 ['Verify the owner', 'Name, contact details and a government photo ID.'],
                 ['Add your US bank', 'Get paid daily for delivered orders.'],
@@ -46,36 +41,23 @@ class LandingController extends Controller
                 ['Verified email', "We'll send a 6-digit code"],
             ],
             'faq' => [
-                ['Is there really no commission?', 'Yes. You pay $19.99 a month and we take 0% of your sales. Card processing (2.9% + $0.30 per order) is deducted from each order before your payout.'],
+                ['What does it cost?', 'No monthly fee. We take 5% commission on each sale, and card processing is included in it. While promoted listings are on, the commission is 6%.'],
                 ['How long does approval take?', 'Most applications are reviewed by our team within 1–2 business days. New products are also reviewed before they go live.'],
                 ['When do I get paid?', 'Daily, for orders that have been delivered. Higher seller levels get paid sooner after delivery.'],
-                ['What if my monthly payment fails?', 'Your store is hidden from shoppers right away and comes back automatically as soon as the payment succeeds.'],
                 ['Can I sell outside the US?', 'Not yet. Peyton Ghalib is US-only for both sellers and shoppers.'],
                 ['Who handles returns?', 'You set your return window (14, 30 or 60 days) and who pays return shipping. Damaged or wrong items must always be accepted at your cost.'],
             ],
         ]);
     }
 
-    public function pricing(\Illuminate\Http\Request $request)
+    public function pricing()
     {
-        $this->rememberReferral($request);
-
         return view('seller.pricing', [
-            'price' => Seller::SUBSCRIPTION_PRICE,
             'includes' => [
-                '0% commission on every sale', 'Unlimited products and variants', 'Daily payouts to your US bank',
-                'Coupons and store-wide sales', 'Sales analytics and inventory alerts', 'Seller levels and reward points',
-                'Seller support and tutorials',
+                'No monthly fee', 'Card processing included in the commission', 'Unlimited products and variants',
+                'Daily payouts to your US bank', 'Coupons and store-wide sales', 'Sales analytics and inventory alerts',
+                'Seller levels', 'Seller support and tutorials',
             ],
         ]);
-    }
-
-    /** An invite link (?ref=CODE) is remembered for 30 days so the sign-up that follows can credit the inviter. */
-    protected function rememberReferral(\Illuminate\Http\Request $request): void
-    {
-        $code = strtoupper((string) $request->query('ref'));
-        if (app(\App\Services\ReferralService::class)->referrerFor($code)) {
-            \Illuminate\Support\Facades\Cookie::queue(\App\Services\ReferralService::COOKIE, $code, 60 * 24 * 30);
-        }
     }
 }

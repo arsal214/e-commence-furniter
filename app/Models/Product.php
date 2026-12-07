@@ -32,7 +32,7 @@ class Product extends Model
 
     /**
      * Storefront visibility: active, moderation-approved, category active, and either
-     * a house product (no seller) or one from a live seller (approved + subscription paid).
+     * a house product (no seller) or one from a live seller (approved).
      */
     public function scopeVisible($query)
     {

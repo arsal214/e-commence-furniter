@@ -1,4 +1,4 @@
-@extends('seller.onboarding.layout', ['step' => 3])
+@extends('seller.onboarding.layout', ['step' => 2])
 @section('title', 'Business details')
 
 @section('content')

@@ -9,7 +9,7 @@ use App\Services\DisputeService;
 use App\Support\AdminViews;
 use Illuminate\Http\Request;
 
-/** The read-mostly marketplace pages: overview, claims, payouts, subscriptions, banners. */
+/** The read-mostly marketplace pages: overview, claims, payouts, banners. */
 class MarketAdminController extends Controller
 {
     public function overview()
@@ -61,11 +61,6 @@ class MarketAdminController extends Controller
     public function payouts()
     {
         return view('admin.market', ['page' => 'payouts', 'heading' => 'Payouts'] + AdminViews::payouts());
-    }
-
-    public function subscriptions()
-    {
-        return view('admin.market', ['page' => 'subs', 'heading' => 'Subscriptions'] + AdminViews::subs());
     }
 
     public function marketing()

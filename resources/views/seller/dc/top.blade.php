@@ -18,7 +18,6 @@
         </div>
       </div>
       <?php if(!empty($pending)): ?><div style="margin:16px clamp(12px,3vw,32px) 0;padding:14px 16px;border-radius:14px;background:#FEF3C7;color:#78350F;font-size:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="flex:1 1 260px"><b>Your application is in review.</b> Your store and products go live as soon as we approve your documents (usually 1–2 business days).</span></div><?php endif; ?>
-      <?php if(!empty($billingFailed)): ?><div style="margin:16px clamp(12px,3vw,32px) 0;padding:14px 16px;border-radius:14px;background:#FEE2E2;color:#7F1D1D;font-size:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="flex:1 1 260px"><b>Your store is hidden.</b> We couldn't charge your $19.99 seller plan. Shoppers can't see your products until the payment goes through.</span><a href="/seller/billing" style="height:40px;padding:0 18px;border-radius:999px;border:0;background:#B91C1C;color:#FFFFFF;font-weight:800;cursor:pointer">Update card &amp; pay</a></div><?php endif; ?>
       <?php if(!empty($vacation)): ?><div style="margin:16px clamp(12px,3vw,32px) 0;padding:14px 16px;border-radius:14px;background:#DBEAFE;color:#1E3A8A;font-size:14px"><b>Vacation mode is on.</b> Shoppers see: "{{ $vacMsg ?? '' }}" <a href="/seller/settings" style="color:#1E3A8A;font-weight:700">Turn off</a></div><?php endif; ?>
       <main style="padding:20px clamp(12px,3vw,32px) 48px;display:flex;flex-direction:column;gap:20px">
 

@@ -127,7 +127,7 @@ class MarketController extends Controller
         return redirect(Seller::live()->where('slug', $slug)->firstOrFail()->url(), 301);
     }
 
-    /** A click on a promoted listing: counted and billed once, then on to the product. */
+    /** A click on a promoted listing: counted once, then on to the product. */
     public function adClick(Request $request, string $slug, \App\Services\AdService $ads)
     {
         $product = Product::visible()->with('seller')->where('slug', $slug)->firstOrFail();

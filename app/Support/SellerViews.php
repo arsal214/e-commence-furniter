@@ -6,11 +6,9 @@ use App\Models\Dispute;
 use App\Support\DisputeLabels;
 use App\Models\OrderItem;
 use App\Models\Payout;
-use App\Models\PointEntry;
 use App\Models\Product;
 use App\Models\Seller;
 use App\Models\Shipment;
-use App\Services\SellerBilling;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
@@ -18,8 +16,8 @@ use Illuminate\Support\Carbon;
 class SellerViews
 {
     private const TITLES = ['seller.dashboard' => 'Dashboard', 'seller.products.index' => 'Products', 'seller.products.create' => 'Add a product', 'seller.products.edit' => 'Edit product',
-        'seller.orders' => 'Orders', 'seller.payouts' => 'Payouts', 'seller.levels' => 'Levels & rewards', 'seller.billing' => 'Billing & taxes',
-        'seller.messages' => 'Messages', 'seller.help' => 'Help & guides', 'seller.marketing' => 'Marketing', 'seller.performance' => 'Performance', 'seller.referrals' => 'Referrals', 'seller.storefront' => 'Storefront', 'seller.settings' => 'Settings'];
+        'seller.orders' => 'Orders', 'seller.payouts' => 'Payouts', 'seller.levels' => 'Levels', 'seller.billing' => 'Fees & taxes',
+        'seller.messages' => 'Messages', 'seller.help' => 'Help & guides', 'seller.marketing' => 'Marketing', 'seller.performance' => 'Performance', 'seller.storefront' => 'Storefront', 'seller.settings' => 'Settings'];
 
     private static function money(float|string|null $n): string
     {
@@ -32,8 +30,8 @@ class SellerViews
         $route = $request->route()?->getName() ?? 'seller.dashboard';
         $toShip = Shipment::where('seller_id', $seller->id)->where('status', 'pending')->whereHas('order', fn ($o) => $o->where('payment_status', 'paid'))->count();
         $items = [['dashboard', 'Dashboard', '/seller', 'seller.dashboard'], ['products', 'Products', '/seller/products', 'seller.products.*'], ['orders', 'Orders', '/seller/orders', 'seller.orders'],
-            ['payouts', 'Payouts', '/seller/payouts', 'seller.payouts*'], ['levels', 'Levels & rewards', '/seller/levels', 'seller.levels'], ['billing', 'Billing & taxes', '/seller/billing', 'seller.billing*'],
-            ['messages', 'Messages', '/seller/messages', 'seller.messages*'], ['marketing', 'Marketing', '/seller/marketing', 'seller.marketing*'], ['performance', 'Performance', '/seller/performance', 'seller.performance'], ['referrals', 'Referrals', '/seller/referrals', 'seller.referrals'],
+            ['payouts', 'Payouts', '/seller/payouts', 'seller.payouts*'], ['levels', 'Levels', '/seller/levels', 'seller.levels'], ['billing', 'Fees & taxes', '/seller/billing', 'seller.billing*'],
+            ['messages', 'Messages', '/seller/messages', 'seller.messages*'], ['marketing', 'Marketing', '/seller/marketing', 'seller.marketing*'], ['performance', 'Performance', '/seller/performance', 'seller.performance'],
             ['storefront', 'Storefront', '/seller/storefront', 'seller.storefront*'], ['settings', 'Settings', '/seller/settings', 'seller.settings*'],
             ['help', 'Help & guides', '/seller/help', 'seller.help']];
         $unread = app(\App\Services\MessageService::class)->unreadForSeller($seller);
@@ -47,7 +45,7 @@ class SellerViews
         return [
             'nav' => $nav, 'pageTitle' => self::TITLES[$route] ?? 'Seller Center', 'storeName' => $seller->store_name, 'storeUrl' => $seller->isLive() ? $seller->url() : url('/'),
             'initials' => mb_strtoupper(collect(explode(' ', trim($seller->store_name ?: $seller->owner_name ?: 'S')))->take(2)->map(fn ($w) => mb_substr($w, 0, 1))->implode('')),
-            'isDesk' => true, 'isMobile' => false, 'pending' => $seller->status === 'in_review', 'billingFailed' => $seller->subscription_status === 'past_due',
+            'isDesk' => true, 'isMobile' => false, 'pending' => $seller->status === 'in_review',
             'vacation' => false, 'vacMsg' => '', 'menu' => false, 'hasToast' => false, 'toast' => '',
         ];
     }
@@ -73,9 +71,8 @@ class SellerViews
         $bars = $days->map(fn ($v, $i) => ['h' => max(3, round($v / $max * 100)) . '%', 'bg' => $i === 29 ? '#C2410C' : '#FDBA74'])->values()->all();
 
         $lv = self::levelBlock($seller);
-        $points = (int) $seller->points;
         $hasProducts = $seller->products()->exists();
-        $list = [['Verify your email', true, '/seller'], ['Subscribe to the seller plan', $seller->subscription_status === 'active', '/seller/billing'], ['Submit business & owner documents', $seller->onboarding_step === 'done', '/seller'],
+        $list = [['Verify your email', true, '/seller'], ['Submit business & owner documents', $seller->onboarding_step === 'done', '/seller'],
             ['Add your US bank account', (bool) $seller->stripe_account_id, '/seller/payouts'], ['Add your first product', $hasProducts, '/seller/products/create'], ['Get approved by our team', $seller->status === 'approved', '/seller']];
         $done = collect($list)->where(1, true)->count();
 
@@ -87,14 +84,11 @@ class SellerViews
                 ['h' => 'Live products', 'v' => (string) $live, 's' => "{$review} in review", 'c' => '#4B5563'],
             ],
             'bars' => $bars, 'barLabels' => [now()->subDays(29)->format('M j'), now()->subDays(15)->format('M j')], 'lv' => $lv,
-            'points' => number_format($points), 'pointsVal' => self::money($points / config('marketplace.points_per_credit_dollar')),
-            'notRedeemed' => $points >= config('marketplace.points_per_credit_dollar'), 'redeemed' => false, 'redeemAmount' => '$' . intdiv($points, config('marketplace.points_per_credit_dollar')),
             'checklist' => collect($list)->map(fn ($c) => ['t' => $c[0], 'href' => $c[2], 'done' => $c[1], 'todo' => ! $c[1], 'mark' => $c[1] ? '✓' : '', 'bg' => $c[1] ? '#15803D' : '#FFFFFF',
                 'bd' => $c[1] ? '#15803D' : '#D1D5DB', 'fg' => $c[1] ? '#6B7280' : '#111827', 'deco' => $c[1] ? 'line-through' : 'none'])->all(),
             'checkDone' => "{$done} of " . count($list), 'checkPct' => round($done / count($list) * 100) . '%',
             'lowStock' => $seller->products()->where('is_active', true)->where('stock', '<=', 5)->orderBy('stock')->limit(5)->get()->map(fn (Product $p) => ['name' => $p->name, 'left' => $p->stock == 0 ? 'Out of stock' : $p->stock . ' left'])->all(),
             'toShip' => Shipment::with('order')->where('seller_id', $seller->id)->where('status', 'pending')->whereHas('order', fn ($o) => $o->where('payment_status', 'paid'))->oldest()->limit(3)->get()->map(fn (Shipment $s) => self::orderLine($s) + ['no' => $s->order->tracking_number])->all(),
-            'planLine' => $seller->subscription_status === 'active' ? 'billed monthly' : 'payment needed',
         ];
     }
 
@@ -165,7 +159,7 @@ class SellerViews
                 return array_merge($base, ['no' => $s->order->tracking_number, 'date' => $s->order->created_at->format('M j'), 'total' => self::money($s->gross), 'canShip' => $s->status === 'pending',
                     'shipUrl' => route('seller.orders.ship', $s), 'labeled' => in_array($s->status, ['shipped', 'delivered'], true), 'isReturn' => false,
                     'labelText' => $s->status === 'delivered' ? 'Delivered ' . $s->delivered_at?->format('M j') : "Shipped with {$s->carrier} · tracking {$s->tracking_number}",
-                    'due' => $s->status === 'pending' ? $base['due'] : ($s->status === 'refunded' ? 'Buyer refunded' : 'You earn ' . self::money($s->net) . ' after card fees')]);
+                    'due' => $s->status === 'pending' ? $base['due'] : ($s->status === 'refunded' ? 'Buyer refunded' : 'You earn ' . self::money($s->net) . ' after commission')]);
             })->all(),
         ];
     }
@@ -195,7 +189,6 @@ class SellerViews
     public static function levels(Seller $seller): array
     {
         $lv = self::levelBlock($seller);
-        $points = (int) $seller->points;
         $cards = collect([['new', 'New Seller', '3 days', 'Standard', 'Standard', '#F3F4F6', '#374151'], ['rising', 'Rising Seller', '2 days', 'Higher', 'Standard', '#DBEAFE', '#1E40AF'],
             ['top', 'Top Seller', '1 day', 'Even higher', 'Priority', '#EDE9FE', '#5B21B6'], ['elite', 'Elite Seller', 'Same day', 'Top', 'Priority, fastest', '#FEF3C7', '#92400E']])
             ->map(fn ($l) => ['name' => $l[1], 'min' => '$' . number_format(Seller::LEVELS[$l[0]]['min']), 'hold' => $l[2], 'search' => $l[3], 'support' => $l[4], 'bg' => $l[5], 'fg' => $l[6],
@@ -203,16 +196,7 @@ class SellerViews
 
         return [
             'levelLine' => $lv['name'] . ' · ' . $lv['have'] . ' lifetime sales', 'levelPct' => $lv['pct'], 'nextLine' => $lv['next'] ? $lv['need'] . ' more to ' . $lv['next'] . '.' : 'You have reached the top level.',
-            'levelCards' => $cards, 'points' => number_format($points), 'pointsVal' => self::money($points / config('marketplace.points_per_credit_dollar')),
-            'ptsHist' => PointEntry::where('seller_id', $seller->id)->latest('id')->limit(20)->get()->map(fn ($e) => ['d' => $e->created_at->format('M j'), 't' => $e->reason, 'v' => ($e->delta > 0 ? '+' : '−') . abs($e->delta), 'c' => $e->delta > 0 ? '#15803D' : '#B91C1C'])->all(),
+            'levelCards' => $cards,
         ];
-    }
-
-    public static function billing(Seller $seller): array
-    {
-        $status = ['active' => 'Active', 'past_due' => 'Payment failed', 'cancelled' => 'Cancelled', 'none' => 'Not subscribed'][$seller->subscription_status] ?? 'Unknown';
-
-        return ['planStatus' => $status, 'planLine' => $seller->subscription_status === 'active' ? 'billed monthly' : 'your store is hidden until the plan is paid',
-            'invoices' => app(SellerBilling::class)->invoices($seller)];
     }
 }

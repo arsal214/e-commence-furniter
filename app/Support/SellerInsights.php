@@ -6,7 +6,6 @@ use App\Models\Dispute;
 use App\Models\Review;
 use App\Models\Seller;
 use App\Models\Shipment;
-use App\Services\ReferralService;
 
 /** Numbers for the Seller Center Performance and Referrals pages. */
 class SellerInsights
@@ -70,26 +69,6 @@ class SellerInsights
             'reviews' => $list,
             'refunds' => Dispute::with('order:id,tracking_number')->where('seller_id', $seller->id)->where('status', 'refunded')->where('resolved_at', '>=', now()->subDays(30))->latest('resolved_at')->limit(10)->get()
                 ->map(fn ($d) => ['amt' => $money($d->amount), 'reason' => DisputeLabels::reason($d->reason), 'no' => $d->order?->tracking_number, 'd' => $d->resolved_at?->format('M j')])->all(),
-        ];
-    }
-
-    public static function referrals(Seller $seller, ReferralService $svc): array
-    {
-        $rows = Seller::where('referred_by', $seller->id)->latest('id')->get()->map(function (Seller $r) {
-            [$status, $reward] = match (true) {
-                (bool) $r->referral_credited_at => ['Approved and paid · free month earned', '+$' . number_format(Seller::SUBSCRIPTION_PRICE, 2)],
-                $r->status === 'approved' && $r->subscription_status === 'active' => ['Approved · your credit is being applied', 'Pending'],
-                $r->status === 'approved' => ['Approved · waiting for their first payment', 'Pending'],
-                in_array($r->status, ['rejected'], true) => ['Application not approved', '—'],
-                default => ['Signed up · application in progress', 'Pending'],
-            };
-
-            return ['n' => $r->store_name ?: ($r->business_name ?: 'New seller'), 's' => $status, 'r' => $reward];
-        })->all();
-
-        return [
-            'refLink' => $svc->linkFor($seller), 'refs' => $rows, 'used' => $svc->usedThisYear($seller), 'max' => ReferralService::MAX_PER_YEAR,
-            'price' => '$' . number_format(Seller::SUBSCRIPTION_PRICE, 2),
         ];
     }
 }

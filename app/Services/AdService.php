@@ -8,34 +8,20 @@ use App\Models\Seller;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Log;
 
 /**
  * Promoted listings: a seller's live products can be shown first in search and category results.
- * The seller pays a fixed amount per real click, never more per day than their budget. Clicks are
- * added to the seller's next plan invoice.
+ * Clicks are free and only counted. While it is on, the seller's sales carry the extra promoted
+ * commission (see ShipmentService::createForOrder).
  */
 class AdService
 {
     public const SLOTS = 2;
 
-    public function __construct(protected SellerBilling $billing) {}
-
-    public static function cpc(): float
-    {
-        return (float) config('marketplace.ad_cost_per_click');
-    }
-
-    /** Sellers whose ads may be shown right now: switched on, store live, and today's budget not used up. */
+    /** Sellers whose products may be shown as promoted right now: switched on and store live. */
     public function activeSellerIds(): array
     {
-        $sellers = Seller::live()->where('ads_active', true)->get(['id', 'ads_daily_budget']);
-        if ($sellers->isEmpty()) {
-            return [];
-        }
-        $spent = AdClick::whereIn('seller_id', $sellers->pluck('id'))->where('created_at', '>=', now()->startOfDay())->selectRaw('seller_id, SUM(cost) as spent')->groupBy('seller_id')->pluck('spent', 'seller_id');
-
-        return $sellers->filter(fn ($s) => (float) ($spent[$s->id] ?? 0) + self::cpc() <= (float) $s->ads_daily_budget + 0.0001)->pluck('id')->all();
+        return Seller::live()->where('ads_active', true)->pluck('id')->all();
     }
 
     /** Up to two promoted products that match this listing, most recently active stores rotated by chance. */
@@ -52,8 +38,8 @@ class AdService
     }
 
     /**
-     * Records a click on a promoted listing and bills it, once per visitor and product every six hours.
-     * Sellers clicking their own ads, visitors without a browser identity, and clicks past the daily budget cost nothing.
+     * Counts a click on a promoted listing, once per visitor and product every six hours.
+     * Sellers clicking their own ads and visitors without a browser identity are not counted.
      */
     public function click(Product $product, Request $request): bool
     {
@@ -75,37 +61,8 @@ class AdService
             return false;
         }
 
-        AdClick::create(['seller_id' => $seller->id, 'product_id' => $product->id, 'cost' => self::cpc()]);
+        AdClick::create(['seller_id' => $seller->id, 'product_id' => $product->id, 'cost' => 0]);
 
         return true;
-    }
-
-    public function spentToday(Seller $seller): float
-    {
-        return (float) AdClick::where('seller_id', $seller->id)->where('created_at', '>=', now()->startOfDay())->sum('cost');
-    }
-
-    /** Puts every seller's unbilled click costs on their next plan invoice. Anything that fails stays unbilled for the next run. */
-    public function billAll(): int
-    {
-        $billed = 0;
-        foreach (AdClick::whereNull('billed_at')->where('created_at', '<', now()->startOfDay())->distinct()->pluck('seller_id') as $sellerId) {
-            $seller = Seller::find($sellerId);
-            $clicks = AdClick::where('seller_id', $sellerId)->whereNull('billed_at')->where('created_at', '<', now()->startOfDay());
-            $cost = round((float) (clone $clicks)->sum('cost'), 2);
-            $ids = (clone $clicks)->pluck('id');
-            if (! $seller || ! $seller->stripe_customer_id || $cost <= 0) {
-                continue;
-            }
-            try {
-                $this->billing->addInvoiceItem($seller, $cost, 'Promoted listings: ' . $ids->count() . ' ' . str('click')->plural($ids->count()));
-                AdClick::whereIn('id', $ids)->update(['billed_at' => now()]);
-                $billed++;
-            } catch (\Throwable $e) {
-                Log::warning("Ad billing failed for seller {$sellerId}: " . $e->getMessage());
-            }
-        }
-
-        return $billed;
     }
 }

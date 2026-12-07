@@ -592,7 +592,10 @@ class CheckoutController extends Controller
         // Already settled on Stripe's side but never recorded here — most likely
         // the customer closed the tab before the return redirect landed.
         if ($intent->status === 'succeeded') {
-            $order->update(['payment_status' => 'paid', 'status' => 'processing']);
+            // Through settlement, so sellers get their parcel and the commission is taken.
+            if ($this->settlement->markPaid($order, 'stripe', (int) $intent->amount)) {
+                $this->settlement->sendConfirmation($order);
+            }
 
             return redirect()->route('track-order', ['tracking' => $order->tracking_number])
                 ->with('success', 'This order has already been paid — thank you! Nothing further is needed.');

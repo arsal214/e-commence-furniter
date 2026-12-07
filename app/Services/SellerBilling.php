@@ -5,76 +5,17 @@ namespace App\Services;
 use App\Models\Seller;
 use Stripe\Account;
 use Stripe\AccountLink;
-use Stripe\Customer;
-use Stripe\Checkout\Session;
 use Stripe\StripeClient;
 
 /**
- * Everything the seller sign-up needs from Stripe. Card details and bank/ID details are
- * entered on Stripe's own pages (Checkout and Connect embedded components), so our servers never
- * see a card number or a bank account number.
+ * Everything the seller's bank setup needs from Stripe. Bank and ID details are entered on Stripe's own
+ * pages (Connect embedded components), so our servers never see a bank account number.
  */
 class SellerBilling
 {
     protected function stripe(): StripeClient
     {
         return new StripeClient(config('services.stripe.secret'));
-    }
-
-    /** The $19.99/month plan's price id: found by lookup key on this Stripe account, created the first time it is missing. */
-    public function planPriceId(StripeClient $stripe): string
-    {
-        $found = $stripe->prices->all(['lookup_keys' => ['seller_plan_monthly'], 'active' => true, 'limit' => 1])->data;
-        if ($found) {
-            return $found[0]->id;
-        }
-
-        return $stripe->prices->create([
-            'unit_amount' => 1999, 'currency' => 'usd', 'recurring' => ['interval' => 'month'],
-            'lookup_key' => 'seller_plan_monthly', 'transfer_lookup_key' => true,
-            'product_data' => ['name' => 'Seller plan'],
-        ])->id;
-    }
-
-    /** Client secret that mounts Stripe's embedded Checkout for the $19.99/month seller plan on our own page. */
-    public function subscribeSecret(Seller $seller): string
-    {
-        $stripe = $this->stripe();
-        $priceId = config('services.stripe.seller_price_id') ?: $this->planPriceId($stripe);
-        if (! $seller->stripe_customer_id) {
-            $customer = $stripe->customers->create(['email' => $seller->user->email, 'name' => $seller->user->name, 'metadata' => ['seller_id' => $seller->id]]);
-            $seller->update(['stripe_customer_id' => $customer->id]);
-        }
-
-        $session = $stripe->checkout->sessions->create([
-            'mode' => 'subscription',
-            'customer' => $seller->stripe_customer_id,
-            'client_reference_id' => (string) $seller->id,
-            'line_items' => [['price' => $priceId, 'quantity' => 1]],
-            'ui_mode' => 'embedded',
-            'return_url' => route('seller.plan.return') . '?session_id={CHECKOUT_SESSION_ID}',
-            'subscription_data' => ['metadata' => ['seller_id' => $seller->id]],
-        ]);
-
-        return $session->client_secret;
-    }
-
-    /** True when the Checkout session belongs to this seller and the subscription is paid. */
-    public function confirmSubscription(Seller $seller, string $sessionId): bool
-    {
-        $session = $this->stripe()->checkout->sessions->retrieve($sessionId);
-
-        if ((string) $session->client_reference_id !== (string) $seller->id || $session->payment_status !== 'paid') {
-            return false;
-        }
-
-        $seller->update([
-            'subscription_status' => 'active',
-            'stripe_customer_id' => $session->customer,
-            'stripe_subscription_id' => $session->subscription,
-        ]);
-
-        return true;
     }
 
     /**
@@ -185,54 +126,10 @@ class SellerBilling
             . ($a->requirements->currently_due ? ' · Stripe still needs: ' . implode(', ', $a->requirements->currently_due) : ''));
     }
 
-    /** Takes dollars off the next invoice (a negative customer balance Stripe applies automatically). */
-    public function credit(Seller $seller, int $dollars): void
-    {
-        $this->stripe()->customers->createBalanceTransaction($seller->stripe_customer_id, [
-            'amount' => -$dollars * 100, 'currency' => 'usd', 'description' => 'Reward points redeemed',
-        ]);
-    }
-
-    /** Takes an exact amount (in dollars) off the next invoice. */
-    public function creditAmount(Seller $seller, float $dollars, string $description): void
-    {
-        $this->stripe()->customers->createBalanceTransaction($seller->stripe_customer_id, [
-            'amount' => -(int) round($dollars * 100), 'currency' => 'usd', 'description' => $description,
-        ]);
-    }
-
-    /** Adds a one-off charge (such as promoted-listing clicks) to the seller's next plan invoice. */
-    public function addInvoiceItem(Seller $seller, float $dollars, string $description): void
-    {
-        $this->stripe()->invoiceItems->create(['customer' => $seller->stripe_customer_id, 'amount' => (int) round($dollars * 100), 'currency' => 'usd', 'description' => $description]);
-    }
-
-    /** Stripe's page for changing the card or cancelling the plan. Needs the Customer Portal switched on in Stripe. */
-    public function portalUrl(Seller $seller): string
-    {
-        return $this->stripe()->billingPortal->sessions->create(['customer' => $seller->stripe_customer_id, 'return_url' => route('seller.billing')])->url;
-    }
-
     /** Old accounts only: Stripe's Express dashboard, where the seller manages the bank account. */
     public function bankLoginUrl(Seller $seller): string
     {
         return $this->stripe()->accounts->createLoginLink($seller->stripe_account_id)->url;
-    }
-
-    /** @return list<array{d:string,v:string,s:string}> the plan's recent invoices, empty when Stripe is unreachable */
-    public function invoices(Seller $seller): array
-    {
-        if (! $seller->stripe_customer_id) {
-            return [];
-        }
-
-        try {
-            return collect($this->stripe()->invoices->all(['customer' => $seller->stripe_customer_id, 'limit' => 12])->data)->map(fn ($i) => [
-                'd' => date('M j, Y', $i->created), 'v' => '$' . number_format($i->amount_paid / 100, 2), 's' => ucfirst((string) $i->status),
-            ])->all();
-        } catch (\Throwable $e) {
-            return [];
-        }
     }
 
     public function bankReady(Seller $seller): bool

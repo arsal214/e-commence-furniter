@@ -6,7 +6,6 @@
   $card = 'background:#FFFFFF;border:1px solid #E5E7EB;border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:12px';
   $input = 'height:48px;border-radius:12px;border:1px solid #D1D5DB;padding:0 14px;font-size:15px;min-width:0;width:100%';
   $primary = 'align-self:flex-start;height:46px;padding:0 24px;border-radius:999px;border:0;background:#C2410C;color:#FFFFFF;font-weight:800;cursor:pointer';
-  $budget = old('budget', number_format((float) $seller->ads_daily_budget, 0, '.', ''));
 @endphp
 
 <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
@@ -43,11 +42,8 @@
       @csrf
       <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">Promoted listings</b>
         <label style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:700"><input type="checkbox" name="enabled" value="1" @checked(old('enabled', $seller->ads_active)) style="width:18px;height:18px;accent-color:#C2410C">On</label></div>
-      <span style="font-size:13px;color:#4B5563;line-height:1.5">Show your products at the top of search and category pages, marked Sponsored. You only pay when a shopper clicks: ${{ number_format($cpc, 2) }} per click, added to your plan invoice.</span>
-      <label style="display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600">Daily budget: $<span data-budget>{{ $budget }}</span>
-        <input type="range" name="budget" min="{{ $min }}" max="{{ $max }}" step="1" value="{{ $budget }}" oninput="this.parentElement.querySelector('[data-budget]').textContent=this.value" style="accent-color:#C2410C"></label>
-      <span style="font-size:13px;color:#4B5563">Up to {{ (int) floor($budget / max(0.01, $cpc)) }} clicks a day. Spent today: ${{ number_format($spentToday, 2) }}. This month: {{ $monthClicks }} {{ \Illuminate\Support\Str::plural('click', $monthClicks) }}, ${{ number_format($monthCost, 2) }}.</span>
-      @error('budget')<span class="pg-err">{{ $message }}</span>@enderror
+      <span style="font-size:13px;color:#4B5563;line-height:1.5">Show your products at the top of search and category pages, marked Sponsored. Clicks are free. While this is on, your commission on every sale is {{ config('marketplace.commission_percent') + config('marketplace.promoted_percent') }}% instead of {{ config('marketplace.commission_percent') }}%.</span>
+      <span style="font-size:13px;color:#4B5563">This month: {{ $monthClicks }} {{ \Illuminate\Support\Str::plural('click', $monthClicks) }}.</span>
       <button type="submit" style="{{ $primary }}">Save</button>
     </form>
 

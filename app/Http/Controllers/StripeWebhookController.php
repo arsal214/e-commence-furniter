@@ -16,7 +16,7 @@ use Stripe\Webhook;
  */
 class StripeWebhookController extends Controller
 {
-    public function __invoke(Request $request, OrderSettlement $settlement, \App\Services\SellerSubscriptionSync $subscriptions)
+    public function __invoke(Request $request, OrderSettlement $settlement)
     {
         // Two Stripe endpoints point here ("Your account" and "Connected accounts"), each with its own secret.
         $secrets = array_filter([config('services.stripe.webhook_secret'), config('services.stripe.connect_webhook_secret')]);
@@ -44,11 +44,6 @@ class StripeWebhookController extends Controller
 
         // Chargebacks, fraud warnings, Radar reviews and refunds.
         if (app(\App\Services\StripeRisk::class)->handle($event)) {
-            return response('OK', 200);
-        }
-
-        // Seller $19.99 plan: subscription and invoice events.
-        if ($subscriptions->handle($event)) {
             return response('OK', 200);
         }
 
