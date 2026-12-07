@@ -87,6 +87,7 @@ class SellerVerification
         $due = array_unique(array_merge($this->list($account->requirements->currently_due ?? []), $this->list($account->requirements->past_due ?? [])));
         $why = $account->requirements->disabled_reason ?? null;
         $was = $seller->stripe_payouts_enabled;
+        \Illuminate\Support\Facades\Cache::forget(SellerBilling::last4Key($seller));
 
         $seller->update([
             'stripe_payouts_enabled' => (bool) $account->payouts_enabled,

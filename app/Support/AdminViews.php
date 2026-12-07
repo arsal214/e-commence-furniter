@@ -213,7 +213,7 @@ class AdminViews
                 $hold = Seller::LEVELS[$p->seller->level]['hold'] ?? 3;
 
                 return ['seller' => $p->seller->store_name, 'level' => ucfirst($p->seller->level) . ' Seller', 'hold' => $hold === 0 ? 'same day' : "{$hold} " . str('day')->plural($hold),
-                    'bank' => $p->failure_reason ?: ($p->seller->stripe_account_id ? 'Stripe ••' . substr($p->seller->stripe_account_id, -4) : 'No bank'), 'amt' => MarketViews::money($p->amount), 'status' => $label, 'bg' => $bg, 'fg' => $fg];
+                    'bank' => $p->failure_reason ?: match ($last4 = app(\App\Services\SellerBilling::class)->bankLast4($p->seller)) { '' => 'No bank', null => 'Bank on file', default => "Bank ••{$last4}" }, 'amt' => MarketViews::money($p->amount), 'status' => $label, 'bg' => $bg, 'fg' => $fg];
             })->all(),
         ];
     }

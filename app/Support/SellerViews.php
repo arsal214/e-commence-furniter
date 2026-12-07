@@ -34,12 +34,14 @@ class SellerViews
             ['messages', 'Messages', '/seller/messages', 'seller.messages*'], ['marketing', 'Marketing', '/seller/marketing', 'seller.marketing*'], ['performance', 'Performance', '/seller/performance', 'seller.performance'],
             ['storefront', 'Storefront', '/seller/storefront', 'seller.storefront*'], ['settings', 'Settings', '/seller/settings', 'seller.settings*'],
             ['help', 'Help & guides', '/seller/help', 'seller.help']];
+        $icons = ['dashboard' => 'view-dashboard-outline', 'products' => 'package-variant-closed', 'orders' => 'clipboard-list-outline', 'payouts' => 'bank-transfer', 'levels' => 'medal-outline', 'billing' => 'receipt-text-outline',
+            'messages' => 'message-text-outline', 'marketing' => 'bullhorn-outline', 'performance' => 'chart-line', 'storefront' => 'storefront-outline', 'settings' => 'cog-outline', 'help' => 'help-circle-outline'];
         $unread = app(\App\Services\MessageService::class)->unreadForSeller($seller);
-        $nav = collect($items)->map(function ($i) use ($request, $toShip, $unread) {
+        $nav = collect($items)->map(function ($i) use ($request, $toShip, $unread, $icons) {
             $on = $request->routeIs($i[3]);
             $badge = $i[0] === 'orders' && $toShip ? (string) $toShip : ($i[0] === 'messages' && $unread ? (string) $unread : '');
 
-            return ['label' => $i[1], 'href' => $i[2], 'bg' => $on ? '#1F2937' : 'transparent', 'fg' => $on ? '#FFFFFF' : '#D1D5DB', 'fw' => $on ? '700' : '500', 'badge' => $badge, 'hasBadge' => $badge !== ''];
+            return ['label' => $i[1], 'icon' => $icons[$i[0]], 'on' => $on, 'href' => $i[2], 'bg' => $on ? '#1F2937' : 'transparent', 'fg' => $on ? '#FFFFFF' : '#D1D5DB', 'fw' => $on ? '700' : '500', 'badge' => $badge, 'hasBadge' => $badge !== ''];
         })->all();
 
         return [
@@ -98,9 +100,10 @@ class SellerViews
         $due = Shipment::where('seller_id', $seller->id)->where('status', 'delivered')->whereNull('payout_id');
         $amount = (float) (clone $due)->sum('net');
         $at = (clone $due)->min('release_at');
-        $to = $seller->stripe_account_id ? 'to your bank ••' . substr($seller->stripe_account_id, -4) : 'add your bank to get paid';
+        $last4 = app(\App\Services\SellerBilling::class)->bankLast4($seller);
+        $to = $last4 === '' ? 'add your bank to get paid' : rtrim('to your bank ' . ($last4 ? "••{$last4}" : ''));
 
-        return ['amount' => $amount, 'when' => $amount > 0 ? ($at && Carbon::parse($at)->isFuture() ? 'From ' . Carbon::parse($at)->format('M j') . ' ' . $to : 'Today ' . $to) : 'Nothing waiting ' . $to];
+        return ['amount' => $amount, 'when' => $amount > 0 ? ($at && Carbon::parse($at)->isFuture() ? 'From ' . Carbon::parse($at)->format('M j') . ' ' . $to : 'Today ' . $to) : 'Nothing waiting' . ($last4 === '' ? ' · ' : ' ') . $to];
     }
 
     private static function levelBlock(Seller $seller): array
@@ -179,7 +182,7 @@ class SellerViews
         return [
             'nextLabel' => $next['amount'] > 0 ? 'NEXT PAYOUT' : 'NO PAYOUT WAITING', 'nextAmount' => self::money($next['amount']), 'nextTo' => $next['when'],
             'holdLine' => 'Daily payouts · ' . ucfirst($seller->level) . ' Seller hold: ' . ($level['hold'] === 0 ? 'same day as delivery' : $level['hold'] . ' ' . str('day')->plural($level['hold']) . ' after delivery') . ($held ? " · {$held} open " . str('claim')->plural($held) . ' on hold' : ''),
-            'bankLine' => ($seller->business_name ?: $seller->store_name) . ($seller->stripe_account_id ? ' · Account ••' . substr($seller->stripe_account_id, -4) : ' · no bank connected'), 'bankReady' => (bool) $seller->stripe_account_id,
+            'bankLine' => ($seller->business_name ?: $seller->store_name) . match ($last4 = app(\App\Services\SellerBilling::class)->bankLast4($seller)) { '' => ' · no bank connected', null => ' · bank on file', default => " · Account ••{$last4}" }, 'bankReady' => (bool) $seller->stripe_account_id,
             'payoutsUpcoming' => $upcoming->all(),
             'payoutsHist' => Payout::where('seller_id', $seller->id)->latest('id')->limit(30)->get()->map(fn (Payout $p) => ['d' => $p->created_at->format('M j'), 'v' => self::money($p->amount),
                 's' => $p->status === 'paid' ? 'Paid' : ($p->status === 'failed' ? 'Failed: ' . $p->failure_reason : ucfirst($p->status)), 'c' => $p->status === 'paid' ? '#15803D' : '#92400E'])->all(),

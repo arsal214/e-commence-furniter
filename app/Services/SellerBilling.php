@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Seller;
+use Illuminate\Support\Facades\Cache;
 use Stripe\Account;
 use Stripe\AccountLink;
 use Stripe\StripeClient;
@@ -70,6 +71,7 @@ class SellerBilling
     /** Makes the bank the seller picked their payout account. $token is the btok_ id Stripe.js returned. */
     public function attachBank(Seller $seller, string $token): void
     {
+        Cache::forget(self::last4Key($seller));
         try {
             $this->stripe()->accounts->createExternalAccount($seller->stripe_account_id, ['external_account' => $token, 'default_for_currency' => true]);
         } catch (\Stripe\Exception\PermissionException $e) {
@@ -126,6 +128,34 @@ class SellerBilling
             . ($a->requirements->currently_due ? ' · Stripe still needs: ' . implode(', ', SellerVerification::readable(implode(', ', $a->requirements->currently_due))) : ''));
     }
 
+    /**
+     * Last 4 digits of the payout bank: '' when none is added, null when Stripe cannot be reached.
+     * shortcut: cached lookup per seller; store it on the seller row if the admin payout list gets slow.
+     */
+    public function bankLast4(Seller $seller): ?string
+    {
+        if (! $seller->stripe_account_id) {
+            return '';
+        }
+
+        try {
+            return Cache::remember(self::last4Key($seller), now()->addHour(), function () use ($seller) {
+                $banks = collect($this->stripe()->accounts->retrieve($seller->stripe_account_id, ['expand' => ['external_accounts']])->external_accounts->data ?? []);
+
+                return (string) (($banks->first(fn ($b) => $b->default_for_currency ?? false) ?? $banks->first())->last4 ?? '');
+            });
+        } catch (\Throwable $e) {
+            report($e);
+
+            return null;
+        }
+    }
+
+    public static function last4Key(Seller $seller): string
+    {
+        return "bank-last4:{$seller->stripe_account_id}";
+    }
+
     /** Old accounts only: Stripe's Express dashboard, where the seller manages the bank account. */
     public function bankLoginUrl(Seller $seller): string
     {
@@ -137,6 +167,7 @@ class SellerBilling
         if (! $seller->stripe_account_id) {
             return false;
         }
+        Cache::forget(self::last4Key($seller));
 
         return (bool) $this->stripe()->accounts->retrieve($seller->stripe_account_id)->details_submitted;
     }
