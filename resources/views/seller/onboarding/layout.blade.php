@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ asset('css/pg.css') }}">
+  @include('seller.onboarding.theme')
 </head>
 <body>
   <header class="pg-top"><div class="pg-top__in">
@@ -15,16 +16,37 @@
     <span class="pg-brand"><b>Peyton Ghalib</b><small>SELLER CENTER</small></span>
   </div></header>
 
-  <main class="pg-wrap">
-    @isset($step)
-      <div class="pg-steps" aria-label="Step {{ $step }} of 5">
-        @foreach(range(1, 5) as $i)<i class="{{ $i <= $step ? 'on' : '' }}"></i>@endforeach
+  {{-- Changing the bank from Seller Center reuses this page, so the sign-up steps are left out there. --}}
+  @php $steps = isset($step) && empty($manage) ? ['Your account', 'Business details', 'Owner details', 'Bank account', 'Review'] : []; @endphp
+  <main class="pg-wrap {{ $steps ? 'ob' : '' }}">
+    @if($steps)
+      <aside class="ob-side">
+        <h2>Sell on Peyton Ghalib</h2>
+        <p>Open your store in a few minutes.</p>
+        <ol>
+          @foreach($steps as $i => $name)
+            <li class="{{ $i + 1 < $step ? 'done' : ($i + 1 === $step ? 'now' : '') }}" @if($i + 1 === $step) aria-current="step" @endif><i aria-hidden="true">{{ $i + 1 < $step ? '✓' : $i + 1 }}</i>{{ $name }}</li>
+          @endforeach
+        </ol>
+        <ul>
+          <li>No monthly fee</li>
+          <li>{{ config('marketplace.commission_percent') }}% commission, only when you sell</li>
+          <li>Daily payouts for delivered orders</li>
+        </ul>
+      </aside>
+    @endif
+    <div class="ob-main">
+      @if($steps)
+        <div class="pg-steps" aria-label="Step {{ $step }} of 5">
+          @foreach(range(1, 5) as $i)<i class="{{ $i <= $step ? 'on' : '' }}"></i>@endforeach
+        </div>
+      @endif
+      <div class="pg-card">
+        @if(session('error'))<div class="pg-alert err" role="alert">{{ session('error') }}</div>@endif
+        @if(session('status'))<div class="pg-alert ok" role="status">{{ session('status') }}</div>@endif
+        @yield('content')
       </div>
-    @endisset
-    <div class="pg-card">
-      @if(session('error'))<div class="pg-alert err" role="alert">{{ session('error') }}</div>@endif
-      @if(session('status'))<div class="pg-alert ok" role="status">{{ session('status') }}</div>@endif
-      @yield('content')
+      <p class="ob-safe">🔒 Your details are sent over a secure connection.</p>
     </div>
   </main>
 

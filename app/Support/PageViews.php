@@ -144,7 +144,7 @@ class PageViews
             'rating' => $rating ? number_format((float) $rating, 1) : 'New', 'products' => number_format($page->total()), 'ships' => $s->handling_days . ' ' . str('day')->plural($s->handling_days),
             'returns' => $s->return_window_days . ' days', 'hasSale' => false, 'sale' => '',
             'policy' => "Returns accepted within {$s->return_window_days} days. " . ($s->return_shipping_payer === 'seller' ? 'The seller pays return shipping.' : 'The buyer pays return shipping for change-of-mind returns; damaged or wrong items are always free to return.') . " Orders ship within {$s->handling_days} business days with tracking.",
-            'about' => $s->about ?: 'An independent American business verified by Peyton Ghalib. Business registration, EIN and owner identity were reviewed before the store opened.',
+            'about' => $s->about ?: 'An independent American business verified by Peyton Ghalib. Business registration, EIN and bank account were reviewed before the store opened.',
             'items' => $page->getCollection()->map(fn (Product $p) => MarketViews::card($p))->all(), 'pager' => self::pager($page),
         ]];
     }

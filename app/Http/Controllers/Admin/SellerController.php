@@ -93,9 +93,6 @@ class SellerController extends Controller
         } elseif (! $seller->stripe_payouts_enabled) {
             $out[] = 'Stripe has not verified the business and bank yet';
         }
-        if ($seller->identity_status !== 'verified') {
-            $out[] = 'the owner has not passed the Stripe Identity check';
-        }
 
         return $out;
     }
@@ -113,7 +110,7 @@ class SellerController extends Controller
             [$seller->documents->count() >= count(self::DOCUMENTS) ? 'ok' : 'fail', 'All five documents uploaded'],
             [$seller->stripe_account_id ? 'ok' : 'fail', 'Bank connected through Stripe'],
             [$seller->stripe_payouts_enabled ? 'ok' : 'fail', 'Stripe business verification: ' . ($seller->stripe_payouts_enabled ? 'payouts enabled' : 'not complete'), \App\Services\SellerVerification::readable($seller->stripe_requirements)],
-            [$seller->identity_status === 'verified' ? 'ok' : 'fail', 'Owner ID and selfie (Stripe Identity): ' . str_replace('_', ' ', $seller->identity_status ?: 'not started') . '. Compare the verified name with the owner name in Stripe.'],
+            [$seller->identity_status === 'verified' ? 'ok' : 'warn', 'Owner ID and selfie (Stripe Identity, optional): ' . str_replace('_', ' ', $seller->identity_status ?: 'not started')],
         ];
     }
 
