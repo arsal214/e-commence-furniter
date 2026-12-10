@@ -33,31 +33,110 @@ class AuthController extends Controller
             'password' => ['required'],
         ]);
 
-        if (Auth::attempt($credentials, $request->boolean('remember'))) {
-            $request->session()->regenerate();
+        $user = $this->checkPassword($credentials);
 
-            // Admins sign in at /admin/login only; here they get the same message as a wrong password.
-            if (Auth::user()->isAdmin()) {
-                Auth::logout();
-                $request->session()->invalidate();
-                $request->session()->regenerateToken();
-
-                return back()->withErrors(['email' => 'The provided credentials do not match our records.'])->onlyInput('email');
-            }
-
-            // Flow B: accounts created at guest checkout must set their own password
-            // before anything else on their first sign-in.
-            if (Auth::user()->must_reset_password) {
-                return redirect()->route('account.set-password');
-            }
-
-            // A store owner always starts at the dashboard; shoppers and admins go back to where they were headed.
-            return Auth::user()->isSeller() ? redirect('/seller') : redirect()->intended(Auth::user()->homeUrl());
+        // Admins sign in at /admin/login only; here they get the same message as a wrong password.
+        if (! $user || $user->isAdmin()) {
+            return back()->withErrors(['email' => 'The provided credentials do not match our records.'])->onlyInput('email');
         }
 
-        return back()->withErrors([
-            'email' => 'The provided credentials do not match our records.',
-        ])->onlyInput('email');
+        return $this->signIn($request, $user, $request->boolean('remember'));
+    }
+
+    /** The user whose email and password match, without signing them in. */
+    private function checkPassword(array $credentials): ?User
+    {
+        $provider = Auth::getProvider();
+        $user = $provider->retrieveByCredentials($credentials);
+
+        return $user && $provider->validateCredentials($user, $credentials) ? $user : null;
+    }
+
+    /** Signs in after the password, or first asks for the authenticator code when 2FA is on. */
+    private function signIn(Request $request, User $user, bool $remember, bool $codeChecked = false)
+    {
+        if ($user->two_factor_secret && ! $codeChecked) {
+            $request->session()->put('login_2fa', ['id' => $user->id, 'remember' => $remember, 'until' => now()->addMinutes(5)->timestamp, 'tries' => 0]);
+
+            return redirect()->route('login.2fa');
+        }
+
+        Auth::login($user, $remember);
+        $request->session()->regenerate();
+        $this->alertIfNewDevice($request, $user);
+
+        if ($user->isAdmin()) {
+            return redirect()->intended('/admin');
+        }
+        // Flow B: accounts created at guest checkout must set their own password
+        // before anything else on their first sign-in.
+        if ($user->must_reset_password) {
+            return redirect()->route('account.set-password');
+        }
+
+        // A store owner always starts at the dashboard; shoppers go back to where they were headed.
+        return $user->isSeller() ? redirect('/seller') : redirect()->intended($user->homeUrl());
+    }
+
+    /**
+     * Emails the user when they sign in from a browser/device they have not used before.
+     * Skipped for an account with no sign-in history yet (history starts when this shipped), so nobody is mailed for no reason.
+     */
+    private function alertIfNewDevice(Request $request, User $user): void
+    {
+        $ua = \Illuminate\Support\Str::limit((string) $request->userAgent(), 250, '');
+        $seen = \App\Models\LoginSession::where('user_id', $user->id);
+        if (! (clone $seen)->exists() || $seen->where('user_agent', $ua)->exists()) {
+            return;
+        }
+
+        $ip = $request->ip();
+        $when = now()->format('M j, Y g:i A') . ' (' . config('app.timezone') . ')';
+        // After the response, so a slow location lookup or mail server never delays signing in.
+        dispatch(function () use ($user, $ua, $ip, $when) {
+            $device = (new \App\Models\LoginSession(['user_agent' => $ua]))->device();
+            $where = trim((app(\App\Services\GeoIp::class)->place($ip) ?? 'Unknown location') . ' · ' . $ip, ' ·');
+            try {
+                Mail::to($user->email)->send(new \App\Mail\NewSignInMail($user, $device, $where, $when));
+            } catch (\Throwable $e) {
+                \App\Models\EmailLog::recordFailure($user->email, \App\Mail\NewSignInMail::class, $e->getMessage(), $user->id);
+            }
+        })->afterResponse();
+    }
+
+    public function showTwoFactor(Request $request)
+    {
+        if (! $request->session()->has('login_2fa')) {
+            return redirect()->route('login');
+        }
+
+        return view('auth.login-2fa');
+    }
+
+    public function twoFactor(Request $request)
+    {
+        $pending = $request->session()->get('login_2fa');
+        $user = $pending && $pending['until'] > time() ? User::find($pending['id']) : null;
+        if (! $user || ! $user->two_factor_secret) {
+            $request->session()->forget('login_2fa');
+
+            return redirect()->route('login')->withErrors(['email' => 'That took too long. Please sign in again.']);
+        }
+
+        if (! $user->passesTwoFactor((string) $request->input('code'))) {
+            if (++$pending['tries'] >= 5) {
+                $request->session()->forget('login_2fa');
+
+                return redirect()->route('login')->withErrors(['email' => 'Too many wrong codes. Please sign in again.']);
+            }
+            $request->session()->put('login_2fa', $pending);
+
+            return back()->withErrors(['code' => 'That code is not right. Use the newest code from your app, or a backup code.']);
+        }
+
+        $request->session()->forget('login_2fa');
+
+        return $this->signIn($request, $user, $pending['remember'], codeChecked: true);
     }
 
     public function showAdminLogin()
@@ -73,16 +152,10 @@ class AuthController extends Controller
     {
         $credentials = $request->validate(['email' => ['required', 'email'], 'password' => ['required']]);
 
-        if (Auth::attempt($credentials) && Auth::user()->isAdmin()) {
-            $request->session()->regenerate();
-
-            return redirect()->intended('/admin');
+        $user = $this->checkPassword($credentials);
+        if ($user && $user->isAdmin()) {
+            return $this->signIn($request, $user, false);
         }
-
-        // A valid non-admin login must not stay signed in from here.
-        Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
 
         return back()->withErrors(['email' => 'The provided credentials do not match our records.'])->onlyInput('email');
     }
@@ -125,6 +198,8 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
+        \App\Models\LoginSession::where('session_hash', \App\Models\LoginSession::hashOf($request))->whereNull('ended_at')
+            ->update(['ended_at' => now(), 'end_reason' => 'signed_out']);
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
@@ -192,11 +267,14 @@ class AuthController extends Controller
 
         $status = Password::reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
-            function (User $user, string $password) {
+            function (User $user, string $password) use ($request) {
                 $user->forceFill([
                     'password'       => Hash::make($password),
                     'remember_token' => Str::random(60),
                 ])->save();
+                // A reset means the old password may be known: end every signed-in device.
+                \App\Models\LoginSession::where('user_id', $user->id)->whereNull('ended_at')->update(['ended_at' => now(), 'end_reason' => 'remote']);
+                \App\Mail\PasswordChangedMail::notify($request, $user);
             }
         );
 

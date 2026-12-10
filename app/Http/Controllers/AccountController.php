@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\EmailCodeService;
 use App\Support\AccountViews;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -39,7 +40,7 @@ class AccountController extends Controller
         return redirect('/my-account/returns')->with(is_string($result) ? 'error' : 'success', is_string($result) ? $result : 'Your refund request was sent to the seller. You will get an email when it is answered.');
     }
 
-    public function profile(Request $request)
+    public function profile(Request $request, EmailCodeService $codes)
     {
         $user = $request->user();
         $data = $request->validate([
@@ -47,10 +48,62 @@ class AccountController extends Controller
             'email' => ['required', 'email:rfc', 'max:255', 'unique:users,email,' . $user->id],
         ]);
 
-        // A changed email address is no longer a verified one.
-        $user->forceFill($data + ($data['email'] !== $user->email ? ['email_verified_at' => null] : []))->save();
+        $user->forceFill(['name' => $data['name']])->save();
+        if (strcasecmp($data['email'], $user->email) === 0) {
+            return redirect('/my-account/settings')->with('success', 'Your details were saved.');
+        }
 
-        return redirect('/my-account/settings')->with('success', 'Your details were saved.');
+        // The email is the key to the account, so the current inbox must approve the change.
+        // The new inbox gets its own code, so a typo or someone else's address cannot become the account email.
+        $newCode = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $request->session()->put('email_change', ['email' => $data['email'], 'until' => now()->addMinutes(EmailCodeService::TTL_MINUTES)->timestamp,
+            'new_hash' => Hash::make($newCode), 'tries' => 0]);
+        $codes->issue($user, 'someone asked to change the email on your account to ' . $data['email'] . '. If that was you, enter this code:');
+        \Illuminate\Support\Facades\Mail::to($data['email'])->send(new \App\Mail\SellerVerifyCodeMail($user, $newCode, 'use this code to confirm this is your new email for your Peyton Ghalib account:'));
+
+        return redirect('/my-account/settings#email-change')->with('success', 'We sent a 6-digit code to ' . $user->email . '. Enter it to confirm the new email.');
+    }
+
+    public function confirmEmail(Request $request, EmailCodeService $codes)
+    {
+        $user = $request->user();
+        $pending = $request->session()->get('email_change');
+        if (! $pending || $pending['until'] < time()) {
+            $request->session()->forget('email_change');
+
+            return redirect('/my-account/settings')->withErrors(['code' => 'That request expired. Enter the new email again.']);
+        }
+        if (\App\Models\User::where('email', $pending['email'])->whereKeyNot($user->id)->exists()) {
+            $request->session()->forget('email_change');
+
+            return redirect('/my-account/settings')->withErrors(['email' => 'That email is already used by another account.']);
+        }
+
+        if (! Hash::check(preg_replace('/\s+/', '', (string) $request->input('new_code')), $pending['new_hash'])) {
+            if (++$pending['tries'] >= EmailCodeService::MAX_ATTEMPTS) {
+                $request->session()->forget('email_change');
+
+                return redirect('/my-account/settings')->withErrors(['new_code' => 'Too many wrong tries. Enter the new email again.']);
+            }
+            $request->session()->put('email_change', $pending);
+
+            return redirect('/my-account/settings#email-change')->withErrors(['new_code' => 'The code sent to your new email is not right.']);
+        }
+
+        $result = $codes->check($user, preg_replace('/\s+/', '', (string) $request->input('code')));
+        if ($result !== 'ok') {
+            return redirect('/my-account/settings#email-change')->withErrors(['code' => [
+                'wrong' => 'The code sent to your current email is not right.', 'expired' => 'That code expired. Enter the new email again.', 'locked' => 'Too many wrong tries. Enter the new email again.',
+            ][$result]]);
+        }
+
+        // Both inboxes proved: the new address is verified.
+        $old = $user->email;
+        $user->forceFill(['email' => $pending['email'], 'email_verified_at' => now()])->save();
+        \App\Mail\EmailChangedMail::notify($request, $user, $old);
+        $request->session()->forget('email_change');
+
+        return redirect('/my-account/settings')->with('success', 'Your email was changed to ' . $pending['email'] . '.');
     }
 
     public function password(Request $request)
@@ -62,6 +115,7 @@ class AccountController extends Controller
             return back()->withErrors(['current_password' => 'Your current password is not right.']);
         }
         $user->forceFill(['password' => $data['password'], 'must_reset_password' => false])->save();
+        \App\Mail\PasswordChangedMail::notify($request, $user);
 
         return redirect('/my-account/settings')->with('success', 'Your password was changed.');
     }

@@ -21,6 +21,8 @@ Route::post('/login',   [AuthController::class, 'login']);
 Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
 Route::post('/register',[AuthController::class, 'register']);
 Route::post('/logout',  [AuthController::class, 'logout'])->name('logout');
+Route::get('/login/2fa',  [AuthController::class, 'showTwoFactor'])->name('login.2fa');
+Route::post('/login/2fa', [AuthController::class, 'twoFactor'])->middleware('throttle:10,1,login-2fa');
 // The only way into the admin: /admin/login. The shopper/seller /login refuses admin accounts.
 Route::get('/admin/login',  [AuthController::class, 'showAdminLogin'])->name('admin.login');
 Route::post('/admin/login', [AuthController::class, 'adminLogin'])->middleware('throttle:10,1,admin-login');
@@ -99,9 +101,6 @@ Route::prefix('seller')->name('seller.')->middleware(['auth', 'seller'])->group(
     $st = \App\Http\Controllers\Seller\SettingsController::class;
     Route::get('settings',   [$st, 'settings'])->name('settings');
     Route::post('settings',  [$st, 'saveSettings'])->middleware('throttle:30,1,seller-settings')->name('settings.save');
-    Route::post('settings/2fa/start',   [$st, 'twoFactorStart'])->middleware('throttle:10,1,seller-2fa')->name('2fa.start');
-    Route::post('settings/2fa/confirm', [$st, 'twoFactorConfirm'])->middleware('throttle:10,1,seller-2fa')->name('2fa.confirm');
-    Route::post('settings/2fa/disable', [$st, 'twoFactorDisable'])->middleware('throttle:10,1,seller-2fa')->name('2fa.disable');
     Route::get('storefront', [$st, 'storefront'])->name('storefront');
     Route::post('storefront', [$st, 'saveStorefront'])->middleware('throttle:30,1,seller-storefront')->name('storefront.save');
     Route::resource('products', \App\Http\Controllers\Seller\ProductController::class)->except(['show']);
@@ -118,9 +117,16 @@ Route::middleware(['auth', 'must-reset'])->group(function () {
 
     Route::get('/my-profile',    fn() => redirect('/my-account'));
     Route::get('/my-account/{tab?}', [\App\Http\Controllers\AccountController::class, 'show'])->where('tab', 'orders|returns|wishlist|reviews|rewards|giftcards|wallet|messages|following|notifications|settings')->name('account');
-    Route::post('/my-account/settings',      [\App\Http\Controllers\AccountController::class, 'profile']);
+    Route::post('/my-account/settings',      [\App\Http\Controllers\AccountController::class, 'profile'])->middleware('throttle:10,1,account-profile');
+    Route::post('/my-account/email/confirm', [\App\Http\Controllers\AccountController::class, 'confirmEmail'])->middleware('throttle:10,1,email-confirm');
     Route::post('/my-account/password',      [\App\Http\Controllers\AccountController::class, 'password'])->middleware('throttle:10,1,account-password');
     Route::post('/my-account/notifications', [\App\Http\Controllers\AccountController::class, 'notifications']);
+    $sec = \App\Http\Controllers\SecurityController::class;
+    Route::post('/my-account/2fa/start',   [$sec, 'twoFactorStart'])->middleware('throttle:10,1,2fa')->name('2fa.start');
+    Route::post('/my-account/2fa/confirm', [$sec, 'twoFactorConfirm'])->middleware('throttle:10,1,2fa')->name('2fa.confirm');
+    Route::post('/my-account/2fa/disable', [$sec, 'twoFactorDisable'])->middleware('throttle:10,1,2fa')->name('2fa.disable');
+    Route::post('/my-account/sessions/others', [$sec, 'endOthers'])->middleware('throttle:20,1,sessions')->name('sessions.others');
+    Route::post('/my-account/sessions/{session}', [$sec, 'end'])->middleware('throttle:20,1,sessions')->name('sessions.end');
     Route::post('/my-account/messages', [\App\Http\Controllers\MessageController::class, 'start'])->middleware('throttle:20,1,message-start');
     Route::post('/my-account/messages/{conversation}', [\App\Http\Controllers\MessageController::class, 'reply'])->middleware('throttle:60,1,message-reply');
     Route::post('/my-account/gift-cards/buy', [\App\Http\Controllers\GiftCardController::class, 'buy'])->middleware('throttle:10,1,giftcard-buy')->name('giftcards.buy');

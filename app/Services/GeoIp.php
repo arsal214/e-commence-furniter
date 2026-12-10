@@ -26,6 +26,24 @@ class GeoIp
         return Cache::remember('geoip:' . ($ip ?: 'self'), now()->addDays(7), fn () => ['zip' => $this->lookup($ip)])['zip'];
     }
 
+    /** "Jersey City, New Jersey, United States" for the sign-in list; null for local addresses or a failed lookup. */
+    public function place(?string $ip): ?string
+    {
+        if (! $ip || ! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            return null;
+        }
+
+        return Cache::remember('geoip-place:' . $ip, now()->addDays(7), function () use ($ip) {
+            try {
+                $d = Http::timeout(3)->acceptJson()->get("https://ipwho.is/{$ip}", array_filter(['key' => config('marketplace.geo_ip_key')]))->json();
+            } catch (\Throwable) {
+                return ['place' => null];
+            }
+
+            return ['place' => empty($d['success']) ? null : (implode(', ', array_filter([$d['city'] ?? null, $d['region'] ?? null, $d['country'] ?? null])) ?: null)];
+        })['place'];
+    }
+
     private function lookup(string $ip): ?string
     {
         try {

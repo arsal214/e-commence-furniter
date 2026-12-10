@@ -28,7 +28,7 @@
     <button type="submit" style="background:none;border:0;padding:0;color:#C2410C;font-weight:700;cursor:pointer">Send a new code</button>
   </form>
   @unless($needsApp)
-    <span style="font-size:12px;color:#6B7280">Want more protection? Turn on an authenticator app in <a href="{{ route('seller.settings') }}">Settings</a>.</span>
+    <span style="font-size:12px;color:#6B7280">Want more protection? Turn on two-step verification in <a href="{{ url('/my-account/settings#security') }}">Login & security</a>.</span>
   @endunless
 </div>
 @endsection

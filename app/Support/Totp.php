@@ -44,6 +44,17 @@ class Totp
         return 'otpauth://totp/' . rawurlencode('Peyton Ghalib:' . $account) . '?secret=' . $secret . '&issuer=' . rawurlencode('Peyton Ghalib');
     }
 
+    /** SVG QR code of uri(), drawn on our server so the secret never goes to an outside QR service. */
+    public static function qrSvg(string $secret, string $account): string
+    {
+        $writer = new \BaconQrCode\Writer(new \BaconQrCode\Renderer\ImageRenderer(
+            new \BaconQrCode\Renderer\RendererStyle\RendererStyle(200, 1),
+            new \BaconQrCode\Renderer\Image\SvgImageBackEnd()
+        ));
+
+        return $writer->writeString(self::uri($secret, $account));
+    }
+
     private static function base32(string $bytes): string
     {
         $bits = '';

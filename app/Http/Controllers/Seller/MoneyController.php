@@ -9,7 +9,6 @@ use App\Services\EmailCodeService;
 use App\Services\SellerBilling;
 use App\Services\ShipmentService;
 use App\Support\SellerViews;
-use App\Support\Totp;
 use Illuminate\Http\Request;
 
 /** Seller Center: orders to ship, payouts, levels, fees. */
@@ -89,8 +88,8 @@ class MoneyController extends Controller
         $user = $request->user();
         $data = $request->validate(['code' => 'required|string', 'app_code' => $user->two_factor_secret ? 'required|string' : 'nullable']);
 
-        if ($user->two_factor_secret && ! Totp::verify($user->two_factor_secret, $data['app_code'])) {
-            return back()->withErrors(['app_code' => 'That authenticator code is not right. Use the newest code from your app.']);
+        if ($user->two_factor_secret && ! $user->passesTwoFactor($data['app_code'])) {
+            return back()->withErrors(['app_code' => 'That code is not right. Use the newest code from your app, or a backup code.']);
         }
         $result = $codes->check($user, preg_replace('/\s+/', '', $data['code']));
         if ($result !== 'ok') {

@@ -24,6 +24,11 @@ class TotpTest extends TestCase
         $this->assertFalse(Totp::verify(self::RFC, 'abc', $t));
     }
 
+    public function test_qr_is_svg(): void
+    {
+        $this->assertStringContainsString('<svg', Totp::qrSvg(self::RFC, 'a@b.com'));
+    }
+
     public function test_new_secret_round_trips(): void
     {
         $s = Totp::newSecret();

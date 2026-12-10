@@ -48,35 +48,9 @@
   </div>
 </form>
 
-@php $pending = session('2fa_pending'); @endphp
-<div id="security" style="margin-top:16px;max-width:560px;{{ $card }}">
-  <b style="font-size:16px">Two-factor authentication</b>
-  @if(auth()->user()->two_factor_secret)
-    <span style="font-size:14px;color:#15803D;font-weight:700">✓ On: your authenticator app is needed to view or change your payout bank.</span>
-    <form method="POST" action="{{ route('seller.2fa.disable') }}" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-      @csrf
-      <input name="app_code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Code from app" aria-label="Authenticator code"
-             style="height:42px;padding:0 12px;border:1.5px solid #D1D5DB;border-radius:12px">
-      <button type="submit" style="height:42px;padding:0 16px;border-radius:999px;border:1.5px solid #111827;background:#FFFFFF;font-weight:700;cursor:pointer">Turn off</button>
-    </form>
-  @elseif($pending)
-    <span style="font-size:14px;line-height:1.6">1. Open Google Authenticator, Microsoft Authenticator or Authy and add an account with this setup key, or tap the link on your phone:</span>
-    <code style="font-size:16px;letter-spacing:2px;background:#F3F4F6;padding:10px 12px;border-radius:10px;word-break:break-all">{{ trim(chunk_split($pending, 4, ' ')) }}</code>
-    <a href="{{ \App\Support\Totp::uri($pending, auth()->user()->email) }}" style="font-size:13px;font-weight:700">Open in authenticator app</a>
-    <span style="font-size:14px">2. Type the 6-digit code the app shows:</span>
-    <form method="POST" action="{{ route('seller.2fa.confirm') }}" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-      @csrf
-      <input name="app_code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required aria-label="Authenticator code"
-             style="height:42px;padding:0 12px;border:1.5px solid #D1D5DB;border-radius:12px">
-      <button type="submit" style="height:42px;padding:0 16px;border-radius:999px;border:0;background:#C2410C;color:#FFFFFF;font-weight:800;cursor:pointer">Turn on</button>
-    </form>
-  @else
-    <span style="font-size:13px;color:#4B5563;line-height:1.5">Add an authenticator app. Then viewing or changing your payout bank needs a code from your phone as well as the email code.</span>
-    <form method="POST" action="{{ route('seller.2fa.start') }}">
-      @csrf
-      <button type="submit" style="height:42px;padding:0 16px;border-radius:999px;border:1.5px solid #111827;background:#FFFFFF;font-weight:700;cursor:pointer">Set up authenticator app</button>
-    </form>
-  @endif
-  @error('app_code')<span class="pg-err">{{ $message }}</span>@enderror
+<div style="margin-top:16px;max-width:560px;{{ $card }}">
+  <b style="font-size:16px">Login & security</b>
+  <span style="font-size:13px;color:#4B5563;line-height:1.5">Password, two-step verification, the devices you're signed in on, and your sign-in history.</span>
+  <a href="{{ url('/my-account/settings#security') }}" style="align-self:flex-start;height:42px;padding:0 16px;border-radius:999px;border:1.5px solid #111827;color:#111827;font-weight:700;display:flex;align-items:center">Open Login & security</a>
 </div>
 @endsection
