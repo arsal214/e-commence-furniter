@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Seller;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Rules\ImageSpec;
+use App\Support\Totp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -31,6 +32,39 @@ class SettingsController extends Controller
         $request->user()->seller->update($data);
 
         return redirect()->route('seller.settings')->with('status', 'Settings saved. Shoppers see them on your product pages.');
+    }
+
+    public function twoFactorStart(Request $request)
+    {
+        $request->session()->put('2fa_pending', Totp::newSecret());
+
+        return redirect()->to(route('seller.settings') . '#security');
+    }
+
+    public function twoFactorConfirm(Request $request)
+    {
+        $secret = $request->session()->get('2fa_pending');
+        $code = (string) $request->input('app_code');
+        if (! $secret || ! Totp::verify($secret, $code)) {
+            return redirect()->to(route('seller.settings') . '#security')->withErrors(['app_code' => 'That code is not right. Check the setup key and try the newest code.']);
+        }
+
+        $request->user()->forceFill(['two_factor_secret' => $secret])->save();
+        $request->session()->forget('2fa_pending');
+
+        return redirect()->route('seller.settings')->with('status', 'Authenticator app is on.');
+    }
+
+    public function twoFactorDisable(Request $request)
+    {
+        $user = $request->user();
+        if (! $user->two_factor_secret || ! Totp::verify($user->two_factor_secret, (string) $request->input('app_code'))) {
+            return redirect()->to(route('seller.settings') . '#security')->withErrors(['app_code' => 'That authenticator code is not right.']);
+        }
+
+        $user->forceFill(['two_factor_secret' => null])->save();
+
+        return redirect()->route('seller.settings')->with('status', 'Authenticator app is off.');
     }
 
     public function storefront(Request $request)

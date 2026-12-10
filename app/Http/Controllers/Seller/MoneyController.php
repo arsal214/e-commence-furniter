@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Seller;
 use App\Http\Controllers\Controller;
 use App\Models\Payout;
 use App\Models\Shipment;
+use App\Services\EmailCodeService;
 use App\Services\SellerBilling;
 use App\Services\ShipmentService;
 use App\Support\SellerViews;
+use App\Support\Totp;
 use Illuminate\Http\Request;
 
 /** Seller Center: orders to ship, payouts, levels, fees. */
@@ -77,11 +79,45 @@ class MoneyController extends Controller
         }, 'payouts.csv', ['Content-Type' => 'text/csv']);
     }
 
-    public function bank(Request $request, SellerBilling $billing)
+    public function bankVerifyForm(Request $request)
+    {
+        return view('seller.center.bank-verify', ['seller' => $request->user()->seller, 'needsApp' => (bool) $request->user()->two_factor_secret]);
+    }
+
+    public function bankVerify(Request $request, SellerBilling $billing, EmailCodeService $codes)
+    {
+        $user = $request->user();
+        $data = $request->validate(['code' => 'required|string', 'app_code' => $user->two_factor_secret ? 'required|string' : 'nullable']);
+
+        if ($user->two_factor_secret && ! Totp::verify($user->two_factor_secret, $data['app_code'])) {
+            return back()->withErrors(['app_code' => 'That authenticator code is not right. Use the newest code from your app.']);
+        }
+        $result = $codes->check($user, preg_replace('/\s+/', '', $data['code']));
+        if ($result !== 'ok') {
+            return back()->withErrors(['code' => [
+                'wrong' => 'That email code is not right.',
+                'expired' => 'That email code has expired. Press "Send a new code".',
+                'locked' => 'Too many wrong tries. Press "Send a new code".',
+            ][$result]]);
+        }
+
+        $request->session()->put('bank_unlocked', true);
+
+        return $this->bank($request, $billing, $codes);
+    }
+
+    public function bank(Request $request, SellerBilling $billing, EmailCodeService $codes)
     {
         $seller = $request->user()->seller;
         if (! $seller->stripe_account_id) {
             return redirect()->route('seller.bank')->with('error', 'Connect your bank first.');
+        }
+
+        // One unlock per verified code: every visit to the bank page asks again.
+        if (! $request->session()->pull('bank_unlocked')) {
+            $codes->issue($request->user(), 'someone asked to view or change the payout bank on your seller account. Your code:');
+
+            return redirect()->route('seller.payouts.bank.verify')->with('status', 'We emailed you a 6-digit code.');
         }
 
         try {

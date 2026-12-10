@@ -35,6 +35,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret',
     ];
 
     /**
@@ -50,6 +51,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'must_reset_password' => 'boolean',
             'marketing_opt_out_at' => 'datetime',
+            'two_factor_secret' => 'encrypted',
         ];
     }
 

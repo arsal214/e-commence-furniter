@@ -79,6 +79,8 @@ Route::prefix('seller')->name('seller.')->middleware(['auth', 'seller'])->group(
     Route::get('payouts',           [$m, 'payouts'])->name('payouts');
     Route::get('payouts/export',    [$m, 'payoutsCsv'])->name('payouts.export');
     Route::post('payouts/bank',     [$m, 'bank'])->middleware('throttle:10,1,bank-link')->name('payouts.bank');
+    Route::get('payouts/bank/verify', [$m, 'bankVerifyForm'])->name('payouts.bank.verify');
+    Route::post('payouts/bank/verify', [$m, 'bankVerify'])->middleware('throttle:10,1,bank-verify')->name('payouts.bank.verify.check');
     Route::get('levels',            [$m, 'levels'])->name('levels');
     Route::get('billing',           [$m, 'billing'])->name('billing');
     Route::post('resubmit', [\App\Http\Controllers\Seller\DashboardController::class, 'resubmit'])->name('resubmit');
@@ -97,6 +99,9 @@ Route::prefix('seller')->name('seller.')->middleware(['auth', 'seller'])->group(
     $st = \App\Http\Controllers\Seller\SettingsController::class;
     Route::get('settings',   [$st, 'settings'])->name('settings');
     Route::post('settings',  [$st, 'saveSettings'])->middleware('throttle:30,1,seller-settings')->name('settings.save');
+    Route::post('settings/2fa/start',   [$st, 'twoFactorStart'])->middleware('throttle:10,1,seller-2fa')->name('2fa.start');
+    Route::post('settings/2fa/confirm', [$st, 'twoFactorConfirm'])->middleware('throttle:10,1,seller-2fa')->name('2fa.confirm');
+    Route::post('settings/2fa/disable', [$st, 'twoFactorDisable'])->middleware('throttle:10,1,seller-2fa')->name('2fa.disable');
     Route::get('storefront', [$st, 'storefront'])->name('storefront');
     Route::post('storefront', [$st, 'saveStorefront'])->middleware('throttle:30,1,seller-storefront')->name('storefront.save');
     Route::resource('products', \App\Http\Controllers\Seller\ProductController::class)->except(['show']);

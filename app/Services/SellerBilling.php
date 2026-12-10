@@ -100,7 +100,7 @@ class SellerBilling
 
     /**
      * Client secret for changing the bank on our own page, or null for an old Express account.
-     * Stripe's own login stays on here, so a stolen site password cannot redirect payouts.
+     * Stripe's login is off: MoneyController asks for an email code (and the authenticator code when on) first.
      */
     public function manageSecret(Seller $seller): ?string
     {
@@ -110,7 +110,7 @@ class SellerBilling
 
         return $this->stripe()->accountSessions->create([
             'account' => $seller->stripe_account_id,
-            'components' => ['account_management' => ['enabled' => true]],
+            'components' => ['account_management' => ['enabled' => true, 'features' => ['disable_stripe_user_authentication' => true, 'external_account_collection' => true]]],
         ])->client_secret;
     }
 

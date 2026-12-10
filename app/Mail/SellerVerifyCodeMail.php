@@ -13,7 +13,7 @@ class SellerVerifyCodeMail extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public User $user, public string $code) {}
+    public function __construct(public User $user, public string $code, public ?string $intro = null) {}
 
     public function envelope(): Envelope
     {

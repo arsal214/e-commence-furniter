@@ -13,7 +13,8 @@ class EmailCodeService
     public const TTL_MINUTES = 10;
     public const MAX_ATTEMPTS = 5;
 
-    public function issue(User $user): void
+    /** $intro replaces the sign-up wording when the code guards something else, such as a bank change. */
+    public function issue(User $user, ?string $intro = null): void
     {
         $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
 
@@ -23,7 +24,7 @@ class EmailCodeService
             'email_code_attempts' => 0,
         ])->save();
 
-        Mail::to($user->email)->send(new SellerVerifyCodeMail($user, $code));
+        Mail::to($user->email)->send(new SellerVerifyCodeMail($user, $code, $intro));
     }
 
     /** @return 'ok'|'wrong'|'expired'|'locked' */
