@@ -21,7 +21,7 @@ class PayoutService
         $sent = $this->retryUnconfirmed();
         $sellers = Shipment::where('status', 'delivered')->whereNull('payout_id')->where('release_at', '<=', now())->distinct()->pluck('seller_id');
 
-        foreach (Seller::whereIn('id', $sellers)->get() as $seller) {
+        foreach (Seller::whereIn('id', $sellers)->where('status', '!=', 'suspended')->get() as $seller) { // suspended stores are held
             if ($this->releaseFor($seller)) {
                 $sent++;
             }

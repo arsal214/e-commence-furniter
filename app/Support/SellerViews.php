@@ -151,34 +151,50 @@ class SellerViews
                     'returnStatus' => ['awaiting_return' => 'Return accepted · waiting for the buyer to send it', 'shipped_back' => 'The buyer sent it back · tracking ' . $claim->return_tracking . '. Refund when it arrives (we refund automatically on '
                         . $claim->returned_at?->copy()->addDays(\App\Services\DisputeService::RETURN_AUTO_REFUND_DAYS)->format('M j') . ' if you have not).'][$claim->return_status] ?? '',
                     'acceptUrl' => route('seller.orders.return.accept', $s), 'labelUrl' => \App\Services\ShippoService::enabled() ? route('seller.orders.return-label', $s) : null] : null],
-            'lines' => $lines->map(fn ($l) => ['name' => $l->name, 'variant' => collect([$l->color ? "Color: {$l->color}" : null, $l->size ? "Size: {$l->size}" : null, $l->personalization ? "Personalization: {$l->personalization}" : null])->filter()->implode(' · '),
+            'lines' => $lines->map(fn ($l) => ['name' => $l->name, 'variant' => collect([$l->color ? "Color: {$l->color}" : null, $l->size ? "Size: {$l->size}" : null, $l->personalization ? "Personalization: {$l->personalization}" : null, $l->service ? "Delivery: {$l->service}" : null])->filter()->implode(' · '),
                 'sku' => (string) $l->sku, 'qty' => (int) $l->qty, 'unit' => self::money($l->price), 'total' => self::money($l->total),
                 'img' => $l->product?->image ? Product::imageUrl($l->product->image) : null])->all(),
             'due' => $s->status === 'pending' ? 'Ship by ' . ($o->created_at->copy()->addDays(max(1, (int) $s->seller->handling_days))->format('M j')) : ''];
     }
 
+    /** A seller's paid shipments in one tab, optionally matching an order number, buyer name/email, item name or SKU. */
+    public static function orderQuery(Seller $seller, string $tab, string $q = '')
+    {
+        $like = '%' . addcslashes($q, '%_\\') . '%';
+
+        return Shipment::with('order', 'seller')->where('seller_id', $seller->id)->where('status', $tab)
+            ->whereHas('order', fn ($o) => $o->where('payment_status', 'paid')->when($q !== '', fn ($o) => $o->where(fn ($w) => $w
+                ->where('tracking_number', 'like', $like)->orWhere('name', 'like', $like)->orWhere('email', 'like', $like)
+                ->orWhereHas('items', fn ($i) => $i->where('seller_id', $seller->id)->where(fn ($x) => $x->where('name', 'like', $like)->orWhere('sku', 'like', $like))))))
+            ->latest('id');
+    }
+
     public static function orders(Seller $seller, ?string $tab): array
     {
         $tab = in_array($tab, ['pending', 'shipped', 'delivered', 'refunded'], true) ? $tab : 'pending';
+        $q = trim((string) request('q'));
         $counts = Shipment::where('seller_id', $seller->id)->whereHas('order', fn ($o) => $o->where('payment_status', 'paid'))->selectRaw('status, count(*) c')->groupBy('status')->pluck('c', 'status');
         $label = ['pending' => 'To ship', 'shipped' => 'Shipped', 'delivered' => 'Delivered', 'refunded' => 'Refunded'];
-        $rows = Shipment::with('order', 'seller')->where('seller_id', $seller->id)->where('status', $tab)->whereHas('order', fn ($o) => $o->where('payment_status', 'paid'))->latest('id')->limit(100)->get();
+        $rows = self::orderQuery($seller, $tab, $q)->paginate(25)->withQueryString();
         $claims = Dispute::where('seller_id', $seller->id)->where('status', 'open')->latest('id')->get()->unique('order_id')->keyBy('order_id');
 
         return [
-            'orderEmpty' => [
+            'orderEmpty' => $q !== '' ? ['title' => 'No orders match', 'text' => 'Try an order number, the buyer\'s name or email, an item name or a SKU.'] : [
                 'pending' => ['title' => 'No orders to ship', 'text' => 'New paid orders show up here, with the date you need to ship them by. We also email you the moment one comes in.', 'cta' => ['+ Add a product', route('seller.products.create')]],
                 'shipped' => ['title' => 'Nothing on the way', 'text' => 'Orders you have shipped stay here until the carrier marks them delivered.'],
                 'delivered' => ['title' => 'No delivered orders yet', 'text' => 'Delivered orders move here. Your earnings are paid out on your next payout date.'],
                 'refunded' => ['title' => 'No refunds', 'text' => 'Orders you or we refunded are listed here.'],
             ][$tab],
+            'orderSearch' => ['q' => $q, 'tab' => $tab, 'action' => route('seller.orders'), 'csv' => route('seller.orders.export', array_filter(['tab' => $tab, 'q' => $q])),
+                'found' => $q !== '' ? $rows->total() . ' ' . \Illuminate\Support\Str::plural('order', $rows->total()) . ' match "' . $q . '"' : ''],
+            'orderPage' => ['prev' => $rows->previousPageUrl(), 'next' => $rows->nextPageUrl(), 'label' => $rows->lastPage() > 1 ? 'Page ' . $rows->currentPage() . ' of ' . $rows->lastPage() : ''],
             'orderTabs' => collect($label)->map(fn ($l, $k) => ['label' => $l . ' (' . ($counts[$k] ?? 0) . ')', 'href' => route('seller.orders', ['tab' => $k]),
                 'bg' => $tab === $k ? '#111827' : '#FFFFFF', 'fg' => $tab === $k ? '#FFFFFF' : '#111827'])->values()->all(),
             'orderRows' => $rows->map(function (Shipment $s) use ($claims) {
                 $base = self::orderLine($s, $claims);
 
                 return array_merge($base, ['no' => $s->order->tracking_number, 'date' => $s->order->created_at->format('M j'), 'total' => self::money($s->gross), 'canShip' => $s->status === 'pending',
-                    'shipUrl' => route('seller.orders.ship', $s), 'labelUrl' => \App\Services\ShippoService::enabled() ? route('seller.orders.label', $s) : '', 'printUrl' => (string) $s->label_url, 'labeled' => in_array($s->status, ['shipped', 'delivered'], true), 'isReturn' => false,
+                    'shipUrl' => route('seller.orders.ship', $s), 'slipUrl' => route('seller.orders.packing-slip', $s), 'labelUrl' => \App\Services\ShippoService::enabled() ? route('seller.orders.label', $s) : '', 'printUrl' => (string) $s->label_url, 'labeled' => in_array($s->status, ['shipped', 'delivered'], true), 'isReturn' => false,
                     'labelText' => $s->status === 'delivered' ? 'Delivered ' . $s->delivered_at?->format('M j') : "Shipped with {$s->carrier} · tracking {$s->tracking_number}",
                     'due' => $s->status === 'pending' ? $base['due'] : ($s->status === 'refunded' ? 'Buyer refunded' : 'You earn ' . self::money($s->net) . ' after commission')]);
             })->all(),

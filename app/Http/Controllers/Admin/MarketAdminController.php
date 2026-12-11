@@ -75,8 +75,27 @@ class MarketAdminController extends Controller
         return back()->with('success', $slider->is_active ? 'Banner is live.' : 'Banner hidden.');
     }
 
-    public function reports()
+    public function reports(Request $request)
     {
-        return view('admin.market', ['page' => 'reports', 'heading' => 'Reports']);
+        return view('admin.market', ['page' => 'reports', 'heading' => 'Reports'] + \App\Support\AdminViews::reports((int) $request->query('days', 30)));
+    }
+
+    /** Every paid order in the window, one row each, for accounting. */
+    public function reportsCsv(Request $request)
+    {
+        $days = array_key_exists((int) $request->query('days'), \App\Support\AdminViews::REPORT_DAYS) ? (int) $request->query('days') : 30;
+
+        return response()->streamDownload(function () use ($days) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Order', 'Date', 'Customer email', 'State', 'Payment', 'Subtotal', 'Shipping', 'Discounts', 'Total', 'Status']);
+            \App\Support\AdminViews::reportOrders($days)->orderBy('id')->chunk(500, function ($orders) use ($out) {
+                foreach ($orders as $o) {
+                    $row = [$o->tracking_number, $o->created_at->toDateTimeString(), $o->email, $o->state, $o->payment_method, $o->subtotal, $o->shipping_cost,
+                        (float) $o->discount + (float) $o->coupon_discount + (float) $o->points_discount + (float) $o->gift_card_discount, $o->total, $o->status];
+                    fputcsv($out, array_map(fn ($v) => preg_match('/^[=+\-@]/', (string) $v) ? "'" . $v : $v, $row)); // no spreadsheet formulas
+                }
+            });
+            fclose($out);
+        }, "sales-last-{$days}-days.csv", ['Content-Type' => 'text/csv']);
     }
 }

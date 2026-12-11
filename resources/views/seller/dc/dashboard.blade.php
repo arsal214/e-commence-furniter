@@ -18,7 +18,8 @@
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:16px">
             <div style="flex:1.4 1 420px;min-width:0;background:#FFFFFF;border:1px solid #E5E7EB;border-radius:18px;overflow:hidden">
-              <div style="display:flex;justify-content:space-between;padding:16px 18px;border-bottom:1px solid #F3F4F6"><b style="font-size:16px">Orders to ship</b><a href="/seller/orders" style="font-size:13px;font-weight:700">All orders →</a></div>
+              <div style="display:flex;justify-content:space-between;padding:16px 18px;border-bottom:1px solid #F3F4F6"><b style="font-size:16px">Orders to ship</b><a href="{{ route('seller.orders') }}" style="font-size:13px;font-weight:700">All orders →</a></div>
+              @if(empty($toShip))<div style="padding:32px 18px;text-align:center;font-size:14px;color:#4B5563"><b style="display:block;color:#111827;font-size:15px;margin-bottom:4px">You're all caught up</b>No orders are waiting to be shipped.</div>@endif
               <?php foreach($toShip ?? [] as $__k => $x): ?><div style="display:flex;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid #F3F4F6;flex-wrap:wrap;align-items:center"><span style="display:flex;flex-direction:column;gap:2px;min-width:0"><b style="font-size:14px">{{ $x['items'] ?? '' }}</b><span style="font-size:12px;color:#4B5563">{{ $x['no'] ?? '' }} · {{ $x['buyer'] ?? '' }}, {{ $x['city'] ?? '' }}</span></span><span style="font-size:12px;font-weight:800;color:#9A3412">{{ $x['due'] ?? '' }}</span></div><?php endforeach; ?>
             </div>
             <div style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:16px">
@@ -27,7 +28,7 @@
                 <div style="height:6px;border-radius:3px;background:#E5E7EB"><div style="height:6px;border-radius:3px;background:#15803D;width:{{ $checkPct ?? '' }}"></div></div>
                 <?php foreach($checklist ?? [] as $__k => $c): ?><a href="{{ $c['href'] ?? '' }}" style="display:flex;gap:10px;align-items:center;font-size:14px;color:{{ $c['fg'] ?? '' }};text-decoration:{{ $c['deco'] ?? '' }};min-height:30px"><span style="width:20px;height:20px;border-radius:50%;border:1.5px solid {{ $c['bd'] ?? '' }};background:{{ $c['bg'] ?? '' }};color:#FFFFFF;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none">{{ $c['mark'] ?? '' }}</span>{{ $c['t'] ?? '' }}</a><?php endforeach; ?>
               </div>
-              <div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:8px"><b style="font-size:16px">Inventory alerts</b><?php foreach($lowStock ?? [] as $__k => $l): ?><div style="display:flex;justify-content:space-between;gap:10px;font-size:14px"><span>{{ $l['name'] ?? '' }}</span><b style="color:#B91C1C;white-space:nowrap">{{ $l['left'] ?? '' }}</b></div><?php endforeach; ?><a href="/seller/products" style="font-size:13px;font-weight:700">Restock →</a></div>
+              <div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:8px"><b style="font-size:16px">Inventory alerts</b>@if(empty($lowStock))<span style="font-size:14px;color:#15803D;font-weight:600">✓ Every listing has enough stock.</span>@endif<?php foreach($lowStock ?? [] as $__k => $l): ?><div style="display:flex;justify-content:space-between;gap:10px;font-size:14px"><span>{{ $l['name'] ?? '' }}</span><b style="color:#B91C1C;white-space:nowrap">{{ $l['left'] ?? '' }}</b></div><?php endforeach; ?><a href="/seller/products" style="font-size:13px;font-weight:700">Restock →</a></div>
               
             </div>
           </div>

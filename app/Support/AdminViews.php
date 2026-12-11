@@ -17,7 +17,7 @@ class AdminViews
 {
     private const SELLER_STATUS = [
         'in_review' => ['In review', '#FEF3C7', '#92400E'], 'info_requested' => ['Info requested', '#DBEAFE', '#1E40AF'],
-        'approved' => ['Approved', '#ECFDF3', '#15803D'], 'rejected' => ['Rejected', '#FEE2E2', '#B91C1C'], 'draft' => ['Not submitted', '#F3F4F6', '#374151'],
+        'approved' => ['Approved', '#ECFDF3', '#15803D'], 'rejected' => ['Rejected', '#FEE2E2', '#B91C1C'], 'suspended' => ['Suspended', '#FEE2E2', '#991B1B'], 'draft' => ['Not submitted', '#F3F4F6', '#374151'],
     ];
 
     private static function tabs(array $defs, ?string $current, string $base, array $counts = []): array
@@ -76,12 +76,12 @@ class AdminViews
     public static function sellers(Request $request): array
     {
         $tab = $request->query('tab', 'review');
-        $groups = ['review' => ['in_review', 'info_requested'], 'Approved' => ['approved'], 'Rejected' => ['rejected'], 'draft' => ['draft']];
+        $groups = ['review' => ['in_review', 'info_requested'], 'Approved' => ['approved'], 'Rejected' => ['rejected'], 'suspended' => ['suspended'], 'draft' => ['draft']];
         // The review queue is oldest first; the other tabs are newest first so a fresh sign-up is never cut off by the limit.
         $rows = Seller::with('user')->withCount('documents')->when(isset($groups[$tab]), fn ($q) => $q->whereIn('status', $groups[$tab]))
             ->when($tab === 'review', fn ($q) => $q->orderBy('submitted_at'), fn ($q) => $q->latest('id'))->limit(100)->get();
         $counts = Seller::selectRaw('status, count(*) c')->groupBy('status')->pluck('c', 'status');
-        $tabs = ['review' => ['Needs review', 'clock-outline'], 'Approved' => ['Approved', 'check-decagram-outline'], 'Rejected' => ['Rejected', 'close-circle-outline'], 'draft' => ['Not finished', 'progress-pencil'], 'all' => ['All sellers', 'store-outline']];
+        $tabs = ['review' => ['Needs review', 'clock-outline'], 'Approved' => ['Approved', 'check-decagram-outline'], 'Rejected' => ['Rejected', 'close-circle-outline'], 'suspended' => ['Suspended', 'cancel'], 'draft' => ['Not finished', 'progress-pencil'], 'all' => ['All sellers', 'store-outline']];
         $steps = ['verify' => 'Identity check', 'business' => 'Business details', 'owner' => 'Owner details', 'bank' => 'Bank account', 'done' => 'Submit'];
 
         return [
@@ -145,7 +145,8 @@ class AdminViews
                 return ['t' => $label, 'href' => $doc ? route('admin.sellers.document', [$seller, $type]) : '#', 'open' => $doc ? 'Open document' : 'Missing', 's' => $doc ? 'Uploaded ' . $doc->created_at->format('M j') . ($doc->stripe_file_id ? " · Stripe copy {$doc->stripe_file_id}" : ' · not in Stripe yet') : 'Missing', 'c' => $doc ? '#15803D' : '#B91C1C'];
             })->values()->all(),
             'checks' => collect($checks)->map(fn ($c) => ['state' => $c[0], 'm' => $mark[$c[0]][0], 't' => $c[1], 'need' => $c[2] ?? []])->all(),
-            'canDecide' => in_array($seller->status, ['in_review', 'info_requested'], true), 'decided' => in_array($seller->status, ['approved', 'rejected'], true),
+            'canDecide' => in_array($seller->status, ['in_review', 'info_requested'], true), 'decided' => in_array($seller->status, ['approved', 'rejected', 'suspended'], true),
+            'canSuspend' => $seller->status === 'approved', 'canReinstate' => $seller->status === 'suspended',
             'blockers' => $blockers ? implode('; ', $blockers) : '', 'postUrl' => route('admin.sellers.decide', $seller), 'note' => $seller->admin_note,
         ]];
     }
@@ -190,6 +191,54 @@ class AdminViews
                     'date' => $d->created_at->format('M j'), 'status' => $label, 'bg' => $bg, 'fg' => $fg, 'summary' => $d->details . ($d->seller_declined_at ? ' · Seller declined: ' . $d->seller_note : '') . ($d->resolution_note ? ' · ' . $d->resolution_note : ''),
                     'open' => $d->status === 'open', 'canManual' => $d->order->payment_method !== 'stripe', 'postUrl' => route('admin.disputes.decide', $d)];
             })->all(),
+        ];
+    }
+
+    public const REPORT_DAYS = [7 => 'Last 7 days', 30 => 'Last 30 days', 90 => 'Last 90 days', 365 => 'Last 12 months'];
+
+    /** Paid orders in the window: the one source for the reports page and its CSV. */
+    public static function reportOrders(int $days)
+    {
+        return \App\Models\Order::where('payment_status', 'paid')->where('created_at', '>=', now()->subDays($days)->startOfDay());
+    }
+
+    public static function reports(int $days): array
+    {
+        $days = array_key_exists($days, self::REPORT_DAYS) ? $days : 30;
+        $from = now()->subDays($days)->startOfDay();
+        $orders = self::reportOrders($days);
+        $gmv = (float) (clone $orders)->sum('total');
+        $count = (clone $orders)->count();
+        $ships = Shipment::where('created_at', '>=', $from)->whereHas('order', fn ($o) => $o->where('payment_status', 'paid'));
+        $fees = (float) (clone $ships)->where('status', '!=', 'refunded')->sum('fee');
+        $refunds = (float) (clone $ships)->where('status', 'refunded')->sum('gross') + (float) (clone $ships)->where('status', '!=', 'refunded')->sum('refunded_amount');
+        $daily = (clone $orders)->selectRaw('DATE(created_at) d, SUM(total) t, COUNT(*) c')->groupBy('d')->pluck('t', 'd');
+        $max = max(1, (float) $daily->max());
+        $money = fn ($v) => MarketViews::money($v);
+
+        return [
+            'repRanges' => collect(self::REPORT_DAYS)->map(fn ($l, $d) => ['label' => $l, 'href' => route('admin.reports.index', ['days' => $d]), 'on' => $d === $days])->values()->all(),
+            'repCsv' => route('admin.reports.export', ['days' => $days]),
+            'repKpis' => [
+                ['h' => 'Sales', 'v' => $money($gmv), 's' => number_format($count) . ' paid ' . \Illuminate\Support\Str::plural('order', $count)],
+                ['h' => 'Average order', 'v' => $money($count ? $gmv / $count : 0), 's' => 'Per paid order'],
+                ['h' => 'Commission earned', 'v' => $money($fees), 's' => 'From seller sales, refunds excluded'],
+                ['h' => 'Refunded', 'v' => $money($refunds), 's' => $gmv > 0 ? round($refunds / $gmv * 100, 1) . '% of sales' : '—'],
+                ['h' => 'New customers', 'v' => number_format(\App\Models\User::where('created_at', '>=', $from)->where('role', '!=', 'admin')->count()), 's' => 'Accounts created'],
+                ['h' => 'New sellers', 'v' => number_format(Seller::where('approved_at', '>=', $from)->count()), 's' => 'Approved in this period'],
+            ],
+            // One bar per day, oldest first; days with no sales show as an empty bar.
+            'repDays' => collect(range($days - 1, 0))->map(function ($ago) use ($daily, $max, $money) {
+                $d = now()->subDays($ago)->toDateString();
+                $t = (float) ($daily[$d] ?? 0);
+
+                return ['d' => \Carbon\Carbon::parse($d)->format('M j'), 'h' => max(2, round($t / $max * 100)) . '%', 'v' => $money($t)];
+            })->all(),
+            'repSellers' => (clone $ships)->where('status', '!=', 'refunded')->selectRaw('seller_id, SUM(gross) g, COUNT(*) c')->groupBy('seller_id')->orderByDesc('g')->limit(10)->get()
+                ->map(fn ($r) => ['name' => Seller::find($r->seller_id)?->store_name ?? 'Removed seller', 'v' => $money($r->g), 's' => $r->c . ' ' . \Illuminate\Support\Str::plural('order', $r->c),
+                    'href' => route('admin.sellers.show', $r->seller_id)])->all(),
+            'repProducts' => \App\Models\OrderItem::whereIn('order_id', (clone $orders)->select('id'))->selectRaw('product_id, MAX(name) n, SUM(qty) q, SUM(total) t')
+                ->groupBy('product_id')->orderByDesc('t')->limit(10)->get()->map(fn ($r) => ['name' => $r->n, 'v' => $money($r->t), 's' => $r->q . ' sold'])->all(),
         ];
     }
 

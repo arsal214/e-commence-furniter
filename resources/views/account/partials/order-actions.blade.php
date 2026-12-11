@@ -1,6 +1,7 @@
 {{-- Per-order buyer actions: buy again, cancel before shipping, rate the seller. --}}
 @php $pill = 'height:40px;padding:0 16px;border-radius:999px;border:1.5px solid #D1D5DB;background:#FFFFFF;color:#111827;font-weight:700;font-size:13px;cursor:pointer'; @endphp
 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start">
+  <a href="{{ route('account.receipt', $o['no']) }}#print" target="_blank" rel="noopener" style="{{ $pill }};display:inline-flex;align-items:center">Receipt</a>
   @if(!empty($o['buyIds']))
     <form method="POST" action="{{ route('cart.add-many') }}">@csrf
       @foreach($o['buyIds'] as $id)<input type="hidden" name="product_ids[]" value="{{ $id }}">@endforeach

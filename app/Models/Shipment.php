@@ -6,6 +6,23 @@ use Illuminate\Database\Eloquent\Model;
 
 class Shipment extends Model
 {
+    /** The carrier's public tracking page for this parcel, or null for "Other" carriers. */
+    public function trackingUrl(): ?string
+    {
+        $n = rawurlencode(str_replace(' ', '', (string) $this->tracking_number));
+        if ($n === '') {
+            return null;
+        }
+
+        return match (strtoupper((string) $this->carrier)) {
+            'USPS' => "https://tools.usps.com/go/TrackConfirmAction?tLabels={$n}",
+            'UPS' => "https://www.ups.com/track?tracknum={$n}",
+            'FEDEX' => "https://www.fedex.com/fedextrack/?trknbr={$n}",
+            'DHL' => "https://www.dhl.com/us-en/home/tracking/tracking-express.html?tracking-id={$n}",
+            default => null,
+        };
+    }
+
     protected $fillable = ['order_id', 'seller_id', 'status', 'carrier', 'tracking_number', 'shipped_at', 'auto_deliver_at', 'delivered_at', 'gross', 'fee', 'net', 'release_at', 'payout_id', 'label_url', 'label_cost', 'refunded_amount'];
 
     protected $casts = [

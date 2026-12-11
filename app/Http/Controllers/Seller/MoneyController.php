@@ -21,6 +21,16 @@ class MoneyController extends Controller
         return view('seller.center.page', ['seller' => $seller, 'page' => 'orders'] + SellerViews::orders($seller, $request->query('tab')));
     }
 
+    /** Printable packing slip: this seller's items only; a gift order has no prices on it. */
+    public function packingSlip(Request $request, int $shipment)
+    {
+        $s = Shipment::with('order')->where('seller_id', $request->user()->seller->id)->whereHas('order', fn ($o) => $o->where('payment_status', 'paid'))->findOrFail($shipment);
+        $items = $s->order->items()->where('seller_id', $s->seller_id)->get();
+
+        return view('print.order', ['order' => $s->order, 'items' => $items, 'seller' => $request->user()->seller, 'slip' => true,
+            'prices' => ! $s->order->is_gift, 'masked' => false, 'back' => route('seller.orders')]);
+    }
+
     public function ship(Request $request, int $shipment, ShipmentService $shipments)
     {
         $seller = $request->user()->seller;
@@ -86,6 +96,28 @@ class MoneyController extends Controller
         $seller = $request->user()->seller;
 
         return view('seller.center.page', ['seller' => $seller, 'page' => 'payouts'] + SellerViews::payouts($seller));
+    }
+
+    /** The orders tab being viewed (same search) as a spreadsheet. */
+    public function ordersCsv(Request $request)
+    {
+        $tab = in_array($request->query('tab'), ['pending', 'shipped', 'delivered', 'refunded'], true) ? $request->query('tab') : 'pending';
+        $seller = $request->user()->seller;
+        $rows = SellerViews::orderQuery($seller, $tab, trim((string) $request->query('q')))->limit(5000)->get();
+
+        return response()->streamDownload(function () use ($rows, $seller) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Order', 'Date', 'Status', 'Buyer', 'City', 'State', 'ZIP', 'Items', 'SKUs', 'Sale (USD)', 'Commission (USD)', 'You earn (USD)', 'Carrier', 'Tracking']);
+            foreach ($rows as $s) {
+                $items = $s->order->items()->where('seller_id', $seller->id)->get();
+                // A leading = + - @ would run as a formula in Excel; prefix it so text stays text.
+                $safe = fn ($v) => preg_match('/^[=+\-@]/', (string) $v) ? "'" . $v : $v;
+                fputcsv($out, array_map($safe, [$s->order->tracking_number, $s->order->created_at->toDateString(), $s->status, $s->order->name, $s->order->city, $s->order->state, $s->order->zip,
+                    $items->map(fn ($i) => $i->qty . ' × ' . $i->name)->implode('; '), $items->pluck('sku')->filter()->implode('; '),
+                    $s->gross, $s->fee, $s->net, $s->carrier, $s->tracking_number]));
+            }
+            fclose($out);
+        }, "orders-{$tab}.csv", ['Content-Type' => 'text/csv']);
     }
 
     public function payoutsCsv(Request $request)

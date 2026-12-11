@@ -62,6 +62,34 @@ class PageViews
 
     // ── product ────────────────────────────────────────────────────────────────────
 
+    /** Review sort / filter from ?rsort= (helpful, newest, high, low, photos); ?rall=1 shows every review instead of 10. */
+    protected static function sortedReviews($reviews)
+    {
+        $sorted = match (request('rsort')) {
+            'newest' => $reviews->sortByDesc('created_at'),
+            'high' => $reviews->sortByDesc(fn ($r) => [$r->rating, $r->created_at->timestamp]),
+            'low' => $reviews->sortBy(fn ($r) => [$r->rating, -$r->created_at->timestamp]),
+            'photos' => $reviews->filter(fn ($r) => ! empty($r->photos))->sortByDesc('helpful_count'),
+            default => $reviews->sortByDesc('helpful_count'),
+        };
+
+        return request()->boolean('rall') ? $sorted->values() : $sorted->values()->take(10);
+    }
+
+    protected static function reviewControls($reviews): array
+    {
+        $now = request('rsort', 'helpful');
+        $url = fn (array $q) => request()->fullUrlWithQuery($q) . '#reviews';
+        $shown = request('rsort') === 'photos' ? $reviews->filter(fn ($r) => ! empty($r->photos))->count() : $reviews->count();
+
+        return [
+            'hasReviews' => $reviews->isNotEmpty(),
+            'reviewSorts' => collect(['helpful' => 'Most helpful', 'newest' => 'Newest', 'high' => 'Highest rated', 'low' => 'Lowest rated', 'photos' => 'With photos'])
+                ->map(fn ($l, $k) => ['label' => $l, 'href' => $url(['rsort' => $k, 'rall' => null]), 'on' => $now === $k])->values()->all(),
+            'reviewsMore' => ! request()->boolean('rall') && $shown > 10 ? ['label' => "See all {$shown} reviews", 'href' => $url(['rall' => 1])] : null,
+        ];
+    }
+
     public static function product(Product $p, array $delivery, $related, $bundle, $set): array
     {
         $p->loadMissing('category.parent', 'seller', 'variants', 'productImages', 'reviews.user', 'shippingPolicy', 'returnPolicy');
@@ -98,6 +126,8 @@ class PageViews
             'rating' => $avg !== null ? number_format($avg, 1) : 'New', 'reviews' => number_format($reviews->count()),
             'stars' => str_repeat('★', (int) round($avg ?? 0)) . str_repeat('☆', 5 - (int) round($avg ?? 0)),
             'earn' => number_format((int) floor((float) $p->effective_price)), 'sold' => \App\Services\SoldCounts::label($p->id), 'priceNum' => number_format((float) $p->effective_price, 2, '.', ''),
+            // Only when pay-later methods are switched on in Stripe (config marketplace.pay_later); 4 payments is how Klarna / Afterpay split.
+            'payLater' => config('marketplace.pay_later') && $price >= 35 && $price <= 4000 ? 'Or 4 interest-free payments of ' . MarketViews::money(ceil($price / 4 * 100) / 100) . ' with Klarna or Afterpay at checkout' : '',
             'priceStr' => MarketViews::money($price), 'hasWas' => $was > $price, 'wasStr' => MarketViews::money($was), 'off' => $was > $price ? '−' . round((1 - $price / $was) * 100) . '%' : '',
             'hasColors' => $colors->isNotEmpty(), 'colorName' => $firstColor ?? '',
             // Swatch: the colour's own photo, else the colour its name maps to, else the name written on a chip
@@ -116,14 +146,18 @@ class PageViews
                 : ($seller ? ($seller->return_shipping_payer === 'seller' ? 'seller pays return shipping' : 'buyer pays return shipping') : 'See our return policy'),
             'desc' => (string) $p->description,
             'specs' => collect($p->condition && $p->condition !== 'new' || $p->seller_id ? [['label' => 'Condition', 'value' => Product::CONDITIONS[$p->condition] ?? 'New']] : [])
-                ->merge($p->shippingPolicy ? [['label' => 'Shipping', 'value' => $p->shippingPolicy->summary()]] : [])->merge($p->specifications ?? [])->map(fn ($s) => ['k' => $s['label'] ?? '', 'v' => $s['value'] ?? ''])->filter(fn ($s) => $s['k'] !== '')->values()->all(),
+                ->merge($p->shippingPolicy ? [['label' => 'Shipping', 'value' => $p->shippingPolicy->summary()]] : [])
+                ->merge(($opts = collect([$p->white_glove_fee !== null ? 'White-glove delivery +' . MarketViews::money($p->white_glove_fee) : null, $p->assembly_fee !== null ? 'Assembly +' . MarketViews::money($p->assembly_fee) : null,
+                    $p->local_pickup ? 'Free local pickup' . ($seller?->pickup_city ? ' in ' . $seller->pickup_city : '') : null])->filter())->isNotEmpty() ? [['label' => 'Delivery options', 'value' => $opts->implode(' · ') . ' (choose in cart)']] : [])
+                ->merge($p->warranty ? [['label' => 'Warranty', 'value' => $p->warranty]] : [])->merge($p->specifications ?? [])->map(fn ($s) => ['k' => $s['label'] ?? '', 'v' => $s['value'] ?? ''])->filter(fn ($s) => $s['k'] !== '')->values()->all(),
             'tags' => [],
             'bars' => collect([5, 4, 3, 2, 1])->map(function ($s) use ($reviews) {
                 $pct = $reviews->count() ? round($reviews->where('rating', $s)->count() / $reviews->count() * 100) : 0;
 
                 return ['s' => $s, 'pct' => $pct . '%', 'w' => $pct . '%'];
             })->all(),
-            'reviewsList' => $reviews->sortByDesc('helpful_count')->values()->take(10)->map(fn ($r) => ['rid' => $r->id, 'helpful' => (int) $r->helpful_count, 'mine' => auth()->id() === $r->user_id,'name' => $r->author_name, 'stars' => str_repeat('★', (int) $r->rating) . str_repeat('☆', 5 - (int) $r->rating), 'title' => '', 'loc' => $r->country ?: 'United States',
+            ...self::reviewControls($reviews),
+            'reviewsList' => self::sortedReviews($reviews)->map(fn ($r) => ['rid' => $r->id, 'helpful' => (int) $r->helpful_count, 'mine' => auth()->id() === $r->user_id,'name' => $r->author_name, 'stars' => str_repeat('★', (int) $r->rating) . str_repeat('☆', 5 - (int) $r->rating), 'title' => '', 'loc' => (string) $r->country,
                 'date' => $r->created_at->format('M j, Y'), 'badge' => $r->is_verified ? 'Verified purchase' : 'Review', 'text' => (string) $r->comment, 'hasPhotos' => ! empty($r->photos), 'photos' => collect($r->photos ?? [])->map(fn ($ph) => \Illuminate\Support\Facades\Storage::url($ph))->all(),
                 'reply' => (string) $r->seller_reply, 'replyBy' => $seller?->store_name ?? 'the seller'])->all(),
             'related' => $related->map(fn ($x) => MarketViews::card($x))->all(),
@@ -160,7 +194,7 @@ class PageViews
 
     public static function cart(array $items, float $subtotal, ShippingService $shipping, float $welcomeDiscount, array $coupon = ['code' => null, 'discount' => 0.0], array $points = ['points' => 0, 'discount' => 0.0, 'available' => 0, 'on' => false], float $gift = 0.0): array
     {
-        $products = Product::with('seller:id,uuid,store_name,slug,level,city,state', 'category.parent')->whereIn('id', collect($items)->pluck('id')->filter())->get()->keyBy('id');
+        $products = Product::with('seller:id,uuid,store_name,slug,level,city,state,pickup_city', 'category.parent')->whereIn('id', collect($items)->pluck('id')->filter())->get()->keyBy('id');
         $groups = [];
 
         foreach ($items as $key => $line) {
@@ -176,6 +210,20 @@ class PageViews
                 'sub' => $p?->category?->name ?? (! empty($line['bundle_id']) ? 'Set' : ''), 'tint' => MarketViews::tint(($p?->category?->parent ?? $p?->category)?->slug), 'img' => $p?->image ? Product::imageUrl($p->image) : null,
                 'variant' => collect([$line['color'] ?? null, $line['size'] ?? null])->filter()->implode(' · ') ?: 'Standard', 'unitStr' => MarketViews::money($line['price']), 'line' => MarketViews::money($lineTotal),
                 'less' => max(0, (int) $line['qty'] - 1), 'more' => (int) $line['qty'] + 1,
+                'delivery' => $p && empty($line['bundle_id']) && ($p->white_glove_fee !== null || $p->assembly_fee !== null || $p->local_pickup) ? (function () use ($p, $line) {
+                    [$service, $assembly] = \App\Services\CartService::delivery($p, $line);
+                    $opts = ['standard' => 'Standard shipping'];
+                    if ($p->white_glove_fee !== null) {
+                        $opts['white_glove'] = 'White-glove: room of choice, unpacked (+' . MarketViews::money($p->white_glove_fee) . ' each)';
+                    }
+                    if ($p->local_pickup) {
+                        $opts['pickup'] = 'Free local pickup' . ($p->seller?->pickup_city ? ' in ' . $p->seller->pickup_city : '');
+                    }
+
+                    return ['service' => $service, 'assembly' => $assembly, 'opts' => $opts,
+                        'assemblyFee' => $p->assembly_fee !== null ? MarketViews::money($p->assembly_fee) : null];
+                })() : null,
+                'canSave' => $p && empty($line['bundle_id']) && empty($line['offer_id']),
             ];
         }
         $delivery = \App\Support\DeliveryEstimate::window();

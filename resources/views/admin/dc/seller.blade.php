@@ -89,5 +89,15 @@
     @if($app['decided'])
       <section class="sd-card"><h2>Decided: {{ $app['status'] }}</h2><span style="color:#4B5563;font-size:14px">{{ $app['note'] }}</span></section>
     @endif
+
+    @if($app['canSuspend'] || $app['canReinstate'])
+      <section class="sd-card">
+        <h2>{{ $app['canSuspend'] ? 'Suspend this store' : 'Reinstate this store' }}</h2>
+        <span style="color:#4B5563;font-size:14px">{{ $app['canSuspend'] ? 'Hides the store and all its listings, and holds its payouts. Orders already placed still have to be shipped. The seller is emailed your note.' : 'Puts the store and its listings back on sale and releases held payouts on the next payout run.' }}</span>
+        <label>Note to seller (sent by email)<textarea name="note" rows="3" placeholder="{{ $app['canSuspend'] ? 'Required: tell the seller why' : 'Optional' }}"></textarea></label>
+        @if($app['canSuspend'])<button class="sd-btn no" data-post="{{ $app['postUrl'] }}" data-field-action="suspend">Suspend store</button>
+        @else<button class="sd-btn ok" data-post="{{ $app['postUrl'] }}" data-field-action="reinstate">Reinstate store</button>@endif
+      </section>
+    @endif
   </div>
 </div>

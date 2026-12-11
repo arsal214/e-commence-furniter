@@ -137,4 +137,31 @@ class PhaseOneTest extends TestCase
         $this->assertSame(0, app(LowStockAlerts::class)->run()); // once a day
         $this->actingAs($this->seller->user)->get(route('seller.products.index', ['status' => 'low']))->assertSee('Oak table');
     }
+
+    public function test_receipt_packing_slip_order_search_and_tracking_link(): void
+    {
+        [$order, $s] = $this->order('pending');
+        [$other] = $this->order('pending');
+        $order->update(['is_gift' => true, 'gift_message' => 'Happy birthday']);
+
+        // Buyer: printable receipt for their own order only.
+        $this->actingAs($this->buyer)->get(route('account.receipt', $order->tracking_number))->assertOk()->assertSee('Receipt')->assertSee('Oak table')->assertSee('$100.00');
+        $this->actingAs(User::factory()->create())->get(route('account.receipt', $order->tracking_number))->assertNotFound();
+
+        // Seller: packing slip; a gift order leaves prices off but keeps the message.
+        $seller = $this->seller->user;
+        $this->actingAs($seller)->get(route('seller.orders.packing-slip', $s))->assertOk()->assertSee('Packing slip')->assertSee('Happy birthday')->assertDontSee('$100.00');
+
+        // Orders: search by order number, CSV of the same tab.
+        $this->actingAs($seller)->get(route('seller.orders', ['q' => $order->tracking_number]))->assertOk()
+            ->assertSee($order->tracking_number)->assertDontSee($other->tracking_number)->assertSee('1 order match');
+        $csv = $this->actingAs($seller)->get(route('seller.orders.export', ['tab' => 'pending']))->assertOk()->streamedContent();
+        $this->assertStringContainsString($order->tracking_number, $csv);
+        $this->assertStringContainsString('1 × Oak table', $csv);
+
+        // Shipped with a known carrier: the buyer gets a link to its tracking page.
+        $s->update(['status' => 'shipped', 'carrier' => 'UPS', 'tracking_number' => '1Z 999']);
+        $this->assertSame('https://www.ups.com/track?tracknum=1Z999', $s->fresh()->trackingUrl());
+        $this->actingAs($this->buyer)->get('/my-account/orders')->assertOk()->assertSee('Track package', false);
+    }
 }

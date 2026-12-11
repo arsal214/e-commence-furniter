@@ -81,6 +81,7 @@ Route::prefix('seller')->name('seller.')->middleware(['auth', 'seller'])->group(
     Route::post('orders/{shipment}/refund/decline', [$m, 'declineRefund'])->middleware('throttle:20,1,seller-decline')->name('orders.refund.decline');
     Route::get('payouts',           [$m, 'payouts'])->name('payouts');
     Route::get('payouts/export',    [$m, 'payoutsCsv'])->name('payouts.export');
+    Route::get('orders/export',     [$m, 'ordersCsv'])->name('orders.export');
     Route::post('payouts/bank',     [$m, 'bank'])->middleware('throttle:10,1,bank-link')->name('payouts.bank');
     Route::get('payouts/bank/verify', [$m, 'bankVerifyForm'])->name('payouts.bank.verify');
     Route::post('payouts/bank/verify', [$m, 'bankVerify'])->middleware('throttle:10,1,bank-verify')->name('payouts.bank.verify.check');
@@ -149,6 +150,7 @@ Route::prefix('seller')->name('seller.')->middleware(['auth', 'seller'])->group(
     Route::delete('team/{member}', [$tm, 'destroy'])->name('team.destroy');
     $lb = \App\Http\Controllers\Seller\LabelController::class;
     Route::get('orders/{shipment}/label', [$lb, 'form'])->name('orders.label');
+    Route::get('orders/{shipment}/packing-slip', [$m, 'packingSlip'])->name('orders.packing-slip');
     Route::post('orders/{shipment}/label/rates', [$lb, 'rates'])->middleware('throttle:20,1,label-rates')->name('orders.label.rates');
     Route::post('orders/{shipment}/return/accept', [$m, 'acceptReturn'])->middleware('throttle:20,1,return-accept')->name('orders.return.accept');
     Route::get('orders/{shipment}/return-label', [$lb, 'returnForm'])->name('orders.return-label');
@@ -179,6 +181,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/saved-searches', [\App\Http\Controllers\SavedSearchController::class, 'store'])->middleware('throttle:30,1,save-search')->name('saved-searches.store');
     Route::patch('/saved-searches/{search}', [\App\Http\Controllers\SavedSearchController::class, 'update'])->name('saved-searches.update');
     Route::delete('/saved-searches/{search}', [\App\Http\Controllers\SavedSearchController::class, 'destroy'])->name('saved-searches.destroy');
+    Route::get('/my-account/orders/{tracking}/receipt', [\App\Http\Controllers\AccountController::class, 'receipt'])->name('account.receipt');
     Route::post('/my-account/orders/cancel', [\App\Http\Controllers\AccountController::class, 'requestCancel'])->middleware('throttle:10,1,cancel')->name('account.cancel');
     Route::post('/my-account/returns/{dispute}/shipped', [\App\Http\Controllers\AccountController::class, 'returnShipped'])->middleware('throttle:10,1,return-ship')->name('account.return.shipped');
 });
@@ -246,6 +249,7 @@ Route::prefix('admin')->middleware(['auth', 'admin'])->group(function () {
     Route::get('marketing',               [Admin\MarketAdminController::class, 'marketing'])->name('admin.marketing.index');
     Route::post('marketing/banners/{slider}', [Admin\MarketAdminController::class, 'toggleBanner'])->name('admin.marketing.banner');
     Route::get('reports',                 [Admin\MarketAdminController::class, 'reports'])->name('admin.reports.index');
+    Route::get('reports/export',          [Admin\MarketAdminController::class, 'reportsCsv'])->name('admin.reports.export');
     Route::resource('categories', Admin\CategoryController::class)->names('admin.categories')->except(['show']);
     Route::get('products/export', [Admin\ProductController::class, 'export'])->name('admin.products.export');
     Route::get('products/import',  [Admin\ProductImportController::class, 'index'])->name('admin.products.import');
@@ -342,6 +346,8 @@ Route::post('/cart/add-many', [CartController::class, 'addMany'])->name('cart.ad
 Route::post('/cart/add-bundle', [CartController::class, 'addBundle'])->name('cart.add-bundle');
 Route::post('/cart/update',  [CartController::class, 'update'])->name('cart.update');
 Route::post('/cart/remove',  [CartController::class, 'remove'])->name('cart.remove');
+Route::post('/cart/delivery', [CartController::class, 'delivery'])->name('cart.delivery');
+Route::post('/cart/save-for-later', [CartController::class, 'saveForLater'])->name('cart.save-later');
 Route::post('/cart/clear',   [CartController::class, 'clear'])->name('cart.clear');
 Route::post('/cart/coupon',  [CartController::class, 'coupon'])->middleware('throttle:20,1,cart-coupon')->name('cart.coupon');
 Route::post('/cart/coupon/remove', [CartController::class, 'removeCoupon'])->name('cart.coupon.remove');

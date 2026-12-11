@@ -84,6 +84,14 @@
     openSheet: function () { show('list.sheet', true); document.body.style.overflow = 'hidden'; },
     closeSheet: function () { show('list.sheet', false); document.body.style.overflow = ''; },
     doSearch: search, wish: wish,
+    // Phones open their share sheet; elsewhere the link is copied and the button says so for a moment.
+    share: function (b) {
+      var url = location.href.split('#')[0], label = $('[data-share-label]', b);
+      if (navigator.share) { navigator.share({ title: b.dataset.title || document.title, url: url }).catch(function () {}); return; }
+      (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () {
+        if (label) { label.textContent = 'Link copied ✓'; setTimeout(function () { label.textContent = 'Share'; }, 2000); }
+      }).catch(function () { window.prompt('Copy this link:', url); });
+    },
     subscribe: function (b) {
       var input = $('input[type=email]', b.closest('div[data-if]') || document); var v = input && input.value.trim();
       if (!v) return;

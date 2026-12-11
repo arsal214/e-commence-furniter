@@ -54,6 +54,15 @@ class AccountController extends Controller
     }
 
     /** The buyer sent an accepted return back and gives its tracking number. */
+    /** Printable receipt for one of the buyer's paid orders. */
+    public function receipt(Request $request, string $tracking)
+    {
+        $order = $request->user()->orders()->where('tracking_number', $tracking)->where('payment_status', 'paid')->firstOrFail();
+
+        return view('print.order', ['order' => $order, 'items' => $order->items()->with('seller')->get(), 'seller' => null, 'slip' => false,
+            'prices' => true, 'masked' => (bool) $order->registry_id, 'back' => route('account', 'orders')]);
+    }
+
     public function returnShipped(Request $request, \App\Models\Dispute $dispute, \App\Services\DisputeService $disputes)
     {
         abort_unless($dispute->user_id === $request->user()->id && $dispute->status === 'open' && $dispute->return_status === 'awaiting_return', 404);

@@ -31,12 +31,23 @@ class SellerController extends Controller
     public function decide(Request $request, Seller $seller)
     {
         $data = $request->validate([
-            'action' => 'required|in:approve,request_info,reject',
-            'note' => ['nullable', 'string', 'max:1000', 'required_if:action,request_info,reject', 'min:5'],
+            'action' => 'required|in:approve,request_info,reject,suspend,reinstate',
+            'note' => ['nullable', 'string', 'max:1000', 'required_if:action,request_info,reject,suspend', 'min:5'],
         ], ['note.required_if' => 'Write a note for the seller. It is sent by email.', 'note.min' => 'Write a note for the seller. It is sent by email.']);
 
         $result = DB::transaction(function () use ($data, $seller) {
             $locked = Seller::with('user')->whereKey($seller->id)->lockForUpdate()->firstOrFail();
+
+            // A live store can be suspended, and only a suspended one reinstated.
+            if (in_array($data['action'], ['suspend', 'reinstate'], true)) {
+                $from = $data['action'] === 'suspend' ? 'approved' : 'suspended';
+                if ($locked->status !== $from) {
+                    return ['error' => 'This store is ' . str_replace('_', ' ', $locked->status) . ', so it cannot be ' . ($data['action'] === 'suspend' ? 'suspended' : 'reinstated') . '.'];
+                }
+                $locked->update(['status' => $data['action'] === 'suspend' ? 'suspended' : 'approved', 'admin_note' => $data['note'] ?? null]);
+
+                return ['seller' => $locked, 'status' => $data['action'] === 'suspend' ? 'suspended' : 'reinstated'];
+            }
 
             // Two admins clicking at once: only the first decision counts.
             if (! in_array($locked->status, ['in_review', 'info_requested'], true)) {
@@ -118,6 +129,8 @@ class SellerController extends Controller
     {
         [$subject, $headline, $body, $btn] = match ($status) {
             'approved' => ['Your Peyton Ghalib store is approved', 'You\'re approved!', 'Your seller account is verified. Your store goes live as soon as your products are approved too.', ['Open Seller Center', route('seller.dashboard')]],
+            'suspended' => ['Your Peyton Ghalib store is suspended', 'Your store is suspended', 'Your store and listings are hidden from shoppers and payouts are on hold. Please still ship any open orders. Reply to this email if you have questions.', ['Open Seller Center', route('seller.dashboard')]],
+            'reinstated' => ['Your Peyton Ghalib store is back', 'Your store is live again', 'Your store and listings are back on sale, and held payouts are released on the next payout run.', ['Open Seller Center', route('seller.dashboard')]],
             'info_requested' => ['More information needed for your seller application', 'We need a bit more from you', 'Please update your details and resubmit. We will review again right away.', ['Update my application', route('seller.dashboard')]],
             default => ['Your Peyton Ghalib seller application', 'We couldn\'t approve your application', 'After review, we are unable to approve your seller application.', [null, null]],
         };

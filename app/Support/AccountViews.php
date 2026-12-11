@@ -100,7 +100,7 @@ class AccountViews
                     'url' => route('account.return.shipped', $rt)] : null,
                 'myRating' => $ratings->get($order->id . '-' . $first->seller_id)?->rating,
                 'buyIds' => $lines->pluck('product_id')->map(fn ($id) => $buyable[$id] ?? null)->filter()->unique()->take(10)->values()->all(),
-                'carrier' => $ship?->tracking_number ? "{$ship->carrier} · {$ship->tracking_number}" : '',
+                'carrier' => $ship?->tracking_number ? "{$ship->carrier} · {$ship->tracking_number}" : '', 'trackUrl' => $ship?->trackingUrl(),
                 'steps' => collect(['Order placed', 'Preparing', 'Shipped', 'Delivered'])->map(fn ($t, $i) => ['t' => $t, 'bg' => $i <= $step && $state !== 'refunded' ? '#C2410C' : '#E5E7EB',
                     'fg' => $i <= $step && $state !== 'refunded' ? '#111827' : '#6B7280', 'fw' => $i <= $step && $state !== 'refunded' ? '700' : '500'])->all(),
                 'items' => $lines->map(fn ($l) => ['href' => $l->product ? route('product-details', $l->product->slug) : '#', 'name' => $l->name, 'sub' => $l->product?->category?->name ?? '',

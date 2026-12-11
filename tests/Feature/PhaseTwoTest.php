@@ -49,6 +49,13 @@ class PhaseTwoTest extends TestCase
         $this->get('/shop?offers=1')->assertSee('Oak table')->assertDontSee('Pine table');
     }
 
+    public function test_address_state_list_is_searchable(): void
+    {
+        $page = $this->actingAs(\App\Models\User::factory()->create())->get('/my-account/wallet')->assertOk()->getContent();
+        $this->assertStringContainsString('name="state" required data-searchable', $page);
+        $this->assertStringContainsString('js/pg-forms.js', $page);
+    }
+
     public function test_lists_scroll_instead_of_paging(): void
     {
         foreach (range(1, 30) as $i) {

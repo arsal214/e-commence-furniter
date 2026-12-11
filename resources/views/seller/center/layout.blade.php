@@ -14,7 +14,7 @@
   @include('seller.center.theme')
 <script src="{{ asset('js/pg-forms.js') }}?v={{ filemtime(public_path('js/pg-forms.js')) }}"></script>
 </head>
-<body>
+<body data-dd-all>
   @include('seller.dc.top')
 
   @if($seller->status === 'info_requested')
@@ -25,6 +25,8 @@
         <a href="{{ route('seller.review') }}">Check my verification</a>
         <form method="POST" action="{{ route('seller.resubmit') }}" data-once>@csrf<button class="pg-btn sm" type="submit">Resubmit for review</button></form>
       </span></div>
+  @elseif($seller->status === 'suspended')
+    <div class="pg-alert err"><b>Your store is suspended.</b> Shoppers cannot see it and payouts are on hold. Please still ship open orders. {{ $seller->admin_note }} Contact info@peytonghalib.com for help.</div>
   @elseif($seller->status === 'rejected')
     <div class="pg-alert err"><b>Your application was not approved.</b> {{ $seller->admin_note }} Contact info@peytonghalib.com if you think this is a mistake.</div>
   @endif

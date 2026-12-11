@@ -57,6 +57,7 @@
           @if ($ship)
             <p class="pg-muted" style="margin:4px 0 8px;font-size:13px">
               {{ ['pending' => 'Waiting for the seller to ship', 'shipped' => 'Shipped' . ($ship->carrier ? ' with ' . $ship->carrier : '') . ($ship->tracking_number ? ' · ' . $ship->tracking_number : ''), 'delivered' => 'Delivered', 'refunded' => 'Refunded'][$ship->status] ?? '' }}
+              @if ($ship->status === 'shipped' && $ship->trackingUrl()) · <a href="{{ $ship->trackingUrl() }}" target="_blank" rel="noopener"><b>Track with {{ $ship->carrier }} ↗</b></a>@endif
             </p>
             @if ($claim)
               <div class="pg-alert {{ $claim->status === 'refunded' ? 'ok' : 'err' }}" style="background:#FFF1E8;color:#7C2D12">Claim: {{ $claim->status === 'open' ? 'we are reviewing it' : ($claim->status === 'refunded' ? 'approved and refunded' : 'reviewed, no refund') }}.</div>

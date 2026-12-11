@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="{{ asset('css/pg.css') }}">
   @include('seller.onboarding.theme')
 </head>
-<body>
+<body data-dd-all>
   <header class="pg-top"><div class="pg-top__in">
     <a href="{{ url('/') }}" class="pg-logo" aria-label="Peyton Ghalib">PG</a>
     <span class="pg-brand"><b>Peyton Ghalib</b><small>SELLER CENTER</small></span>

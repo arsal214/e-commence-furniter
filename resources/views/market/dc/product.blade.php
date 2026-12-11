@@ -10,9 +10,9 @@
       </div>
       <div style="flex:1 1 400px;min-width:0;display:flex;flex-direction:column;gap:18px">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><a href="{{ $pdp['storeHref'] ?? '' }}" style="font-size:14px;font-weight:700">{{ $pdp['store'] ?? '' }}</a><span style="color:#15803D;font-size:13px;font-weight:700">✓ Verified</span><span style="height:24px;padding:0 10px;border-radius:999px;background:{{ $pdp['lvBg'] ?? '' }};color:{{ $pdp['lvFg'] ?? '' }};font-size:12px;font-weight:800;display:flex;align-items:center">{{ $pdp['level'] ?? '' }}</span></div>
-        <h1 style="margin:0;font-size:clamp(24px,2.6vw,32px);line-height:1.15;font-weight:800;letter-spacing:-.025em;text-wrap:pretty">{{ $pdp['name'] ?? '' }}</h1>
+        <h1 style="margin:0;font-size:clamp(24px,2.6vw,32px);line-height:1.15;font-weight:800;letter-spacing:-.025em;text-wrap:pretty">{{ $pdp['name'] ?? '' }}</h1><button type="button" data-act="share" data-title="{{ $pdp['name'] ?? '' }}" aria-label="Share this product" style="align-self:flex-start;height:34px;padding:0 14px;border-radius:999px;border:1px solid #E5E7EB;background:#FFFFFF;color:#111827;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px"><span aria-hidden="true">↗</span> <span data-share-label>Share</span></button>
         <a href="#reviews" style="display:flex;align-items:center;gap:8px;font-size:14px;color:#111827"><span style="color:#F59E0B;letter-spacing:1px">{{ $pdp["stars"] }}</span><b>{{ $pdp['rating'] ?? '' }}</b><span style="color:#4B5563;text-decoration:underline">{{ $pdp['reviews'] ?? '' }} reviews</span></a>
-        <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><b style="font-size:34px;font-weight:800;letter-spacing:-.02em" id="price">{{ $pdp['priceStr'] ?? '' }}</b><?php if(!empty($pdp['hasWas'])): ?><span style="font-size:16px;color:#6B7280;text-decoration:line-through" id="list">{{ $pdp['wasStr'] ?? '' }}</span><span style="height:28px;padding:0 10px;border-radius:8px;background:#FEE2E2;color:#B91C1C;font-size:13px;font-weight:800;display:flex;align-items:center">{{ $pdp['off'] ?? '' }}</span><?php endif; ?></div><span style="font-size:13px;color:#9A3412;font-weight:700">Earn {{ $pdp["earn"] }} reward points when it is delivered</span><div class="pgw-pline" data-welcome-product data-price="{{ $pdp["priceNum"] }}" hidden></div>
+        <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><b style="font-size:34px;font-weight:800;letter-spacing:-.02em" id="price">{{ $pdp['priceStr'] ?? '' }}</b><?php if(!empty($pdp['hasWas'])): ?><span style="font-size:16px;color:#6B7280;text-decoration:line-through" id="list">{{ $pdp['wasStr'] ?? '' }}</span><span style="height:28px;padding:0 10px;border-radius:8px;background:#FEE2E2;color:#B91C1C;font-size:13px;font-weight:800;display:flex;align-items:center">{{ $pdp['off'] ?? '' }}</span><?php endif; ?></div>@if(!empty($pdp['payLater']))<span style="font-size:13px;color:#4B5563">{{ $pdp['payLater'] }}</span>@endif<span style="font-size:13px;color:#9A3412;font-weight:700">Earn {{ $pdp["earn"] }} reward points when it is delivered</span><div class="pgw-pline" data-welcome-product data-price="{{ $pdp["priceNum"] }}" hidden></div>
         <?php if(!empty($pdp["sold"])): ?><span style="font-size:13px;color:#4B5563;margin-top:-8px">{{ $pdp["sold"] }}</span><?php endif; ?>
         
         @if(!(isset($item) && $item->isAuction()))
@@ -74,10 +74,22 @@
           <div style="display:flex;flex-direction:column;gap:2px"><b style="font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1">{{ $pdp['rating'] ?? '' }}</b><span style="color:#F59E0B;letter-spacing:1px">{{ $pdp["stars"] }}</span><span style="font-size:13px;color:#4B5563">{{ $pdp['reviews'] ?? '' }} ratings</span></div>
           <div style="flex:1 1 220px;display:flex;flex-direction:column;gap:6px"><?php foreach($pdp['bars'] ?? [] as $__k => $b): ?><div style="display:flex;align-items:center;gap:10px;font-size:13px"><span style="width:28px">{{ $b['s'] ?? '' }} ★</span><div style="flex:1;height:8px;border-radius:4px;background:#F3F4F6"><div style="height:8px;border-radius:4px;background:#F59E0B;width:{{ $b['w'] ?? '' }}"></div></div><span style="width:36px;text-align:right;color:#4B5563">{{ $b['pct'] ?? '' }}</span></div><?php endforeach; ?></div>
         </div>
+        @if(empty($pdp['hasReviews']))
+          <div style="border-radius:18px;background:#F9FAFB;padding:28px 20px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center">
+            <span aria-hidden="true" style="font-size:28px;color:#F59E0B">☆☆☆☆☆</span>
+            <b style="font-size:16px">No reviews yet</b>
+            <span style="font-size:14px;color:#4B5563">Bought this? Be the first to tell other shoppers what you think.</span>
+          </div>
+        @else
+          <div role="group" aria-label="Sort reviews" style="display:flex;gap:8px;overflow-x:auto;padding-bottom:2px">
+            @foreach($pdp['reviewSorts'] as $rs)<a href="{{ $rs['href'] }}" rel="nofollow" @if($rs['on']) aria-current="true" @endif style="flex:none;height:36px;padding:0 14px;border-radius:999px;border:1px solid {{ $rs['on'] ? '#111827' : '#E5E7EB' }};background:{{ $rs['on'] ? '#111827' : '#FFFFFF' }};color:{{ $rs['on'] ? '#FFFFFF' : '#111827' }};font-size:13px;font-weight:600;display:flex;align-items:center">{{ $rs['label'] }}</a>@endforeach
+          </div>
+          @if(empty($pdp['reviewsList']))<span style="font-size:14px;color:#4B5563">No reviews with photos yet.</span>@endif
+        @endif
         <?php foreach($pdp['reviewsList'] ?? [] as $__k => $r): ?>
           <div style="border-top:1px solid #E5E7EB;padding-top:18px;display:flex;flex-direction:column;gap:8px">
             <b style="font-size:14px;font-weight:700">{{ $r['name'] ?? '' }}</b>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:#4B5563"><span style="color:#F59E0B">{{ $r['stars'] ?? '' }}</span><b style="color:#111827">{{ $r['title'] ?? '' }}</b><span>· {{ $r['loc'] ?? '' }} · {{ $r['date'] ?? '' }}</span></div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:#4B5563"><span style="color:#F59E0B">{{ $r['stars'] ?? '' }}</span><b style="color:#111827">{{ $r['title'] ?? '' }}</b><span>@if(!empty($r['loc']))· {{ $r['loc'] }} @endif· {{ $r['date'] ?? '' }}</span></div>
             <span style="font-size:12px;color:#15803D;font-weight:700">{{ $r['badge'] }}</span>
             <p style="margin:0;font-size:15px;line-height:1.6;color:#374151">{{ $r['text'] ?? '' }}</p><?php if(!empty($r["reply"])): ?><div style="padding:10px 12px;border-radius:12px;background:#F9FAFB;font-size:14px;line-height:1.5;color:#374151"><b>Reply from {{ $r["replyBy"] }}:</b> {{ $r["reply"] }}</div><?php endif; ?>
             <?php if(!empty($r['hasPhotos'])): ?><div style="display:flex;gap:8px"><?php foreach($r['photos'] ?? [] as $__k => $ph): ?><a href="{{ $ph }}" target="_blank" rel="noopener"><img src="{{ $ph }}" alt="Photo from {{ $r['name'] ?? 'a shopper' }}" loading="lazy" style="width:84px;height:84px;border-radius:12px;object-fit:cover;display:block"></a><?php endforeach; ?></div><?php endif; ?>
@@ -88,6 +100,7 @@
             
           </div>
         <?php endforeach; ?>
+        @if(!empty($pdp['reviewsMore']))<a href="{{ $pdp['reviewsMore']['href'] }}" rel="nofollow" style="align-self:flex-start;height:44px;padding:0 20px;border-radius:999px;border:1.5px solid #111827;color:#111827;font-weight:700;font-size:14px;display:flex;align-items:center">{{ $pdp['reviewsMore']['label'] }}</a>@endif
       </section>
     </div>
 

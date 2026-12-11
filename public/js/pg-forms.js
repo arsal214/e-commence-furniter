@@ -65,9 +65,10 @@ window.pgDropdown = function (sel, opts) {
 };
 
 
-/* Every select in a page that loads this file, unless it opts out with data-native. */
+/* Pages whose <body> has data-dd-all style every select (opt out with data-native); elsewhere only select[data-searchable]. */
 document.addEventListener('DOMContentLoaded', function () {
-  document.querySelectorAll('select:not([data-native])').forEach(function (sel) { pgDropdown(sel); });
+  document.querySelectorAll(document.body.hasAttribute('data-dd-all') ? 'select:not([data-native])' : 'select[data-searchable]')
+    .forEach(function (sel) { pgDropdown(sel, sel.hasAttribute('data-searchable') ? { search: true } : {}); });
 });
 
 /* File inputs: the upload zone shows the chosen file's name and size, and picked images get small previews.

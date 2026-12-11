@@ -30,10 +30,12 @@
     <label style="{{ $label }}">Street address<input name="address" value="{{ old('address') }}" required maxlength="160" autocomplete="address-line1" style="{{ $input }}"></label>
     <label style="{{ $label }}">Apt, suite (optional)<input name="address2" value="{{ old('address2') }}" maxlength="80" autocomplete="address-line2" style="{{ $input }}"></label>
     <label style="{{ $label }}">City<input name="city" value="{{ old('city') }}" required maxlength="80" autocomplete="address-level2" style="{{ $input }}"></label>
-    <label style="{{ $label }}">State<select name="state" required style="{{ $input }};background:#fff"><option value="">Choose…</option>@foreach($states as $code => $name)<option value="{{ $code }}" @selected(old('state') === $code)>{{ $name }}</option>@endforeach</select></label>
+    <label style="{{ $label }}">State<select name="state" required data-searchable style="{{ $input }};background:#fff"><option value="">Choose…</option>@foreach($states as $code => $name)<option value="{{ $code }}" @selected(old('state') === $code)>{{ $name }}</option>@endforeach</select></label>
     <label style="{{ $label }}">ZIP code<input name="zip" value="{{ old('zip') }}" required maxlength="10" inputmode="numeric" autocomplete="postal-code" style="{{ $input }}"></label>
   </div>
   <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" name="is_default" value="1" @checked($addresses->isEmpty() || old('is_default')) style="width:18px;height:18px;accent-color:#C2410C"> Use as my default address at checkout</label>
   <button type="submit" style="align-self:flex-start;height:46px;padding:0 22px;border-radius:999px;border:0;background:#C2410C;color:#fff;font-weight:800;cursor:pointer">Save address</button>
 </form>
 <span style="font-size:13px;color:#4B5563">Card details are entered on the secure payment step. Peyton Ghalib never stores your card number.</span>
+
+@push('scripts')<script src="{{ asset('js/pg-forms.js') }}?v={{ filemtime(public_path('js/pg-forms.js')) }}"></script>@endpush
