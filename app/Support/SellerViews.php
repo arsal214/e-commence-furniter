@@ -17,7 +17,8 @@ class SellerViews
 {
     private const TITLES = ['seller.dashboard' => 'Dashboard', 'seller.products.index' => 'Products', 'seller.products.create' => 'Add a product', 'seller.products.edit' => 'Edit product',
         'seller.orders' => 'Orders', 'seller.payouts' => 'Payouts', 'seller.levels' => 'Levels', 'seller.billing' => 'Fees & taxes',
-        'seller.messages' => 'Messages', 'seller.help' => 'Help & guides', 'seller.marketing' => 'Marketing', 'seller.performance' => 'Performance', 'seller.storefront' => 'Storefront', 'seller.settings' => 'Settings'];
+        'seller.messages' => 'Messages', 'seller.help' => 'Help & guides', 'seller.marketing' => 'Marketing', 'seller.performance' => 'Performance', 'seller.storefront' => 'Storefront', 'seller.settings' => 'Settings',
+        'seller.offers' => 'Offers', 'seller.questions' => 'Questions from buyers', 'seller.policies' => 'Shipping & return policies', 'seller.products.import' => 'Bulk upload', 'seller.orders.label' => 'Shipping label', 'seller.team' => 'Team', 'seller.channels' => 'eBay & Amazon'];
 
     private static function money(float|string|null $n): string
     {
@@ -29,17 +30,23 @@ class SellerViews
     {
         $route = $request->route()?->getName() ?? 'seller.dashboard';
         $toShip = Shipment::where('seller_id', $seller->id)->where('status', 'pending')->whereHas('order', fn ($o) => $o->where('payment_status', 'paid'))->count();
-        $items = [['dashboard', 'Dashboard', '/seller', 'seller.dashboard'], ['products', 'Products', '/seller/products', 'seller.products.*'], ['orders', 'Orders', '/seller/orders', 'seller.orders'],
+        $items = [['dashboard', 'Dashboard', '/seller', 'seller.dashboard'], ['products', 'Products', '/seller/products', 'seller.products.*'], ['orders', 'Orders', '/seller/orders', 'seller.orders*'], ['offers', 'Offers', '/seller/offers', 'seller.offers*'], ['questions', 'Questions', '/seller/questions', 'seller.questions*'],
             ['payouts', 'Payouts', '/seller/payouts', 'seller.payouts*'], ['levels', 'Levels', '/seller/levels', 'seller.levels'], ['billing', 'Fees & taxes', '/seller/billing', 'seller.billing*'],
             ['messages', 'Messages', '/seller/messages', 'seller.messages*'], ['marketing', 'Marketing', '/seller/marketing', 'seller.marketing*'], ['performance', 'Performance', '/seller/performance', 'seller.performance'],
-            ['storefront', 'Storefront', '/seller/storefront', 'seller.storefront*'], ['settings', 'Settings', '/seller/settings', 'seller.settings*'],
-            ['help', 'Help & guides', '/seller/help', 'seller.help']];
+            ['storefront', 'Storefront', '/seller/storefront', 'seller.storefront*'], ['policies', 'Policies', '/seller/policies', 'seller.policies*'], ['settings', 'Settings', '/seller/settings', 'seller.settings*'],
+            ['channels', 'eBay & Amazon', '/seller/channels', 'seller.channels*'], ['team', 'Team', '/seller/team', 'seller.team*'], ['help', 'Help & guides', '/seller/help', 'seller.help']];
+        // Staff only see what their role opens.
+        if ($member = $request->attributes->get('sellerMember')) {
+            $items = array_values(array_filter($items, fn ($i) => $member->allows(rtrim(str_replace('*', '', $i[3]), '.') ?: $i[3])));
+        }
         $icons = ['dashboard' => 'view-dashboard-outline', 'products' => 'package-variant-closed', 'orders' => 'clipboard-list-outline', 'payouts' => 'bank-transfer', 'levels' => 'medal-outline', 'billing' => 'receipt-text-outline',
-            'messages' => 'message-text-outline', 'marketing' => 'bullhorn-outline', 'performance' => 'chart-line', 'storefront' => 'storefront-outline', 'settings' => 'cog-outline', 'help' => 'help-circle-outline'];
+            'messages' => 'message-text-outline', 'marketing' => 'bullhorn-outline', 'performance' => 'chart-line', 'storefront' => 'storefront-outline', 'settings' => 'cog-outline', 'offers' => 'tag-multiple-outline', 'questions' => 'comment-question-outline', 'policies' => 'truck-check-outline', 'team' => 'account-group-outline', 'channels' => 'sync', 'help' => 'help-circle-outline'];
         $unread = app(\App\Services\MessageService::class)->unreadForSeller($seller);
-        $nav = collect($items)->map(function ($i) use ($request, $toShip, $unread, $icons) {
+        $openOffers = $seller->offers()->where('status', 'pending')->where('expires_at', '>', now())->count();
+        $openQs = \App\Models\ProductQuestion::whereNull('answered_at')->where('is_hidden', false)->whereHas('product', fn ($p) => $p->where('seller_id', $seller->id))->count();
+        $nav = collect($items)->map(function ($i) use ($request, $toShip, $unread, $icons, $openOffers, $openQs) {
             $on = $request->routeIs($i[3]);
-            $badge = $i[0] === 'orders' && $toShip ? (string) $toShip : ($i[0] === 'messages' && $unread ? (string) $unread : '');
+            $badge = $i[0] === 'orders' && $toShip ? (string) $toShip : ($i[0] === 'messages' && $unread ? (string) $unread : ($i[0] === 'offers' && $openOffers ? (string) $openOffers : ($i[0] === 'questions' && $openQs ? (string) $openQs : '')));
 
             return ['label' => $i[1], 'icon' => $icons[$i[0]], 'on' => $on, 'href' => $i[2], 'bg' => $on ? '#1F2937' : 'transparent', 'fg' => $on ? '#FFFFFF' : '#D1D5DB', 'fw' => $on ? '700' : '500', 'badge' => $badge, 'hasBadge' => $badge !== ''];
         })->all();
@@ -48,7 +55,7 @@ class SellerViews
             'nav' => $nav, 'pageTitle' => self::TITLES[$route] ?? 'Seller Center', 'storeName' => $seller->store_name, 'storeUrl' => $seller->isLive() ? $seller->url() : url('/'),
             'initials' => mb_strtoupper(collect(explode(' ', trim($seller->store_name ?: $seller->owner_name ?: 'S')))->take(2)->map(fn ($w) => mb_substr($w, 0, 1))->implode('')),
             'isDesk' => true, 'isMobile' => false, 'pending' => $seller->status === 'in_review',
-            'vacation' => false, 'vacMsg' => '', 'menu' => false, 'hasToast' => false, 'toast' => '',
+            'vacation' => $seller->onVacation(), 'vacMsg' => $seller->vacation_message ?: 'This store is away right now.', 'menu' => false, 'hasToast' => false, 'toast' => '',
         ];
     }
 
@@ -135,11 +142,16 @@ class SellerViews
         // What a seller needs to pack and ship: who, where, what. The buyer's email is deliberately not here.
         return ['items' => ($first ? $first->name . ' × ' . $first->qty : 'Order') . ($more > 0 ? " +{$more} more" : ''), 'buyer' => $o->name, 'city' => trim("{$o->address}, {$o->city}, {$o->state} {$o->zip}", ', '),
             'phone' => (string) $o->phone, 'addrLines' => array_values(array_filter([$o->address, $o->address2, trim("{$o->city}, {$o->state} {$o->zip}", ', ')])),
-            'note' => trim((string) $o->notes), 'paid' => $o->payment_status === 'paid',
-            'refund' => ['can' => $o->payment_status === 'paid' && $s->status !== 'refunded', 'amount' => self::money($s->gross), 'url' => route('seller.orders.refund', $s), 'declineUrl' => route('seller.orders.refund.decline', $s),
+            'note' => trim((string) $o->notes), 'gift' => $o->is_gift ? ['message' => (string) $o->gift_message] : null, 'paid' => $o->payment_status === 'paid',
+            'refund' => ['can' => $o->payment_status === 'paid' && $s->status !== 'refunded', 'amount' => self::money((float) $s->gross - (float) $s->refunded_amount), 'url' => route('seller.orders.refund', $s), 'declineUrl' => route('seller.orders.refund.decline', $s),
+                'partialUrl' => route('seller.orders.refund.partial', $s), 'left' => round((float) $s->gross - (float) $s->refunded_amount, 2), 'refunded' => (float) $s->refunded_amount > 0 ? self::money($s->refunded_amount) : '',
                 'claim' => $claim ? ['reason' => DisputeLabels::reason($claim->reason), 'details' => (string) $claim->details, 'when' => $claim->created_at->format('M j'),
-                    'declined' => (bool) $claim->seller_declined_at, 'note' => (string) $claim->seller_note] : null],
-            'lines' => $lines->map(fn ($l) => ['name' => $l->name, 'variant' => collect([$l->color ? "Color: {$l->color}" : null, $l->size ? "Size: {$l->size}" : null])->filter()->implode(' · '),
+                    'declined' => (bool) $claim->seller_declined_at, 'note' => (string) $claim->seller_note,
+                    'canReturn' => $claim->reason !== \App\Services\DisputeService::CANCEL && ! $claim->return_status && in_array($s->status, ['shipped', 'delivered'], true),
+                    'returnStatus' => ['awaiting_return' => 'Return accepted · waiting for the buyer to send it', 'shipped_back' => 'The buyer sent it back · tracking ' . $claim->return_tracking . '. Refund when it arrives (we refund automatically on '
+                        . $claim->returned_at?->copy()->addDays(\App\Services\DisputeService::RETURN_AUTO_REFUND_DAYS)->format('M j') . ' if you have not).'][$claim->return_status] ?? '',
+                    'acceptUrl' => route('seller.orders.return.accept', $s), 'labelUrl' => \App\Services\ShippoService::enabled() ? route('seller.orders.return-label', $s) : null] : null],
+            'lines' => $lines->map(fn ($l) => ['name' => $l->name, 'variant' => collect([$l->color ? "Color: {$l->color}" : null, $l->size ? "Size: {$l->size}" : null, $l->personalization ? "Personalization: {$l->personalization}" : null])->filter()->implode(' · '),
                 'sku' => (string) $l->sku, 'qty' => (int) $l->qty, 'unit' => self::money($l->price), 'total' => self::money($l->total),
                 'img' => $l->product?->image ? Product::imageUrl($l->product->image) : null])->all(),
             'due' => $s->status === 'pending' ? 'Ship by ' . ($o->created_at->copy()->addDays(max(1, (int) $s->seller->handling_days))->format('M j')) : ''];
@@ -160,7 +172,7 @@ class SellerViews
                 $base = self::orderLine($s, $claims);
 
                 return array_merge($base, ['no' => $s->order->tracking_number, 'date' => $s->order->created_at->format('M j'), 'total' => self::money($s->gross), 'canShip' => $s->status === 'pending',
-                    'shipUrl' => route('seller.orders.ship', $s), 'labeled' => in_array($s->status, ['shipped', 'delivered'], true), 'isReturn' => false,
+                    'shipUrl' => route('seller.orders.ship', $s), 'labelUrl' => \App\Services\ShippoService::enabled() ? route('seller.orders.label', $s) : '', 'printUrl' => (string) $s->label_url, 'labeled' => in_array($s->status, ['shipped', 'delivered'], true), 'isReturn' => false,
                     'labelText' => $s->status === 'delivered' ? 'Delivered ' . $s->delivered_at?->format('M j') : "Shipped with {$s->carrier} · tracking {$s->tracking_number}",
                     'due' => $s->status === 'pending' ? $base['due'] : ($s->status === 'refunded' ? 'Buyer refunded' : 'You earn ' . self::money($s->net) . ' after commission')]);
             })->all(),

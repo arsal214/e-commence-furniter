@@ -23,6 +23,11 @@
       @endforeach
       @error('handling_days')<span class="pg-err">{{ $message }}</span>@enderror
     </div>
+    <div style="{{ $card }}">
+      <b style="font-size:16px">Low-stock alert</b>
+      <span style="font-size:13px;color:#4B5563;line-height:1.5">We email you once a day, and show a "Low stock" tab, when a live listing has this many or fewer left.</span>
+      <x-pg.field label="Alert me at" name="low_stock_at" type="number" min="0" max="1000" :value="$seller->low_stock_at" />
+    </div>
   </div>
 
   <div style="flex:1 1 340px;min-width:0;{{ $card }}">
@@ -53,4 +58,16 @@
   <span style="font-size:13px;color:#4B5563;line-height:1.5">Password, two-step verification, the devices you're signed in on, and your sign-in history.</span>
   <a href="{{ url('/my-account/settings#security') }}" style="align-self:flex-start;height:42px;padding:0 16px;border-radius:999px;border:1.5px solid #111827;color:#111827;font-weight:700;display:flex;align-items:center">Open Login & security</a>
 </div>
+
+<form method="POST" action="{{ route('seller.settings.vacation') }}" data-once style="margin-top:16px;{{ $card }}">
+  @csrf
+  <b style="font-size:16px">Vacation mode</b>
+  <span style="font-size:13px;color:#4B5563;line-height:1.5">Going away? Your listings are hidden from search and carts while it is on, and come back by themselves on the end date. Orders you already have must still be shipped.</span>
+  <label style="display:flex;gap:10px;align-items:center;font-weight:600;font-size:14px"><input type="checkbox" name="vacation_mode" value="1" @checked(old('vacation_mode', $seller->onVacation())) style="width:18px;height:18px;accent-color:#C2410C"> I'm away</label>
+  <label class="pg-field">Message to shoppers (optional)
+    <textarea name="vacation_message" rows="2" maxlength="300" style="border-radius:12px;border:1px solid #D1D5DB;padding:10px 14px;font-size:14px;font-family:inherit">{{ old('vacation_message', $seller->vacation_message) }}</textarea>
+  </label>
+  <x-pg.field label="Back on (optional)" name="vacation_until" type="date" :value="$seller->vacation_until?->format('Y-m-d')" />
+  <button type="submit" style="align-self:flex-start;height:46px;padding:0 24px;border-radius:999px;border:0;background:#111827;color:#FFFFFF;font-weight:800;cursor:pointer">Save vacation mode</button>
+</form>
 @endsection

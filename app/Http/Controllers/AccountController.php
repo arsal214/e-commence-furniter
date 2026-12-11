@@ -40,6 +40,29 @@ class AccountController extends Controller
         return redirect('/my-account/returns')->with(is_string($result) ? 'error' : 'success', is_string($result) ? $result : 'Your refund request was sent to the seller. You will get an email when it is answered.');
     }
 
+    /** Cancel before shipping: a claim the seller answers by refunding (cancel) or declining (it already shipped). */
+    public function requestCancel(Request $request, \App\Services\DisputeService $disputes)
+    {
+        $data = $request->validate(['order' => 'required|string|max:40', 'seller' => 'required|string|max:40', 'details' => 'nullable|string|max:500']);
+        $order = \App\Models\Order::where('user_id', $request->user()->id)->where('tracking_number', strtoupper(trim($data['order'])))->firstOrFail();
+        $id = \App\Models\Seller::idFromRef($data['seller']);
+        abort_unless($id && \App\Models\Shipment::where('order_id', $order->id)->where('seller_id', $id)->where('status', 'pending')->exists(), 404);
+
+        $result = $disputes->open($order, $id, $order->email, \App\Services\DisputeService::CANCEL, trim(strip_tags($data['details'] ?? '')) ?: 'Please cancel this order before it ships.');
+
+        return redirect('/my-account/orders')->with(is_string($result) ? 'error' : 'success', is_string($result) ? $result : 'Cancellation requested. The seller will refund you, or tell you if it has already shipped.');
+    }
+
+    /** The buyer sent an accepted return back and gives its tracking number. */
+    public function returnShipped(Request $request, \App\Models\Dispute $dispute, \App\Services\DisputeService $disputes)
+    {
+        abort_unless($dispute->user_id === $request->user()->id && $dispute->status === 'open' && $dispute->return_status === 'awaiting_return', 404);
+        $data = $request->validate(['tracking' => ['required', 'string', 'max:60', 'regex:/^[A-Za-z0-9 -]+$/']]);
+        $disputes->shippedBack($dispute, strtoupper(trim($data['tracking'])));
+
+        return redirect('/my-account/orders')->with('success', 'Thanks. The seller will refund you when the item arrives.');
+    }
+
     public function profile(Request $request, EmailCodeService $codes)
     {
         $user = $request->user();

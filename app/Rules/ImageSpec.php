@@ -15,7 +15,9 @@ class ImageSpec implements ValidationRule
     {
         $s = config("images.slots.{$slot}");
 
-        return "{$s['ratio'][0]}:{$s['ratio'][1]} picture, at least {$s['min'][0]}×{$s['min'][1]} px · JPG, PNG or WebP up to 4 MB";
+        $shape = $s['ratio'] ? "{$s['ratio'][0]}:{$s['ratio'][1]} picture" : 'Any shape';
+
+        return "{$shape}, at least {$s['min'][0]}×{$s['min'][1]} px · JPG, PNG or WebP up to 4 MB";
     }
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
@@ -38,8 +40,7 @@ class ImageSpec implements ValidationRule
 
             return;
         }
-        $want = $spec['ratio'][0] / $spec['ratio'][1];
-        if (abs(($w / $h) / $want - 1) > config('images.tolerance')) {
+        if ($spec['ratio'] && abs(($w / $h) / ($spec['ratio'][0] / $spec['ratio'][1]) - 1) > config('images.tolerance')) {
             $fail("{$label} must be a {$spec['ratio'][0]}:{$spec['ratio'][1]} picture. Yours is {$w}×{$h}.");
 
             return;

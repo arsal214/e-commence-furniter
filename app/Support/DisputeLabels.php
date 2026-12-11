@@ -8,6 +8,6 @@ class DisputeLabels
 {
     public static function reason(string $key): string
     {
-        return DisputeService::REASONS[$key] ?? ucfirst(str_replace('_', ' ', $key));
+        return $key === DisputeService::CANCEL ? 'Buyer asked to cancel before shipping' : (DisputeService::REASONS[$key] ?? ucfirst(str_replace('_', ' ', $key)));
     }
 }

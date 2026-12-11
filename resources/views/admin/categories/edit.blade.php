@@ -26,6 +26,23 @@
             </div>
 
             <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1.5">Parent category <span class="text-gray-400 font-normal">(leave empty for a top-level category)</span></label>
+                <select name="parent_id"
+                        class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-[#EA580C] transition-colors">
+                    <option value="">— None (top-level) —</option>
+                    @foreach ($parents as $p)
+                        <option value="{{ $p->id }}" @selected(old('parent_id', $category->parent_id) == $p->id)>{{ $p->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1.5">Item specifics <span class="text-gray-400 font-normal">(one per line, e.g. Brand, Material, Size. Empty = use the parent's)</span></label>
+                <textarea name="specifics_text" rows="4"
+                          class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-[#EA580C] transition-colors">{{ old('specifics_text', implode("\n", $category->specifics ?? [])) }}</textarea>
+            </div>
+
+            <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1.5">Description <span class="text-gray-400 font-normal">(shown on category landing page)</span></label>
                 <textarea name="description" rows="3"
                           class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-[#EA580C] transition-colors resize-none">{{ old('description', $category->description) }}</textarea>

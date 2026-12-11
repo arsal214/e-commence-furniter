@@ -65,7 +65,7 @@ class PageViews
 
     public static function product(Product $p, array $delivery, $related, $bundle, $set): array
     {
-        $p->loadMissing('category.parent', 'seller', 'variants', 'productImages', 'reviews.user');
+        $p->loadMissing('category.parent', 'seller', 'variants', 'productImages', 'reviews.user', 'shippingPolicy', 'returnPolicy');
         $seller = $p->seller;
         $root = $p->category?->parent ?? $p->category;
         $active = $p->variants->where('is_active', true);
@@ -83,6 +83,7 @@ class PageViews
         $price = (float) $p->from_price;
         $was = $p->has_strike ? (float) $p->price : 0.0;
         $sellerRating = $seller ? \App\Models\Review::whereIn('product_id', $seller->products()->pluck('id'))->avg('rating') : null;
+        $feedback = $seller?->feedbackScore();
         $bdr = fn (bool $on) => $on ? '#111827' : '#D1D5DB';
         $opt = fn ($v) => ['price' => (float) $v->effective_price, 'list' => (float) $v->price, 'stock' => (int) $v->stock, 'image' => $v->image ? $url($v->image) : null];
 
@@ -94,7 +95,7 @@ class PageViews
             'storeSlug' => $seller?->slug ?? '', 'store' => $seller?->store_name ?? 'Peyton Ghalib', 'storeHref' => $seller?->isLive() ? $seller->url() : url('/shop'),
             'level' => $seller ? self::LEVEL[$seller->level] : 'Peyton Ghalib', 'lvBg' => '#FFF1E8', 'lvFg' => '#9A3412',
             'storeInitial' => mb_strtoupper(mb_substr($seller?->store_name ?? 'P', 0, 1)), 'city' => $seller ? trim("{$seller->city}, {$seller->state}", ', ') : 'the US',
-            'storeMeta' => ($sellerRating ? '★ ' . number_format((float) $sellerRating, 1) . ' · ' : '') . ($seller?->approved_at ? 'On Peyton Ghalib since ' . $seller->approved_at->format('Y') : 'Peyton Ghalib'),
+            'storeMeta' => ($feedback ? $feedback['positive'] . '% positive (' . $feedback['count'] . ') · ' : ($sellerRating ? '★ ' . number_format((float) $sellerRating, 1) . ' · ' : '')) . ($seller?->approved_at ? 'On Peyton Ghalib since ' . $seller->approved_at->format('Y') : 'Peyton Ghalib'),
             'rating' => $avg !== null ? number_format($avg, 1) : 'New', 'reviews' => number_format($reviews->count()),
             'stars' => str_repeat('★', (int) round($avg ?? 0)) . str_repeat('☆', 5 - (int) round($avg ?? 0)),
             'earn' => number_format((int) floor((float) $p->effective_price)), 'sold' => \App\Services\SoldCounts::label($p->id), 'priceNum' => number_format((float) $p->effective_price, 2, '.', ''),
@@ -107,18 +108,21 @@ class PageViews
             'stockText' => $stock <= 0 ? 'Out of stock' : ($stock <= 5 ? "Only {$stock} left" : 'In stock'), 'stockColor' => $stock <= 0 ? '#B91C1C' : ($stock <= 5 ? '#92400E' : '#15803D'),
             'soldOut' => $stock <= 0, 'qty' => 1, 'wishLabel' => $wished ? '♥ Saved to wishlist' : '♡ Save to wishlist', 'wishColor' => $wished ? '#DC2626' : '#111827',
             'arrive' => $delivery['earliest']->format('D, M j') . ' – ' . $delivery['latest']->format('D, M j'),
-            'returns' => $seller ? $seller->return_window_days . '-day returns' : '30-day returns',
-            'returnsNote' => $seller ? ($seller->return_shipping_payer === 'seller' ? 'seller pays return shipping' : 'buyer pays return shipping') : 'See our return policy',
+            'returns' => $p->returnPolicy ? ($p->returnPolicy->accepts_returns ? $p->returnPolicy->return_window_days . '-day returns' : 'No change-of-mind returns')
+                : ($seller ? $seller->return_window_days . '-day returns' : '30-day returns'),
+            'returnsNote' => $p->returnPolicy ? ($p->returnPolicy->accepts_returns ? ($p->returnPolicy->return_shipping_payer === 'seller' ? 'seller pays return shipping' : 'buyer pays return shipping') : 'damaged or wrong items are always covered')
+                : ($seller ? ($seller->return_shipping_payer === 'seller' ? 'seller pays return shipping' : 'buyer pays return shipping') : 'See our return policy'),
             'desc' => (string) $p->description,
-            'specs' => collect($p->specifications ?? [])->map(fn ($s) => ['k' => $s['label'] ?? '', 'v' => $s['value'] ?? ''])->filter(fn ($s) => $s['k'] !== '')->values()->all(),
+            'specs' => collect($p->condition && $p->condition !== 'new' || $p->seller_id ? [['label' => 'Condition', 'value' => Product::CONDITIONS[$p->condition] ?? 'New']] : [])
+                ->merge($p->shippingPolicy ? [['label' => 'Shipping', 'value' => $p->shippingPolicy->summary()]] : [])->merge($p->specifications ?? [])->map(fn ($s) => ['k' => $s['label'] ?? '', 'v' => $s['value'] ?? ''])->filter(fn ($s) => $s['k'] !== '')->values()->all(),
             'tags' => [],
             'bars' => collect([5, 4, 3, 2, 1])->map(function ($s) use ($reviews) {
                 $pct = $reviews->count() ? round($reviews->where('rating', $s)->count() / $reviews->count() * 100) : 0;
 
                 return ['s' => $s, 'pct' => $pct . '%', 'w' => $pct . '%'];
             })->all(),
-            'reviewsList' => $reviews->take(10)->map(fn ($r) => ['name' => $r->author_name, 'stars' => str_repeat('★', (int) $r->rating) . str_repeat('☆', 5 - (int) $r->rating), 'title' => '', 'loc' => $r->country ?: 'United States',
-                'date' => $r->created_at->format('M j, Y'), 'badge' => $r->is_verified ? 'Verified purchase' : 'Review', 'text' => (string) $r->comment, 'hasPhotos' => false, 'photos' => [],
+            'reviewsList' => $reviews->sortByDesc('helpful_count')->values()->take(10)->map(fn ($r) => ['rid' => $r->id, 'helpful' => (int) $r->helpful_count, 'mine' => auth()->id() === $r->user_id,'name' => $r->author_name, 'stars' => str_repeat('★', (int) $r->rating) . str_repeat('☆', 5 - (int) $r->rating), 'title' => '', 'loc' => $r->country ?: 'United States',
+                'date' => $r->created_at->format('M j, Y'), 'badge' => $r->is_verified ? 'Verified purchase' : 'Review', 'text' => (string) $r->comment, 'hasPhotos' => ! empty($r->photos), 'photos' => collect($r->photos ?? [])->map(fn ($ph) => \Illuminate\Support\Facades\Storage::url($ph))->all(),
                 'reply' => (string) $r->seller_reply, 'replyBy' => $seller?->store_name ?? 'the seller'])->all(),
             'related' => $related->map(fn ($x) => MarketViews::card($x))->all(),
             'fbt' => $bundle->map(fn ($b) => ['id' => $b->uuid, 'name' => $b->name, 'href' => route('product-details', $b->slug), 'price' => MarketViews::money($b->effective_price)])->all(),
@@ -134,7 +138,8 @@ class PageViews
 
     public static function store(Seller $s, LengthAwarePaginator $page): array
     {
-        $rating = \App\Models\Review::whereIn('product_id', $s->products()->pluck('id'))->avg('rating');
+        // Seller feedback is the store's own rating; product reviews stand in until there is some.
+        $rating = $s->feedbackScore()['avg'] ?? \App\Models\Review::whereIn('product_id', $s->products()->pluck('id'))->avg('rating');
 
         return ['store' => [
             'name' => $s->store_name, 'initial' => mb_substr($s->store_name, 0, 1),
@@ -144,7 +149,7 @@ class PageViews
             'rating' => $rating ? number_format((float) $rating, 1) : 'New', 'products' => number_format($page->total()), 'ships' => $s->handling_days . ' ' . str('day')->plural($s->handling_days),
             'returns' => $s->return_window_days . ' days', 'hasSale' => false, 'sale' => '',
             'policy' => "Returns accepted within {$s->return_window_days} days. " . ($s->return_shipping_payer === 'seller' ? 'The seller pays return shipping.' : 'The buyer pays return shipping for change-of-mind returns; damaged or wrong items are always free to return.') . " Orders ship within {$s->handling_days} business days with tracking.",
-            'about' => $s->about ?: 'An independent American business verified by Peyton Ghalib. Business registration, EIN and bank account were reviewed before the store opened.',
+            'about' => ($s->onVacation() ? 'This store is away' . ($s->vacation_until ? ' until ' . $s->vacation_until->format('M j') : '') . '. ' . ($s->vacation_message ? $s->vacation_message . ' ' : '') : '') . ($s->about ?: 'An independent American business verified by Peyton Ghalib. Business registration, EIN and bank account were reviewed before the store opened.'),
             'items' => $page->getCollection()->map(fn (Product $p) => MarketViews::card($p))->all(), 'pager' => self::pager($page),
         ]];
     }
@@ -173,7 +178,7 @@ class PageViews
         }
         $delivery = \App\Support\DeliveryEstimate::window();
         $count = collect($items)->sum('qty');
-        $shipCost = $shipping->cost($subtotal);
+        $shipCost = $shipping->forCart($subtotal);
         $total = max(0, $subtotal - $welcomeDiscount - $coupon['discount'] - $points['discount'] + $shipCost - $gift);
 
         return ['cv' => [
@@ -182,7 +187,7 @@ class PageViews
             'couponOn' => $coupon['discount'] > 0, 'couponCode' => $coupon['code'], 'couponOff' => '−' . MarketViews::money($coupon['discount']), 'couponMsg' => $coupon['reason'] ?? null, 'hasBundle' => false, 'hasPts' => false,
             'shipping' => $shipCost > 0 ? MarketViews::money($shipCost) : 'Free', 'total' => MarketViews::money($total), 'earn' => 0,
             'list' => collect($groups)->map(fn ($g) => $g + ['notFree' => false, 'free' => false, 'hasBundle' => false, 'arrive' => $delivery['earliest']->format('D, M j') . ' – ' . $delivery['latest']->format('D, M j'),
-                'shipStr' => $shipping->enabled() ? 'see order summary' : 'Free'])->sortBy('store')->values()->all(),
+                'shipStr' => $shipping->enabled() || $shipCost > 0 ? 'see order summary' : 'Free'])->sortBy('store')->values()->all(),
         ]];
     }
 }

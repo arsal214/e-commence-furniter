@@ -76,10 +76,11 @@ class CheckoutController extends Controller
         if ($this->shipping->addonOnlyBelowThreshold($this->cart->items(), $cartSubtotal)) {
             return redirect()->route('cart')->with('error', $this->addonMessage());
         }
-        $shippingCost = $this->shipping->cost($cartSubtotal);
+        // Platform shipping plus what sellers charge for their own listings.
+        $shippingCost = $this->shipping->forCart($cartSubtotal);
 
         $shippingOptions = [
-            'free'  => ['label' => $this->shipping->enabled() ? 'Standard shipping' : 'Free Shipping', 'cost' => $shippingCost],
+            'free'  => ['label' => $shippingCost > 0 ? 'Standard shipping' : 'Free Shipping', 'cost' => $shippingCost],
             // 'fast'  => ['label' => 'Fast Shipping',   'cost' => 10],
             // 'local' => ['label' => 'Local Pickup',    'cost' => 15],
         ];
@@ -104,6 +105,7 @@ class CheckoutController extends Controller
             'welcomeDiscount' => $preview['discount'] ?? 0.0,
             'welcomeCode'     => $claim?->code,
             'prefill'         => auth()->user()?->addresses()->where('is_default', true)->first(), // the saved default address
+            'registry'        => \App\Models\ShoppingList::shippableFromCart($this->cart->items()),
             'couponCode'      => $couponQuote['discount'] > 0 ? $couponQuote['code'] : null,
             'couponDiscount'  => $couponQuote['discount'],
             'pointsUsed'      => $pointsQuote['points'],
@@ -250,6 +252,14 @@ class CheckoutController extends Controller
 
         $countries = config('checkout.countries', []);
 
+        // Gift registry: the address comes from the registry owner's saved address, on the server; the buyer never sees it.
+        $registry = $request->boolean('ship_to_registry') ? \App\Models\ShoppingList::shippableFromCart($this->cart->items()) : null;
+        if ($registry) {
+            $a = $registry->address;
+            $request->merge(['name' => $a->name ?: $registry->user->name, 'address' => $a->address, 'address2' => $a->address2, 'city' => $a->city,
+                'state' => $a->state, 'zip' => $a->zip, 'country' => 'US'] + ($a->phone ? ['phone' => $a->phone] : []));
+        }
+
         // Resolved before validation so the state and ZIP rules can be built for
         // the country actually submitted. An unknown code falls back to the
         // default, and the `in:` rule below still rejects the submission — this
@@ -274,6 +284,8 @@ class CheckoutController extends Controller
             'address'        => 'required|string|max:255',
             'address2'       => 'nullable|string|max:255',
             'notes'          => 'nullable|string',
+            'is_gift'        => 'nullable|boolean',
+            'gift_message'   => 'nullable|string|max:300',
             'payment_method' => 'required|in:stripe,paypal',
             'shipping'       => 'required|in:free,fast,local',
             'agree'          => 'accepted',
@@ -318,7 +330,8 @@ class CheckoutController extends Controller
         }
 
         $shippingCosts = ['free' => $this->shipping->cost($subtotal), 'fast' => 10, 'local' => 15];
-        $shippingCost  = $shippingCosts[$data['shipping']];
+        $lineShipping  = $this->cart->lineShipping();
+        $shippingCost  = $shippingCosts[$data['shipping']]; // platform part; sellers' own shipping is added after the welcome deal
 
         // Welcome offer: decided here from the database; nothing the browser sends
         // can change it. A rejected claim just means no discount, with a reason shown.
@@ -329,7 +342,8 @@ class CheckoutController extends Controller
             'zip' => $data['zip'] ?? null, 'country' => $data['country'],
         ]);
         $discount = $quote['discount'];
-        $shippingCost = max(0.0, $shippingCost - $quote['shipping_discount']);
+        // The welcome deal's free shipping covers the platform's shipping, never what a seller charges (the seller is paid that in full).
+        $shippingCost = round(max(0.0, $shippingCost - $quote['shipping_discount']) + array_sum($lineShipping), 2);
         $pointsQuote = app(\App\Services\RewardsService::class)->quote(auth()->user(), max(0.0, $subtotal - $couponDiscount - $discount));
         $pointsDiscount = $pointsQuote['discount'];
         $giftDiscount = app(\App\Services\GiftCardService::class)->quote(auth()->user(), max(0.0, round($subtotal - $couponDiscount - $discount - $pointsDiscount + $shippingCost, 2)));
@@ -373,13 +387,13 @@ class CheckoutController extends Controller
         // instead of creating a duplicate order and a second payment.
         $key = 'checkout:' . sha1(json_encode($this->cart->items()) . '|' . $data['email'] . '|' . $data['payment_method'] . '|' . $total);
 
-        $order = \Illuminate\Support\Facades\Cache::lock('lock:' . $key, 30)->block(15, function () use ($key, $data, $request, $buyerId, $subtotal, $shippingCost, $discount, $quote, $total, $couponQuote, $pointsQuote, $giftDiscount) {
+        $order = \Illuminate\Support\Facades\Cache::lock('lock:' . $key, 30)->block(15, function () use ($key, $data, $request, $buyerId, $subtotal, $shippingCost, $discount, $quote, $total, $couponQuote, $pointsQuote, $giftDiscount, $lineShipping, $registry) {
             $existing = ($id = \Illuminate\Support\Facades\Cache::get($key)) ? Order::where('id', $id)->where('payment_status', 'pending')->first() : null;
             if ($existing) {
                 return $existing;
             }
 
-            $order = \Illuminate\Support\Facades\DB::transaction(function () use ($data, $request, $buyerId, $subtotal, $shippingCost, $discount, $quote, $total, $couponQuote, $pointsQuote, $giftDiscount) {
+            $order = \Illuminate\Support\Facades\DB::transaction(function () use ($data, $request, $buyerId, $subtotal, $shippingCost, $discount, $quote, $total, $couponQuote, $pointsQuote, $giftDiscount, $lineShipping, $registry) {
                 // Who sells each line, for payouts and the seller's own order list.
                 $this->sellerIds = Product::whereIn('id', collect($this->cart->items())->pluck('id')->filter())->pluck('seller_id', 'id')->all();
                 $order = Order::create([
@@ -394,6 +408,9 @@ class CheckoutController extends Controller
                 'address'         => $data['address'],
                 'address2'        => $data['address2'] ?? null,
                 'notes'           => $data['notes'] ?? null,
+                'registry_id'     => $registry?->id,
+                'is_gift'         => ! empty($data['is_gift']),
+                'gift_message'    => ! empty($data['is_gift']) && filled($data['gift_message'] ?? null) ? trim(strip_tags($data['gift_message'])) : null,
                 'payment_method'  => $data['payment_method'],
                 'payment_status'  => 'pending',
                 'shipping'        => $data['shipping'],
@@ -447,7 +464,15 @@ class CheckoutController extends Controller
                     'qty'        => $item['qty'],
                     'total'      => $item['price'] * $item['qty'],
                     'coupon_discount' => $perLine[$key2] ?? 0,
+                    'offer_id'   => $item['offer_id'] ?? null,
+                    'shipping'   => $lineShipping[$key2] ?? 0,
+                    'personalization' => $item['personalization'] ?? null,
+                    'shopping_list_id' => $item['list_id'] ?? null,
                 ]);
+                // An offer is bought once: the order now holds the agreed price.
+                if (! empty($item['offer_id'])) {
+                    \App\Models\Offer::whereKey($item['offer_id'])->update(['status' => 'purchased', 'order_id' => $order->id]);
+                }
             }
 
                 return $order;

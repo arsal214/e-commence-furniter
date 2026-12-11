@@ -1,0 +1,45 @@
+{{-- Per-order buyer actions: buy again, cancel before shipping, rate the seller. --}}
+@php $pill = 'height:40px;padding:0 16px;border-radius:999px;border:1.5px solid #D1D5DB;background:#FFFFFF;color:#111827;font-weight:700;font-size:13px;cursor:pointer'; @endphp
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start">
+  @if(!empty($o['buyIds']))
+    <form method="POST" action="{{ route('cart.add-many') }}">@csrf
+      @foreach($o['buyIds'] as $id)<input type="hidden" name="product_ids[]" value="{{ $id }}">@endforeach
+      <button type="submit" style="{{ $pill }}">Buy it again</button>
+    </form>
+  @endif
+  @if(!empty($o['canCancel']))
+    <details>
+      <summary style="{{ $pill }};display:inline-flex;align-items:center;list-style:none;color:#B91C1C;border-color:#FCA5A5">Cancel order</summary>
+      <form method="POST" action="{{ route('account.cancel') }}" style="margin-top:8px;display:flex;flex-direction:column;gap:8px;max-width:360px">@csrf
+        <input type="hidden" name="order" value="{{ $o['no'] }}"><input type="hidden" name="seller" value="{{ $o['sellerRef'] }}">
+        <input name="details" maxlength="500" placeholder="Reason (optional)" aria-label="Reason" style="height:42px;border-radius:12px;border:1px solid #D1D5DB;padding:0 12px">
+        <button type="submit" style="{{ $pill }};align-self:flex-start;background:#B91C1C;color:#FFFFFF;border-color:#B91C1C">Ask the seller to cancel</button>
+      </form>
+    </details>
+  @elseif(!empty($o['cancelAsked']))
+    <span style="font-size:13px;color:#92400E;background:#FEF3C7;border-radius:999px;padding:8px 14px">Cancellation requested</span>
+  @endif
+  @if(!empty($o['return']))
+    <div style="flex-basis:100%;background:#EFF6FF;color:#1E3A8A;border-radius:14px;padding:10px 14px;font-size:14px;display:flex;flex-direction:column;gap:8px">
+      @if($o['return']['status'] === 'awaiting_return')
+        <b>Return accepted. Send the item back to the seller.</b>
+        @if($o['return']['label'])<a href="{{ $o['return']['label'] }}" target="_blank" rel="noopener" style="font-weight:800">Print your prepaid return label</a>@endif
+        <form method="POST" action="{{ $o['return']['url'] }}" style="display:flex;gap:6px;flex-wrap:wrap">@csrf
+          <input name="tracking" required maxlength="60" placeholder="Return tracking number" aria-label="Return tracking number" style="flex:1 1 200px;height:40px;border-radius:12px;border:1px solid #D1D5DB;padding:0 12px">
+          <button type="submit" style="{{ $pill }}">I sent it back</button>
+        </form>
+      @else
+        <b>Return on its way · tracking {{ $o['return']['tracking'] }}. You are refunded when the seller receives it.</b>
+      @endif
+    </div>
+  @endif
+  @if(!empty($o['canRate']))
+    <form method="POST" action="{{ route('feedback.store') }}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">@csrf
+      <input type="hidden" name="order" value="{{ $o['no'] }}"><input type="hidden" name="seller" value="{{ $o['sellerRef'] }}">
+      <span style="font-size:13px;font-weight:700">{{ $o['myRating'] ? 'Your seller rating:' : 'Rate the seller:' }}</span>
+      @foreach(range(1, 5) as $n)
+        <button type="submit" name="rating" value="{{ $n }}" aria-label="{{ $n }} {{ Str::plural('star', $n) }}" style="width:34px;height:34px;border-radius:50%;border:1px solid #E5E7EB;background:#FFFFFF;cursor:pointer;color:{{ ($o['myRating'] ?? 0) >= $n ? '#F59E0B' : '#D1D5DB' }};font-size:16px">★</button>
+      @endforeach
+    </form>
+  @endif
+</div>

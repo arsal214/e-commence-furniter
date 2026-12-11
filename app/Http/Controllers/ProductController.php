@@ -55,6 +55,9 @@ class ProductController extends Controller
             ->visible()
             ->firstOrFail();
 
+        // Recently viewed: newest first, 12 kept, per session (works for guests too).
+        session(['recently_viewed' => array_slice(array_values(array_unique(array_merge([$item->id], session('recently_viewed', [])))), 0, 12)]);
+
         // Related products: same category AND closest in price first, so a premium
         // item isn't paired with bargain-bin products (a $350 machine next to $9
         // brushes reads as a broken recommender). Effective price mirrors what the

@@ -77,6 +77,7 @@ Route::prefix('seller')->name('seller.')->middleware(['auth', 'seller'])->group(
     Route::get('orders',            [$m, 'orders'])->name('orders');
     Route::post('orders/{shipment}/ship', [$m, 'ship'])->middleware('throttle:60,1,ship')->name('orders.ship');
     Route::post('orders/{shipment}/refund', [$m, 'refund'])->middleware('throttle:20,1,seller-refund')->name('orders.refund');
+    Route::post('orders/{shipment}/refund/partial', [$m, 'partialRefund'])->middleware('throttle:20,1,seller-partial-refund')->name('orders.refund.partial');
     Route::post('orders/{shipment}/refund/decline', [$m, 'declineRefund'])->middleware('throttle:20,1,seller-decline')->name('orders.refund.decline');
     Route::get('payouts',           [$m, 'payouts'])->name('payouts');
     Route::get('payouts/export',    [$m, 'payoutsCsv'])->name('payouts.export');
@@ -103,7 +104,83 @@ Route::prefix('seller')->name('seller.')->middleware(['auth', 'seller'])->group(
     Route::post('settings',  [$st, 'saveSettings'])->middleware('throttle:30,1,seller-settings')->name('settings.save');
     Route::get('storefront', [$st, 'storefront'])->name('storefront');
     Route::post('storefront', [$st, 'saveStorefront'])->middleware('throttle:30,1,seller-storefront')->name('storefront.save');
+    $pi = \App\Http\Controllers\Seller\ProductImportController::class;
+    Route::get('products/import', [$pi, 'index'])->name('products.import');
+    Route::get('products/import/sample', [$pi, 'sample'])->name('products.import.sample');
+    Route::post('products/import', [$pi, 'upload'])->middleware('throttle:20,1,seller-import')->name('products.import.upload');
+    Route::post('products/import/run', [$pi, 'run'])->middleware('throttle:10,1,seller-import-run')->name('products.import.run');
+    Route::post('products/bulk', [\App\Http\Controllers\Seller\ProductController::class, 'bulk'])->middleware('throttle:30,1,seller-bulk')->name('products.bulk');
+    Route::post('products/{product}/watcher-offer', [\App\Http\Controllers\Seller\ProductController::class, 'offerWatchers'])->middleware('throttle:10,1,watcher-offer')->name('products.watcher-offer');
+    Route::post('products/{product}/second-chance', [\App\Http\Controllers\Seller\ProductController::class, 'secondChance'])->middleware('throttle:10,1,second-chance')->name('products.second-chance');
+    Route::post('products/{product}/relist', [\App\Http\Controllers\Seller\ProductController::class, 'relist'])->name('products.relist');
     Route::resource('products', \App\Http\Controllers\Seller\ProductController::class)->except(['show']);
+    Route::get('questions', [\App\Http\Controllers\Seller\QuestionController::class, 'index'])->name('questions');
+    Route::post('questions/{question}', [\App\Http\Controllers\Seller\QuestionController::class, 'answer'])->middleware('throttle:60,1,seller-answer')->name('questions.answer');
+    $of = \App\Http\Controllers\Seller\OfferController::class;
+    Route::get('offers', [$of, 'index'])->name('offers');
+    Route::post('offers/{offer}', [$of, 'answer'])->middleware('throttle:60,1,seller-offer')->name('offers.answer');
+    $po = \App\Http\Controllers\Seller\PolicyController::class;
+    Route::get('policies', [$po, 'index'])->name('policies');
+    Route::post('policies', [$po, 'store'])->name('policies.store');
+    Route::post('policies/{policy}/default', [$po, 'makeDefault'])->name('policies.default');
+    Route::delete('policies/{policy}', [$po, 'destroy'])->name('policies.destroy');
+    Route::post('settings/vacation', [$st, 'vacation'])->name('settings.vacation');
+    Route::post('storefront/sections', [$st, 'addSection'])->name('sections.store');
+    Route::delete('storefront/sections/{section}', [$st, 'deleteSection'])->name('sections.destroy');
+    $ch = \App\Http\Controllers\Seller\ChannelController::class;
+    Route::get('channels', [$ch, 'index'])->name('channels');
+    Route::get('channels/{channel}/connect', [$ch, 'connect'])->whereIn('channel', ['ebay', 'amazon'])->name('channels.connect');
+    Route::get('channels/{channel}/callback', [$ch, 'callback'])->whereIn('channel', ['ebay', 'amazon'])->name('channels.callback');
+    Route::patch('channels/{connection}', [$ch, 'update'])->name('channels.update');
+    Route::post('channels/{connection}/import', [$ch, 'import'])->middleware('throttle:5,1,channel-import')->name('channels.import');
+    Route::delete('channels/{connection}', [$ch, 'destroy'])->name('channels.destroy');
+    $ex = \App\Http\Controllers\Seller\EbayExportController::class;
+    Route::get('channels/ebay/list/{product}', [$ex, 'form'])->name('ebay.list');
+    Route::post('channels/ebay/list/{product}', [$ex, 'store'])->middleware('throttle:30,1,ebay-list')->name('ebay.list.store');
+    Route::post('channels/ebay/end/{product}', [$ex, 'end'])->middleware('throttle:30,1,ebay-end')->name('ebay.end');
+    $ax = \App\Http\Controllers\Seller\AmazonExportController::class;
+    Route::get('channels/amazon/list/{product}', [$ax, 'form'])->middleware('throttle:30,1,amazon-search')->name('amazon.list');
+    Route::post('channels/amazon/list/{product}', [$ax, 'store'])->middleware('throttle:20,1,amazon-list')->name('amazon.list.store');
+    Route::post('channels/amazon/end/{product}', [$ax, 'end'])->middleware('throttle:20,1,amazon-end')->name('amazon.end');
+    $tm = \App\Http\Controllers\Seller\TeamController::class;
+    Route::get('team', [$tm, 'index'])->name('team');
+    Route::post('team', [$tm, 'store'])->middleware('throttle:20,1,seller-team')->name('team.store');
+    Route::patch('team/{member}', [$tm, 'update'])->name('team.update');
+    Route::delete('team/{member}', [$tm, 'destroy'])->name('team.destroy');
+    $lb = \App\Http\Controllers\Seller\LabelController::class;
+    Route::get('orders/{shipment}/label', [$lb, 'form'])->name('orders.label');
+    Route::post('orders/{shipment}/label/rates', [$lb, 'rates'])->middleware('throttle:20,1,label-rates')->name('orders.label.rates');
+    Route::post('orders/{shipment}/return/accept', [$m, 'acceptReturn'])->middleware('throttle:20,1,return-accept')->name('orders.return.accept');
+    Route::get('orders/{shipment}/return-label', [$lb, 'returnForm'])->name('orders.return-label');
+    Route::post('orders/{shipment}/return-label/rates', [$lb, 'returnRates'])->middleware('throttle:20,1,label-rates')->name('orders.return-label.rates');
+    Route::post('orders/{shipment}/return-label/buy', [$lb, 'returnBuy'])->middleware('throttle:10,1,label-buy')->name('orders.return-label.buy');
+    Route::post('orders/{shipment}/label/buy', [$lb, 'buy'])->middleware('throttle:10,1,label-buy')->name('orders.label.buy');
+});
+
+Route::post('auctions/{product}/bid', [\App\Http\Controllers\BidController::class, 'store'])->middleware(['auth', 'throttle:30,1,bid'])->name('bids.store');
+
+Route::get('/lists/{uuid}', [\App\Http\Controllers\ShoppingListController::class, 'show'])->where('uuid', '[0-9a-f-]{36}')->name('lists.show');
+
+// Best Offer (buyer side)
+Route::middleware('auth')->group(function () {
+    Route::post('/offers', [\App\Http\Controllers\OfferController::class, 'store'])->middleware('throttle:20,1,offer')->name('offers.store');
+    Route::post('/offers/{offer}/respond', [\App\Http\Controllers\OfferController::class, 'respond'])->name('offers.respond');
+    Route::post('/offers/{offer}/withdraw', [\App\Http\Controllers\OfferController::class, 'withdraw'])->name('offers.withdraw');
+    Route::post('/offers/{offer}/buy', [\App\Http\Controllers\OfferController::class, 'buy'])->name('offers.buy');
+    Route::post('/product/{slug}/question', [\App\Http\Controllers\QuestionController::class, 'store'])->middleware('throttle:10,60,ask')->name('questions.store');
+    Route::post('/reviews/{review}/helpful', [\App\Http\Controllers\ReviewController::class, 'helpful'])->middleware('throttle:60,1,helpful')->name('reviews.helpful');
+    Route::post('/my-account/feedback', [\App\Http\Controllers\FeedbackController::class, 'store'])->middleware('throttle:30,1,feedback')->name('feedback.store');
+    $sl = \App\Http\Controllers\ShoppingListController::class;
+    Route::post('/lists', [$sl, 'store'])->middleware('throttle:30,1,lists')->name('lists.store');
+    Route::patch('/lists/{list}', [$sl, 'update'])->name('lists.update');
+    Route::delete('/lists/{list}', [$sl, 'destroy'])->name('lists.destroy');
+    Route::post('/lists/{list}/items', [$sl, 'addItem'])->middleware('throttle:60,1,list-items')->name('lists.items.store');
+    Route::delete('/lists/{list}/items/{item}', [$sl, 'removeItem'])->name('lists.items.destroy');
+    Route::post('/saved-searches', [\App\Http\Controllers\SavedSearchController::class, 'store'])->middleware('throttle:30,1,save-search')->name('saved-searches.store');
+    Route::patch('/saved-searches/{search}', [\App\Http\Controllers\SavedSearchController::class, 'update'])->name('saved-searches.update');
+    Route::delete('/saved-searches/{search}', [\App\Http\Controllers\SavedSearchController::class, 'destroy'])->name('saved-searches.destroy');
+    Route::post('/my-account/orders/cancel', [\App\Http\Controllers\AccountController::class, 'requestCancel'])->middleware('throttle:10,1,cancel')->name('account.cancel');
+    Route::post('/my-account/returns/{dispute}/shipped', [\App\Http\Controllers\AccountController::class, 'returnShipped'])->middleware('throttle:10,1,return-ship')->name('account.return.shipped');
 });
 
 // ──────────────────────────────────────────────
@@ -116,7 +193,7 @@ Route::middleware(['auth', 'must-reset'])->group(function () {
     Route::post('/account/set-password', [AuthController::class, 'setPassword'])->name('account.set-password.store');
 
     Route::get('/my-profile',    fn() => redirect('/my-account'));
-    Route::get('/my-account/{tab?}', [\App\Http\Controllers\AccountController::class, 'show'])->where('tab', 'orders|returns|wishlist|reviews|rewards|giftcards|wallet|messages|following|notifications|settings')->name('account');
+    Route::get('/my-account/{tab?}', [\App\Http\Controllers\AccountController::class, 'show'])->where('tab', 'orders|returns|wishlist|reviews|rewards|giftcards|wallet|messages|following|searches|lists|notifications|settings')->name('account');
     Route::post('/my-account/settings',      [\App\Http\Controllers\AccountController::class, 'profile'])->middleware('throttle:10,1,account-profile');
     Route::post('/my-account/email/confirm', [\App\Http\Controllers\AccountController::class, 'confirmEmail'])->middleware('throttle:10,1,email-confirm');
     Route::post('/my-account/password',      [\App\Http\Controllers\AccountController::class, 'password'])->middleware('throttle:10,1,account-password');

@@ -13,7 +13,7 @@ use App\Models\Wishlist;
 class AccountViews
 {
     public const TABS = ['overview' => 'Overview', 'orders' => 'Orders & tracking', 'returns' => 'Returns & claims', 'reviews' => 'Your reviews', 'wishlist' => 'Saved items',
-        'rewards' => 'Rewards', 'giftcards' => 'Gift cards', 'wallet' => 'Addresses', 'messages' => 'Messages', 'following' => 'Following', 'notifications' => 'Notifications', 'settings' => 'Login & security'];
+        'rewards' => 'Rewards', 'giftcards' => 'Gift cards', 'wallet' => 'Addresses', 'messages' => 'Messages', 'following' => 'Following', 'searches' => 'Saved searches', 'lists' => 'Lists & registries', 'notifications' => 'Notifications', 'settings' => 'Login & security'];
 
     private const STATUS = ['pending' => ['Preparing', '#FEF3C7', '#92400E', 1], 'shipped' => ['Shipped', '#DBEAFE', '#1E40AF', 2], 'out_for_delivery' => ['Out for delivery', '#EDE9FE', '#5B21B6', 2],
         'delivered' => ['Delivered', '#ECFDF3', '#15803D', 3], 'refunded' => ['Refunded', '#F3F4F6', '#374151', 0]];
@@ -39,7 +39,10 @@ class AccountViews
                 'mbg' => $tab === $key ? '#111827' : '#F3F4F6', 'mfg' => $tab === $key ? '#FFFFFF' : '#111827'])->values()->all(),
             'tab_overview' => $tab === 'overview', 'tab_orders' => $tab === 'orders', 'tab_wishlist' => $tab === 'wishlist', 'tab_reviews' => $tab === 'reviews', 'tab_security' => $tab === 'settings',
             'tab_returns' => $tab === 'returns', 'tab_wallet' => $tab === 'wallet', 'tab_following' => $tab === 'following', 'tab_notifications' => $tab === 'notifications',
-            'tab_rewards' => $tab === 'rewards', 'tab_giftcards' => $tab === 'giftcards', 'tab_messages' => $tab === 'messages',
+            'tab_rewards' => $tab === 'rewards', 'tab_giftcards' => $tab === 'giftcards', 'tab_messages' => $tab === 'messages', 'tab_searches' => $tab === 'searches', 'tab_lists' => $tab === 'lists',
+            'shoppingLists' => $tab === 'lists' ? $user->shoppingLists()->withCount('items')->latest()->get() : collect(),
+            'registryAddresses' => $tab === 'lists' ? $user->addresses()->get() : collect(),
+            'savedSearches' => $tab === 'searches' ? $user->savedSearches()->latest()->get() : collect(),
             'ovLabel' => $active ? strtoupper($active['status']) : 'NOTHING ON THE WAY',
             'ovActive' => $active ?: ['eta' => 'No orders on the way right now', 'line' => 'Browse the marketplace to find something you love.', 'steps' => [], 'trackUrl' => ''],
             'ovTiles' => [
@@ -65,6 +68,11 @@ class AccountViews
     {
         $items = OrderItem::with('order', 'product.category.parent', 'seller')->whereHas('order', fn ($o) => $o->where('user_id', $user->id)->where('payment_status', 'paid'))->latest('id')->get();
         $shipments = Shipment::whereIn('order_id', $items->pluck('order_id')->unique())->get()->keyBy(fn ($s) => $s->order_id . '-' . $s->seller_id);
+        $orderIds = $items->pluck('order_id')->unique();
+        $ratings = \App\Models\SellerFeedback::whereIn('order_id', $orderIds)->get()->keyBy(fn ($f) => $f->order_id . '-' . $f->seller_id);
+        $returns = \App\Models\Dispute::whereIn('order_id', $orderIds)->where('status', 'open')->whereNotNull('return_status')->get()->keyBy(fn ($d) => $d->order_id . '-' . $d->seller_id);
+        $cancels = \App\Models\Dispute::whereIn('order_id', $orderIds)->where('reason', \App\Services\DisputeService::CANCEL)->get()->keyBy(fn ($d) => $d->order_id . '-' . $d->seller_id);
+        $buyable = Product::visible()->whereIn('products.id', $items->pluck('product_id')->filter()->unique())->pluck('uuid', 'id');
         $cards = [];
 
         foreach ($items->groupBy(fn ($i) => $i->order_id . '-' . ($i->seller_id ?? 'house')) as $key => $lines) {
@@ -84,6 +92,14 @@ class AccountViews
                 'eta' => ['pending' => 'Waiting for the seller to ship', 'shipped' => 'On its way' . ($ship?->shipped_at ? ' · expected by ' . $ship->shipped_at->copy()->addDays(DeliveryEstimate::maxDays())->format('M j') : ''),
                     'out_for_delivery' => 'Out for delivery today', 'delivered' => 'Delivered' . ($ship?->delivered_at ? ' ' . $ship->delivered_at->format('M j') : ''), 'refunded' => 'Refunded'][$state],
                 'line' => 'Order ' . $order->tracking_number . ' · ' . ($first->seller?->store_name ?? 'Peyton Ghalib'),
+                // Cancel before it ships; rate the seller once it arrives; buy the same things again.
+                'canCancel' => $first->seller_id && $state === 'pending' && ! $cancels->has($order->id . '-' . $first->seller_id),
+                'cancelAsked' => $first->seller_id && $state === 'pending' && $cancels->has($order->id . '-' . $first->seller_id),
+                'canRate' => $first->seller_id && $state === 'delivered',
+                'return' => ($rt = $returns->get($order->id . '-' . $first->seller_id)) ? ['status' => $rt->return_status, 'label' => $rt->return_label_url, 'tracking' => $rt->return_tracking,
+                    'url' => route('account.return.shipped', $rt)] : null,
+                'myRating' => $ratings->get($order->id . '-' . $first->seller_id)?->rating,
+                'buyIds' => $lines->pluck('product_id')->map(fn ($id) => $buyable[$id] ?? null)->filter()->unique()->take(10)->values()->all(),
                 'carrier' => $ship?->tracking_number ? "{$ship->carrier} · {$ship->tracking_number}" : '',
                 'steps' => collect(['Order placed', 'Preparing', 'Shipped', 'Delivered'])->map(fn ($t, $i) => ['t' => $t, 'bg' => $i <= $step && $state !== 'refunded' ? '#C2410C' : '#E5E7EB',
                     'fg' => $i <= $step && $state !== 'refunded' ? '#111827' : '#6B7280', 'fw' => $i <= $step && $state !== 'refunded' ? '700' : '500'])->all(),

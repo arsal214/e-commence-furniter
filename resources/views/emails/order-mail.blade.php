@@ -335,9 +335,9 @@
                             <tr>
                                 <td class="stack stack-pb unstyle-auto-detected-links" width="50%" valign="top" style="font-family:Arial,Helvetica,sans-serif; font-size:14px; line-height:22px; color:{{ $body }};">
                                     <strong style="color:{{ $ink }};">{{ $order->name }}</strong><br>
-                                    {{ $order->address }}@if ($order->address2)<br>{{ $order->address2 }}@endif
-                                    @if ($order->city || $order->zip)<br>{{ trim(collect([$order->city, $order->zip])->filter()->implode(', ')) }}@endif
-                                    <br>{{ $order->phone }}
+                                    {{ $order->registry_id ? 'Gift registry address (kept private)' : $order->address }}@if ($order->address2 && ! $order->registry_id)<br>{{ $order->address2 }}@endif
+                                    @if ($order->city || $order->zip)<br>{{ trim(collect([$order->city, $order->registry_id ? null : $order->zip])->filter()->implode(', ')) }}@endif
+                                    <br>{{ $order->registry_id ? '' : $order->phone }}
                                 </td>
                                 <td class="stack" width="50%" valign="top" style="font-family:Arial,Helvetica,sans-serif; font-size:14px; line-height:22px; color:{{ $body }};">
                                     <div style="font-size:10px; line-height:14px; letter-spacing:1px; color:{{ $muted }}; text-transform:uppercase;">Method</div>

@@ -32,6 +32,7 @@
                 <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px"><?php foreach($o['steps'] ?? [] as $__k => $s): ?><div style="display:flex;flex-direction:column;gap:6px"><span style="height:6px;border-radius:3px;background:{{ $s['bg'] ?? '' }}"></span><span style="font-size:11px;color:{{ $s['fg'] ?? '' }};font-weight:{{ $s['fw'] ?? '' }};line-height:1.25">{{ $s['t'] ?? '' }}</span></div><?php endforeach; ?></div>
                 <span style="font-size:12px;color:#4B5563">{{ $o['carrier'] ?? '' }}</span>
                 <?php foreach($o['items'] ?? [] as $__k => $it): ?><a href="{{ $it['href'] ?? '' }}" style="display:flex;gap:12px;align-items:center;color:#111827"><span style="width:64px;height:64px;border-radius:12px;background:{{ $it['tint'] ?? '' }};flex:none;display:flex;align-items:center;justify-content:center;font-size:10px;color:#6B7280;font-weight:600">{{ $it['sub'] ?? '' }}</span><span style="font-size:14px;font-weight:600">{{ $it['name'] ?? '' }}</span></a><?php endforeach; ?>
+                @include('account.partials.order-actions', ['o' => $o])
                 <div style="display:flex;gap:8px;flex-wrap:wrap"><a href="{{ $o['trackUrl'] ?? '/track-order' }}" style="height:40px;padding:0 16px;border-radius:999px;background:#C2410C;color:#FFFFFF;display:flex;align-items:center;font-weight:700;font-size:13px">Track package</a><?php if(!empty($o['delivered'])): ?><a href="{{ $o['trackUrl'] ?? '/track-order' }}" style="height:40px;padding:0 16px;border-radius:999px;border:1.5px solid #D1D5DB;color:#111827;display:flex;align-items:center;font-weight:700;font-size:13px">Return or report a problem</a><a href="/my-account/reviews" style="height:40px;padding:0 16px;border-radius:999px;border:1.5px solid #D1D5DB;color:#111827;display:flex;align-items:center;font-weight:700;font-size:13px">Write a review</a><?php endif; ?><a href="{{ $o['trackUrl'] ?? '/track-order' }}" style="height:40px;padding:0 12px;color:#4B5563;display:flex;align-items:center;font-size:13px;text-decoration:underline">Problem with order?</a></div>
               </div>
             </div>
@@ -56,6 +57,8 @@
         <?php if(!empty($tab_messages)): ?>@include('account.tabs.messages')<?php endif; ?>
 
         <?php if(!empty($tab_following)): ?>@include('account.tabs.following')<?php endif; ?>
+        <?php if(!empty($tab_searches)): ?>@include('account.tabs.searches')<?php endif; ?>
+        <?php if(!empty($tab_lists)): ?>@include('account.tabs.lists')<?php endif; ?>
 
         <?php if(!empty($tab_notifications)): ?>@include('account.tabs.notifications')<?php endif; ?>
       </div>

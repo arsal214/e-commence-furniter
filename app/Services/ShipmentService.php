@@ -24,7 +24,8 @@ class ShipmentService
         $promoted = Seller::whereIn('id', $lines->keys())->where('ads_active', true)->pluck('id');
 
         foreach ($lines as $sellerId => $items) {
-            $gross = round((float) $items->sum('total') - (float) $items->sum('coupon_discount'), 2); // what the buyer paid for these items
+            // What the buyer paid for these items, plus the shipping this seller charged for them.
+            $gross = round((float) $items->sum('total') - (float) $items->sum('coupon_discount') + (float) $items->sum('shipping'), 2);
             $percent = config('marketplace.commission_percent') + ($promoted->contains($sellerId) ? config('marketplace.promoted_percent') : 0);
             $fee = round($gross * $percent / 100, 2);
 

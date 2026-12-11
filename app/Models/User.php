@@ -109,6 +109,16 @@ class User extends Authenticatable
         return $this->hasOne(Seller::class);
     }
 
+    public function shoppingLists()
+    {
+        return $this->hasMany(ShoppingList::class);
+    }
+
+    public function savedSearches()
+    {
+        return $this->hasMany(SavedSearch::class);
+    }
+
     public function addresses()
     {
         return $this->hasMany(UserAddress::class);

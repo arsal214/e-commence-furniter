@@ -11,10 +11,11 @@ class Category extends Model
 {
     /** Cache key for the nav/footer category list. */
     private const NAV_CACHE_KEY = 'categories.navigation';
-    protected $fillable = ['parent_id', 'name', 'slug', 'description', 'meta_title', 'meta_description', 'image', 'is_active'];
+    protected $fillable = ['parent_id', 'name', 'slug', 'description', 'meta_title', 'meta_description', 'image', 'is_active', 'specifics'];
 
     protected $casts = [
         'is_active' => 'boolean',
+        'specifics' => 'array',
     ];
 
     protected static function boot()
@@ -22,12 +23,12 @@ class Category extends Model
         parent::boot();
         static::creating(function ($category) {
             if (empty($category->slug)) {
-                $category->slug = Str::slug($category->name);
+                $category->slug = $category->makeSlug();
             }
         });
         static::updating(function ($category) {
-            if ($category->isDirty('name') && !$category->isDirty('slug')) {
-                $category->slug = Str::slug($category->name);
+            if ($category->isDirty('name', 'parent_id') && !$category->isDirty('slug')) {
+                $category->slug = $category->makeSlug();
             }
         });
 
@@ -63,6 +64,20 @@ class Category extends Model
     public static function forgetNavigation(): void
     {
         Cache::forget(self::NAV_CACHE_KEY);
+    }
+
+    /** Item-specific field names for listings here: the subcategory's own, else its parent's, else a general set. */
+    public function specificFields(): array
+    {
+        return $this->specifics ?: ($this->parent?->specifics ?: ['Brand', 'Color', 'Material']);
+    }
+
+    /** Subcategory slugs carry the parent's name, so "Toys" can live under two parents. */
+    public function makeSlug(): string
+    {
+        $parent = $this->parent_id ? static::find($this->parent_id) : null;
+
+        return Str::slug(($parent ? $parent->name . ' ' : '') . $this->name);
     }
 
     public function parent()

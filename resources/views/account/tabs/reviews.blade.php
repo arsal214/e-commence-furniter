@@ -7,7 +7,7 @@
   <span style="font-size:14px;color:#4B5563">You are all caught up. Thanks for helping other shoppers!</span>
 @endif
 @foreach($toReview as $r)
-  <form method="POST" action="{{ route('product.review.store', $r['slug']) }}" data-once style="{{ $card }}">
+  <form method="POST" action="{{ route('product.review.store', $r['slug']) }}" enctype="multipart/form-data" data-once style="{{ $card }}">
     @csrf
     <span style="display:flex;flex-direction:column"><b style="font-size:15px">{{ $r['name'] }}</b><span style="font-size:12px;color:#4B5563">{{ $r['when'] }} · {{ $r['store'] }} · Order {{ $r['order'] }}</span></span>
     <fieldset style="border:0;padding:0;margin:0;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><legend style="font-size:13px;font-weight:700;padding:0;margin-bottom:6px">Overall rating</legend>
@@ -16,6 +16,9 @@
       @endforeach
     </fieldset>
     <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600">Your review<textarea name="comment" rows="3" maxlength="1000" placeholder="What did you like or dislike? How was the quality and delivery?" style="{{ $input }};resize:vertical"></textarea></label>
+    <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600">Add photos (up to {{ \App\Models\Review::MAX_PHOTOS }}, optional)
+      <input type="file" name="photos[]" multiple accept="image/jpeg,image/png,image/webp" style="font-size:14px"></label>
+    @error('photos.*')<span style="color:#B91C1C;font-size:13px">{{ $message }}</span>@enderror
     <button type="submit" style="align-self:flex-start;height:44px;padding:0 20px;border-radius:999px;border:0;background:#C2410C;color:#FFFFFF;font-weight:800;cursor:pointer">Submit review</button>
     <span style="font-size:12px;color:#4B5563">Reviews are public and show "Verified purchase" when you bought the item here. No personal info or links, please.</span>
   </form>

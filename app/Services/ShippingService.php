@@ -38,6 +38,12 @@ class ShippingService
         return $subtotal + 0.00001 >= $this->threshold() ? 0.0 : round($this->flatRate(), 2);
     }
 
+    /** Platform shipping plus what sellers charge for their own listings in the current cart. */
+    public function forCart(float $subtotal): float
+    {
+        return round($this->cost($subtotal) + app(CartService::class)->sellerShipping(), 2);
+    }
+
     /** Dollars still needed for free shipping, or null when the feature is off / already free. */
     public function remaining(float $subtotal): ?float
     {

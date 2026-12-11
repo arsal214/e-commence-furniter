@@ -7,7 +7,9 @@ use Illuminate\Support\Facades\Auth;
 
 class Wishlist extends Model
 {
-    protected $fillable = ['user_id', 'product_id'];
+    protected $fillable = ['user_id', 'product_id', 'alert_price', 'alert_out'];
+
+    protected $casts = ['alert_price' => 'decimal:2', 'alert_out' => 'boolean'];
 
     /**
      * Product ids the signed-in user has wishlisted, memoised for the request.
@@ -32,6 +34,17 @@ class Wishlist extends Model
         return $memo = static::where('user_id', Auth::id())
             ->pluck('product_id')
             ->all();
+    }
+
+    /** A new save remembers today's price and stock, so alerts fire only on a later drop or restock. */
+    protected static function booted(): void
+    {
+        static::creating(function (Wishlist $w) {
+            if ($w->alert_price === null && ($p = Product::find($w->product_id))) {
+                $w->alert_price = $p->effective_price;
+                $w->alert_out = (int) $p->stock <= 0;
+            }
+        });
     }
 
     public function product()

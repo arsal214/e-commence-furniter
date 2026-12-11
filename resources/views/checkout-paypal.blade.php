@@ -110,7 +110,7 @@
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
                         <span>
                             <strong>{{ $order->name }}</strong>
-                            {{ $order->email }}@if ($order->phone) · {{ $order->phone }}@endif
+                            {{ $order->email }}@if ($order->phone) · {{ $order->registry_id ? '' : $order->phone }}@endif
                         </span>
                     </div>
 
@@ -118,9 +118,9 @@
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
                         <span>
                             <strong>Shipping address</strong>
-                            {{ $order->address }}@if ($order->address2), {{ $order->address2 }}@endif
+                            {{ $order->registry_id ? 'Gift registry address (kept private)' : $order->address }}@if ($order->address2 && ! $order->registry_id), {{ $order->address2 }}@endif
                             @if ($order->city || $order->zip)
-                                <br>{{ collect([$order->city, $order->zip])->filter()->implode(', ') }}
+                                <br>{{ collect([$order->city, $order->registry_id ? null : $order->zip])->filter()->implode(', ') }}
                             @endif
                         </span>
                     </div>

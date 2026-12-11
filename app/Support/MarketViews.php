@@ -116,6 +116,8 @@ class MarketViews
         $user = $request->user();
         $zip = $request->cookie('pg_zip');
         $isSeller = $user?->isSeller() ?? false; // store owners get Seller Center where shoppers get Account
+        // Store staff keep their own Account, and get Seller Center where others see "Sell".
+        $inCenter = $isSeller || ($user && \App\Models\SellerMember::where('user_id', $user->id)->exists());
 
         $navCats = $tree->map(function ($c) use ($current, $request) {
             $on = $request->routeIs('category.landing') && $current === $c->slug;
@@ -143,7 +145,7 @@ class MarketViews
             'hasLocErr' => false, 'locErr' => '', 'gpsLabel' => 'Use my current location',
             'menuHello' => 'Hello, ' . ($user ? explode(' ', trim($user->name))[0] : 'Sign in'), 'menuUserHref' => $isSeller ? url('/seller') : ($user ? url('/my-account') : route('login')),
             'acctHref' => $isSeller ? url('/seller') : url('/my-account'), 'acctLabel' => $isSeller ? 'Seller Center' : 'Account & orders',
-            'sellHref' => $isSeller ? url('/seller') : url('/sell'), 'sellLabel' => $isSeller ? 'Seller Center' : 'Sell on Peyton Ghalib',
+            'sellHref' => $inCenter ? url('/seller') : url('/sell'), 'sellLabel' => $inCenter ? 'Seller Center' : 'Sell on Peyton Ghalib',
             'footCols' => [
                 ['h' => 'Company', 'links' => [['t' => 'About us', 'href' => url('/about')], ['t' => 'Contact us', 'href' => route('contact.show')], ['t' => 'FAQ', 'href' => url('/faq')], ['t' => 'Accessibility', 'href' => url('/accessibility')]]],
                 ['h' => 'Customer service', 'links' => [['t' => 'Track your order', 'href' => route('track-order')], ['t' => 'Shipping policy', 'href' => route('shipping-policy')],

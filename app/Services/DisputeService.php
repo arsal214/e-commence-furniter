@@ -14,6 +14,12 @@ use Illuminate\Support\Facades\Mail;
 /** Buyer Protection claims: opened by the buyer, decided by staff. */
 class DisputeService
 {
+    /** Not in REASONS: only the "Cancel order" button on an unshipped order opens one. */
+    public const CANCEL = 'cancel_request';
+
+    /** A return the buyer shipped is refunded automatically if the seller has not acted after this many days. */
+    public const RETURN_AUTO_REFUND_DAYS = 10;
+
     public const REASONS = ['not_received' => 'Item not received', 'not_as_described' => 'Not as described', 'damaged' => 'Damaged on arrival', 'changed_mind' => 'I changed my mind', 'other' => 'Other reason'];
 
     public function __construct(protected StripeTransfers $stripe) {}
@@ -68,10 +74,12 @@ class DisputeService
             $shipment = Shipment::where('order_id', $d->order_id)->where('seller_id', $d->seller_id)->lockForUpdate()->first();
             $order = Order::find($d->order_id);
 
+            // After partial refunds only the rest is still the buyer's to get back.
+            $amount = $shipment ? min((float) $d->amount, round((float) $shipment->gross - (float) $shipment->refunded_amount, 2)) : (float) $d->amount;
             $refundId = null;
-            if (! $manual) {
+            if (! $manual && $amount > 0) {
                 try {
-                    $refundId = $this->stripe->refund($order, (float) $d->amount, "dispute-{$d->id}");
+                    $refundId = $this->stripe->refund($order, $amount, "dispute-{$d->id}");
                 } catch (\Throwable $e) {
                     return $e->getMessage();
                 }
@@ -79,7 +87,8 @@ class DisputeService
 
             // Money back means no payout for these items. If the seller was already paid, staff recover it.
             $recover = $shipment ? app(StripeRisk::class)->clawBack($shipment, 1.0, "claim-{$d->id}") : null;
-            $d->update(['status' => 'refunded', 'resolved_at' => now(), 'stripe_refund_id' => $refundId, 'resolution_note' => $recover]);
+            $d->update(['status' => 'refunded', 'resolved_at' => now(), 'stripe_refund_id' => $refundId, 'resolution_note' => $recover, 'amount' => $amount]);
+            $shipment?->update(['refunded_amount' => $shipment->gross]);
 
             return true;
         });
@@ -127,6 +136,103 @@ class DisputeService
         }
 
         return $result;
+    }
+
+    /**
+     * The seller refunds part of their items' price (e.g. a scratch the buyer agreed to keep). The seller's earnings
+     * shrink by the same share; refunding everything left is a full refund.
+     *
+     * @return true|string true when refunded, otherwise why not
+     */
+    public function partialRefund(Shipment $shipment, float $amount, string $reason): true|string
+    {
+        $amount = round($amount, 2);
+        $left = round((float) $shipment->gross - (float) $shipment->refunded_amount, 2);
+        if ($amount <= 0 || $amount > $left) {
+            return 'Refund between $0.01 and $' . number_format($left, 2) . '.';
+        }
+        if ($amount >= $left) {
+            return $this->sellerRefund($shipment);
+        }
+        $order = Order::find($shipment->order_id);
+        if (! $order || $order->payment_status !== 'paid' || $shipment->status === 'refunded') {
+            return 'Only paid, not yet refunded orders can be refunded.';
+        }
+        if ($order->payment_method !== 'stripe' || ! $order->stripe_payment_intent) {
+            return 'This order was not paid by card, so it cannot be refunded here. Contact support and we will do it for you.';
+        }
+
+        $outcome = DB::transaction(function () use ($shipment, $amount, $order, $reason) {
+            $s = Shipment::whereKey($shipment->id)->lockForUpdate()->first();
+            $left = round((float) $s->gross - (float) $s->refunded_amount, 2);
+            if ($amount >= $left || $s->status === 'refunded') {
+                return 'The order changed. Reload the page and try again.';
+            }
+            $d = Dispute::create(['order_id' => $s->order_id, 'seller_id' => $s->seller_id, 'user_id' => $order->user_id, 'email' => $order->email, 'reason' => 'partial_refund',
+                'details' => $reason, 'amount' => $amount, 'status' => 'open']);
+            try {
+                $refundId = $this->stripe->refund($order, $amount, "partial-{$d->id}");
+            } catch (\Throwable $e) {
+                $d->delete();
+
+                return $e->getMessage();
+            }
+            // The same share of what is still unpaid to the seller comes back out of their earnings.
+            $recover = app(StripeRisk::class)->clawBack($s, $amount / $left, "partial-{$d->id}");
+            $s->refresh()->update(['refunded_amount' => round((float) $s->refunded_amount + $amount, 2)]);
+            $d->update(['status' => 'refunded', 'resolved_at' => now(), 'stripe_refund_id' => $refundId, 'resolution_note' => $recover]);
+
+            return $d;
+        });
+
+        if ($outcome instanceof Dispute) {
+            $this->tell($outcome, 'You received a partial refund', 'The seller refunded $' . number_format($amount, 2) . ' of your order. It returns to your original payment method within 5-10 business days.', $reason);
+
+            return true;
+        }
+
+        return $outcome;
+    }
+
+    /** An open claim on a parcel the buyer already has, which can become a return. */
+    public static function returnable(Shipment $s): ?Dispute
+    {
+        return in_array($s->status, ['shipped', 'delivered'], true)
+            ? Dispute::where('order_id', $s->order_id)->where('seller_id', $s->seller_id)->where('status', 'open')->where('reason', '!=', self::CANCEL)->latest('id')->first()
+            : null;
+    }
+
+    /** The seller agrees to take the item back; they refund once it arrives. */
+    public function acceptReturn(Dispute $d, ?string $labelUrl = null): void
+    {
+        $d->update(['return_status' => 'awaiting_return'] + ($labelUrl ? ['return_label_url' => $labelUrl] : []));
+        $this->tell($d->fresh(), 'Your return was accepted', $labelUrl
+            ? "The seller sent you a prepaid return label: {$labelUrl}\n\nPrint it, pack the item and drop it off, then add the tracking number in My Account › Orders. You are refunded when the seller receives it."
+            : 'Send the item back to the seller, then add the tracking number in My Account › Orders. You are refunded when the seller receives it.');
+    }
+
+    public function shippedBack(Dispute $d, string $tracking): void
+    {
+        $d->update(['return_status' => 'shipped_back', 'return_tracking' => $tracking, 'returned_at' => now()]);
+        try {
+            $email = $d->seller?->user?->email;
+            $email && Mail::to($email)->send(new SellerNoticeMail('A return is on its way', 'A return is on its way', 'Order ' . $d->order?->tracking_number . ' · tracking ' . $tracking . '. Refund the buyer from Seller Center › Orders when it arrives. If you have not refunded or contacted us within ' . self::RETURN_AUTO_REFUND_DAYS . ' days, we refund the buyer automatically.'));
+        } catch (\Throwable $e) {
+            Log::warning("Dispute {$d->id} return email failed: " . $e->getMessage());
+        }
+    }
+
+    /** Daily: refund returns the seller left waiting. Card orders only; anything that fails is logged for staff. */
+    public function autoRefundReturns(): int
+    {
+        $done = 0;
+        Dispute::where('status', 'open')->where('return_status', 'shipped_back')->whereNull('seller_declined_at')
+            ->where('returned_at', '<=', now()->subDays(self::RETURN_AUTO_REFUND_DAYS))->each(function (Dispute $d) use (&$done) {
+                $result = $this->refund($d);
+                $result === true ? $done++ : Log::warning("Return {$d->id} auto-refund failed: {$result}");
+            });
+
+        return $done;
     }
 
     /** The seller says no to a request. It stays open so staff can decide, with the seller's reason in front of them. */

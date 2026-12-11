@@ -30,4 +30,20 @@
     </div>
   </div>
 </form>
+
+<div style="margin-top:16px;background:#FFFFFF;border:1px solid #E5E7EB;border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:12px;max-width:720px">
+  <b style="font-size:16px">Store sections</b>
+  <span style="font-size:13px;color:#4B5563;line-height:1.5">Group your listings, e.g. "Dining chairs" or "Gift ideas". Shoppers can browse your store by section; pick a section on each listing.</span>
+  @foreach($seller->sections as $sec)
+    <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid #F3F4F6;padding-top:10px">
+      <span><b>{{ $sec->name }}</b> <small style="color:#6B7280">· {{ $sec->products()->count() }} {{ Str::plural('listing', $sec->products()->count()) }}</small></span>
+      <form method="POST" action="{{ route('seller.sections.destroy', $sec) }}" onsubmit="return confirm('Delete this section? Its listings stay on sale.')">@csrf @method('DELETE')<button class="pg-btn ghost sm" type="submit" style="color:#B91C1C">Delete</button></form>
+    </div>
+  @endforeach
+  <form method="POST" action="{{ route('seller.sections.store') }}" data-once style="display:flex;gap:8px;flex-wrap:wrap">@csrf
+    <input name="name" required maxlength="60" placeholder="New section name" aria-label="Section name" style="flex:1 1 220px;height:44px;border-radius:12px;border:1px solid #D1D5DB;padding:0 12px">
+    <button class="pg-btn sm" type="submit">Add section</button>
+  </form>
+  @error('name')<span class="pg-err">{{ $message }}</span>@enderror
+</div>
 @endsection

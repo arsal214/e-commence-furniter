@@ -15,7 +15,13 @@ class Product extends Model
         'colors', 'sizes', 'size_chart',
         'supplier_name', 'supplier_url', 'supplier_sku',
         'seller_id', 'moderation_status', 'moderation_note',
+        'condition', 'accepts_offers', 'auto_decline_below', 'shipping_policy_id', 'return_policy_id', 'volume_tiers', 'store_section_id', 'starts_at',
+        'shipping_cost', 'shipping_cost_each', 'personalization_prompt', 'personalization_required',
+        'listing_type', 'start_price', 'reserve_price', 'auction_ends_at', 'auction_closed_at', 'auction_extensions',
     ];
+
+    /** eBay-style item conditions. */
+    public const CONDITIONS = ['new' => 'New', 'open_box' => 'Open box', 'refurbished' => 'Refurbished', 'used' => 'Used', 'for_parts' => 'For parts or not working'];
 
     protected $casts = [
         'price'       => 'decimal:2',
@@ -28,6 +34,17 @@ class Product extends Model
         'colors'      => 'array',
         'sizes'       => 'array',
         'specifications' => 'array',
+        'accepts_offers' => 'boolean',
+        'volume_tiers' => 'array',
+        'starts_at' => 'datetime',
+        'shipping_cost' => 'decimal:2',
+        'shipping_cost_each' => 'decimal:2',
+        'personalization_required' => 'boolean',
+        'start_price' => 'decimal:2',
+        'reserve_price' => 'decimal:2',
+        'auction_ends_at' => 'datetime',
+        'auction_closed_at' => 'datetime',
+        'auto_decline_below' => 'decimal:2',
     ];
 
     /**
@@ -38,15 +55,41 @@ class Product extends Model
     {
         return $query->where('products.is_active', true)
             ->where('products.moderation_status', 'approved')
+            ->where(fn ($s) => $s->whereNull('products.starts_at')->orWhere('products.starts_at', '<=', now())) // scheduled listings wait
             ->whereHas('category', fn ($c) => $c->where('is_active', true))
             ->where(fn ($q) => $q->whereNull('products.seller_id')
-                ->orWhereHas('seller', fn ($s) => $s->live()));
+                ->orWhereHas('seller', fn ($s) => $s->live()->where(fn ($v) => $v->where('vacation_mode', false)
+                    ->orWhere(fn ($d) => $d->whereNotNull('vacation_until')->where('vacation_until', '<', today())))));
     }
 
     public function seller()
     {
         return $this->belongsTo(Seller::class);
     }
+
+    /** Volume pricing: the percent off for buying this many (0 when no tier applies). */
+    public function volumePercent(int $qty): float
+    {
+        return (float) collect($this->volume_tiers ?? [])->filter(fn ($t) => $qty >= (int) ($t['qty'] ?? PHP_INT_MAX))->max('percent');
+    }
+
+    public function questions() { return $this->hasMany(ProductQuestion::class); }
+    public function wishlists() { return $this->hasMany(Wishlist::class); }
+    public function bids() { return $this->hasMany(Bid::class); }
+    public function isAuction(): bool { return $this->listing_type === 'auction'; }
+
+    /** Seller shipping for $qty of this item: first unit at shipping_cost, each extra at shipping_cost_each (or the same). */
+    public function shippingFor(int $qty): float
+    {
+        if ($qty < 1 || ! (float) $this->shipping_cost) {
+            return 0.0;
+        }
+
+        return round((float) $this->shipping_cost + ($qty - 1) * (float) ($this->shipping_cost_each ?? $this->shipping_cost), 2);
+    }
+
+    public function shippingPolicy() { return $this->belongsTo(SellerPolicy::class, 'shipping_policy_id'); }
+    public function returnPolicy()   { return $this->belongsTo(SellerPolicy::class, 'return_policy_id'); }
 
     public function orderItems()
     {

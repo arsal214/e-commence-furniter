@@ -26,11 +26,48 @@ class SettingsController extends Controller
             'handling_days' => ['required', 'integer', Rule::in(array_keys(self::HANDLING))],
             'return_window_days' => ['required', 'integer', Rule::in(self::RETURN_WINDOWS)],
             'return_shipping_payer' => ['required', Rule::in(['buyer', 'seller'])],
+            'low_stock_at' => ['nullable', 'integer', 'min:0', 'max:1000'],
         ]);
+        $data['low_stock_at'] ??= 3;
 
         $request->user()->seller->update($data);
 
         return redirect()->route('seller.settings')->with('status', 'Settings saved. Shoppers see them on your product pages.');
+    }
+
+    /** Vacation mode: listings leave search and carts until the seller turns it off or the end date passes. */
+    public function vacation(Request $request)
+    {
+        $data = $request->validate([
+            'vacation_message' => ['nullable', 'string', 'max:300'],
+            'vacation_until' => ['nullable', 'date', 'after_or_equal:today'],
+        ]);
+        $on = $request->boolean('vacation_mode');
+        $request->user()->seller->update([
+            'vacation_mode' => $on,
+            'vacation_message' => filled($data['vacation_message'] ?? null) ? trim($data['vacation_message']) : null,
+            'vacation_until' => $on ? ($data['vacation_until'] ?? null) : null,
+        ]);
+
+        return redirect()->route('seller.settings')->with('status', $on ? 'Vacation mode is on. Your listings are hidden from shoppers.' : 'Welcome back! Your listings are visible again.');
+    }
+
+    public function addSection(Request $request)
+    {
+        $seller = $request->user()->seller;
+        $data = $request->validate(['name' => ['required', 'string', 'max:60', Rule::unique('store_sections', 'name')->where('seller_id', $seller->id)]]);
+        abort_if($seller->sections()->count() >= 50, 422, 'Up to 50 sections.');
+        $seller->sections()->create(['name' => trim($data['name']), 'sort_order' => $seller->sections()->count()]);
+
+        return back()->with('status', 'Section added. Choose it on your listings.');
+    }
+
+    public function deleteSection(Request $request, \App\Models\StoreSection $section)
+    {
+        abort_unless($section->seller_id === $request->user()->seller->id, 404);
+        $section->delete(); // listings keep selling, just without a section
+
+        return back()->with('status', 'Section deleted.');
     }
 
     public function storefront(Request $request)

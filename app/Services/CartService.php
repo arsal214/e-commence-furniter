@@ -34,8 +34,32 @@ class CartService
         // The session only remembers WHICH product/option was added. The price is
         // re-read from the database on every call, so an admin price change reaches
         // carts that were filled earlier and the amount charged is never a stale copy.
+        // An offer line keeps the agreed price only while that offer is still the buyer's to buy; otherwise it leaves the cart.
+        $offerIds = array_filter(array_column($productLines, 'offer_id'));
+        $offers = $offerIds ? \App\Models\Offer::whereIn('id', $offerIds)->get()->keyBy('id') : collect();
+        // Volume pricing counts every colour/size line of the same product together, as eBay does.
+        $qtyByProduct = [];
+        foreach ($productLines as $line) {
+            if (empty($line['offer_id'])) {
+                $qtyByProduct[$line['id']] = ($qtyByProduct[$line['id']] ?? 0) + (int) $line['qty'];
+            }
+        }
         foreach ($productLines as $key => $line) {
+            if (! empty($line['offer_id'])) {
+                $offer = $offers[$line['offer_id']] ?? null;
+                if (! $offer?->canBuy(auth()->user()) || $offer->product_id !== $line['id']) {
+                    unset($productLines[$key]);
+                    $dirty = true;
+                    continue;
+                }
+                $productLines[$key]['price'] = $offer->agreedPrice();
+                $productLines[$key]['qty'] = $offer->qty;
+                continue;
+            }
             $fresh = $live[$line['id']]->effectivePriceFor($line['color'] ?? null, $line['size'] ?? null);
+            if ($pct = $live[$line['id']]->volumePercent($qtyByProduct[$line['id']] ?? 0)) {
+                $fresh = round($fresh * (1 - $pct / 100), 2);
+            }
             if (round((float) $line['price'], 2) !== round($fresh, 2)) {
                 $productLines[$key]['price'] = $fresh;
                 $dirty = true;
@@ -94,10 +118,11 @@ class CartService
         return $cart[$key]['qty'] ?? 0;
     }
 
-    public function add(Product $product, int $qty = 1, ?string $color = null, ?string $size = null): void
+    public function add(Product $product, int $qty = 1, ?string $color = null, ?string $size = null, ?string $personalization = null, ?int $listId = null): void
     {
         $cart = $this->items();
-        $key  = $this->makeKey($product->id, $color, $size);
+        // Each different personalization is its own line (two mugs, two names).
+        $key  = $this->makeKey($product->id, $color, $size) . ($personalization !== null ? '|p' . substr(sha1($personalization), 0, 10) : '');
 
         if (isset($cart[$key])) {
             $cart[$key]['qty'] += $qty;
@@ -118,9 +143,26 @@ class CartService
                 'qty'   => $qty,
                 'color' => $color,
                 'size'  => $size,
-            ];
+            ] + ($personalization !== null ? ['personalization' => $personalization] : []);
+        }
+        if ($listId) {
+            $cart[$key]['list_id'] = $listId;
         }
 
+        session([$this->sessionKey => $cart]);
+    }
+
+    /** One line at the price and quantity agreed in an accepted Best Offer. */
+    public function addOffer(\App\Models\Offer $offer): void
+    {
+        $cart = $this->items();
+        $product = $offer->product;
+        $key = $this->makeKey($product->id, null, null) . '|offer' . $offer->id;
+        $cart[$key] = [
+            'key' => $key, 'id' => $product->id, 'name' => $product->name, 'slug' => $product->slug,
+            'price' => $offer->agreedPrice(), 'sku' => $product->sku, 'image' => $product->image,
+            'qty' => $offer->qty, 'color' => null, 'size' => null, 'offer_id' => $offer->id,
+        ];
         session([$this->sessionKey => $cart]);
     }
 
@@ -189,6 +231,9 @@ class CartService
         $cart = $this->items();
 
         if (isset($cart[$cartKey])) {
+            if ($qty > 0 && ! empty($cart[$cartKey]['offer_id'])) {
+                return; // the quantity was agreed in the offer
+            }
             if ($qty <= 0) {
                 unset($cart[$cartKey]);
             } else {
@@ -208,6 +253,39 @@ class CartService
     public function clear(): void
     {
         session()->forget([$this->sessionKey, CouponService::SESSION]);
+    }
+
+    /**
+     * Seller shipping per cart line. A seller's free-shipping threshold (on their own items) makes all their lines free.
+     * @return array<string, float> cart key => shipping
+     */
+    public function lineShipping(?array $items = null): array
+    {
+        $items ??= $this->items();
+        $lines = array_filter($items, fn ($l) => empty($l['bundle_id']) && ! empty($l['id']));
+        if (! $lines) {
+            return [];
+        }
+        $products = Product::with('seller:id,free_shipping_over')->whereIn('id', array_column($lines, 'id'))->get()->keyBy('id');
+        $sellerSubtotal = [];
+        foreach ($lines as $l) {
+            $sid = $products[$l['id']]?->seller_id ?? 0;
+            $sellerSubtotal[$sid] = ($sellerSubtotal[$sid] ?? 0) + $l['price'] * $l['qty'];
+        }
+
+        $out = [];
+        foreach ($lines as $key => $l) {
+            $p = $products[$l['id']] ?? null;
+            $over = $p?->seller?->free_shipping_over;
+            $out[$key] = ! $p || ($over !== null && (float) $over > 0 && $sellerSubtotal[$p->seller_id] + 0.00001 >= (float) $over) ? 0.0 : $p->shippingFor((int) $l['qty']);
+        }
+
+        return $out;
+    }
+
+    public function sellerShipping(): float
+    {
+        return round(array_sum($this->lineShipping()), 2);
     }
 
     public function total(): float

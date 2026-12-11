@@ -34,6 +34,28 @@ return [
         'android' => env('PLAY_STORE_URL'),
     ],
 
+    // Shipping labels for sellers. Without a token the "Buy label" button is hidden.
+    'shippo' => [
+        'token' => env('SHIPPO_TOKEN'),
+    ],
+
+    // Sellers link their eBay / Amazon accounts (Seller Center › Channels). Each stays hidden until its keys are set.
+    'ebay' => [
+        'client_id' => env('EBAY_CLIENT_ID'),
+        'client_secret' => env('EBAY_CLIENT_SECRET'),
+        'ru_name' => env('EBAY_RU_NAME'), // the "RuName" whose accept URL is /seller/channels/ebay/callback
+        'sandbox' => env('EBAY_SANDBOX', false),
+    ],
+    'amazon' => [
+        'app_id' => env('AMAZON_SP_APP_ID'),
+        'client_id' => env('AMAZON_LWA_CLIENT_ID'),
+        'client_secret' => env('AMAZON_LWA_CLIENT_SECRET'),
+        'redirect_uri' => env('AMAZON_SP_REDIRECT_URI'), // /seller/channels/amazon/callback, as registered on the app
+        'endpoint' => env('AMAZON_SP_ENDPOINT', 'https://sellingpartnerapi-na.amazon.com'),
+        'marketplace_id' => env('AMAZON_MARKETPLACE_ID', 'ATVPDKIKX0DER'), // amazon.com
+        'beta' => env('AMAZON_SP_BETA', true), // true while the app is a draft
+    ],
+
     'stripe' => [
         'key'    => env('STRIPE_KEY'),
         'secret' => env('STRIPE_SECRET'),

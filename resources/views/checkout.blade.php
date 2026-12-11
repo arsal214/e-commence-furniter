@@ -86,6 +86,26 @@
                 <section class="co-panel">
                     <h2 class="co-panel__title">2. Shipping address</h2>
                     <p class="co-panel__hint">Where should we deliver your order?</p>
+                    @if($registry)
+                        <label style="display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:12px 14px;border:1.5px solid #C2410C;border-radius:14px;font-size:14px;line-height:1.45">
+                            <input type="checkbox" name="ship_to_registry" value="1" id="ship-registry" @checked(old('ship_to_registry', true)) style="margin-top:3px">
+                            <span><b>Ship to {{ Str::before($registry->user->name, ' ') }}'s registry address</b> ({{ $registry->address->city }}, {{ $registry->address->state }}).<br>
+                            <span style="color:#6B7280">For “{{ $registry->name }}”. Their full address stays private. Everything in this order ships there.</span></span>
+                        </label>
+                        <script>
+                            document.addEventListener('DOMContentLoaded', function () {
+                                var box = document.getElementById('ship-registry'), grid = box.closest('.co-panel').querySelector('.co-grid');
+                                function sync() {
+                                    grid.hidden = box.checked;
+                                    grid.querySelectorAll('input,select').forEach(function (f) {
+                                        if (box.checked && f.required) { f.dataset.req = '1'; f.required = false; }
+                                        if (! box.checked && f.dataset.req) { f.required = true; }
+                                    });
+                                }
+                                box.addEventListener('change', sync); sync();
+                            });
+                        </script>
+                    @endif
 
                     <div class="co-grid">
                         <div class="co-field co-field--full">
@@ -173,6 +193,10 @@
                         <label class="co-field__label" for="notes">Delivery notes <span style="font-weight:400;color:var(--co-muted)">(optional)</span></label>
                         <textarea class="co-field__area" id="notes" name="notes"
                                   placeholder="Leave at the side door, please." style="height:84px">{{ old('notes') }}</textarea>
+                    </div>
+                    <div class="co-field co-field--full" style="margin-bottom:0">
+                        <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" name="is_gift" value="1" @checked(old('is_gift'))> This order is a gift (no prices on the packing slip)</label>
+                        <textarea class="co-field__area" name="gift_message" maxlength="300" placeholder="Gift message (optional)" aria-label="Gift message" style="height:64px;margin-top:8px">{{ old('gift_message') }}</textarea>
                     </div>
                     </div>
                     {{-- data-cost is read by the script, so the displayed total always

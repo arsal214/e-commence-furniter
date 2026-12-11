@@ -58,12 +58,12 @@ TOTAL: ${{ number_format($order->total, 2) }}
 DELIVERING TO
 ------------------------------------------------------------
 {{ $order->name }}
-{{ $order->address }}
-@if ($order->address2){{ $order->address2 }}
+{{ $order->registry_id ? 'Gift registry address (kept private)' : $order->address }}
+@if ($order->address2 && ! $order->registry_id){{ $order->address2 }}
 @endif
-@if ($order->city || $order->zip){{ trim(collect([$order->city, $order->zip])->filter()->implode(', ')) }}
+@if ($order->city || $order->zip){{ trim(collect([$order->city, $order->registry_id ? null : $order->zip])->filter()->implode(', ')) }}
 @endif
-{{ $order->phone }}
+{{ $order->registry_id ? '' : $order->phone }}
 
 Method: {{ $shippingLabel }}
 @if ($order->notes)

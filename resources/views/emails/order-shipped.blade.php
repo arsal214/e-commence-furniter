@@ -95,7 +95,7 @@
             @endif
             <div class="info-item">
                 <div class="info-label">Deliver To</div>
-                <div class="info-value">{{ $order->address }}{{ $order->address2 ? ', '.$order->address2 : '' }}, {{ $order->city }}</div>
+                <div class="info-value">{{ $order->registry_id ? 'Gift registry address (kept private)' : $order->address }}{{ $order->address2 && ! $order->registry_id ? ', '.$order->address2 : '' }}, {{ $order->city }}</div>
             </div>
         </div>
 

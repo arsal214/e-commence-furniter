@@ -19,6 +19,7 @@
     <b>{{ $x['buyer'] ?? '' }}</b>
     @foreach($x['addrLines'] ?? [] as $a)<span>{{ $a }}</span>@endforeach
     @if(($x['phone'] ?? '') !== '')<span>Phone: <a href="tel:{{ preg_replace('/[^0-9+]/', '', $x['phone']) }}" style="font-weight:700">{{ $x['phone'] }}</a></span>@endif
+    @if(!empty($x['gift']))<span style="margin-top:4px;background:#FCE7F3;color:#9D174D;border-radius:10px;padding:8px 10px;font-size:13px"><b>Gift order:</b> leave prices off the packing slip.@if($x['gift']['message'] !== '') Message to include: “{{ $x['gift']['message'] }}”@endif</span>@endif
     @if(($x['note'] ?? '') !== '')<span style="margin-top:4px;background:#FEF3C7;color:#92400E;border-radius:10px;padding:8px 10px;font-size:13px"><b>Customer note:</b> {{ $x['note'] }}</span>@endif
     @if(!empty($x['paid']))<span style="margin-top:4px;align-self:flex-start;background:#ECFDF3;color:#15803D;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800">Payment: Paid</span>@endif
   </div>
@@ -28,7 +29,14 @@
   <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
     @if($r['claim'])
       <div style="background:#FEF3C7;color:#92400E;border-radius:14px;padding:10px 14px;font-size:14px;line-height:1.45"><b>Refund request · {{ $r['claim']['reason'] }} · {{ $r['claim']['when'] }}</b><br>{{ $r['claim']['details'] }}
-        @if($r['claim']['declined'])<br><b>You declined:</b> {{ $r['claim']['note'] }} · our team is reviewing it.@endif</div>
+        @if($r['claim']['declined'])<br><b>You declined:</b> {{ $r['claim']['note'] }} · our team is reviewing it.@endif
+        @if($r['claim']['returnStatus'])<br><b>{{ $r['claim']['returnStatus'] }}</b>@endif</div>
+      @if($r['claim']['canReturn'])
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <form method="POST" action="{{ $r['claim']['acceptUrl'] }}" data-once>@csrf<button type="submit" style="height:40px;padding:0 16px;border-radius:999px;border:1.5px solid #111827;background:#FFFFFF;font-weight:800;font-size:13px;cursor:pointer">Accept return (buyer pays postage)</button></form>
+          @if($r['claim']['labelUrl'])<a href="{{ $r['claim']['labelUrl'] }}" style="height:40px;padding:0 16px;border-radius:999px;background:#111827;color:#FFFFFF;font-weight:800;font-size:13px;display:inline-flex;align-items:center">Accept + send prepaid label</a>@endif
+        </div>
+      @endif
     @endif
     @if($r['can'])
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start">
@@ -37,6 +45,16 @@
           <form method="POST" action="{{ $r['url'] }}" style="margin-top:8px;display:flex;flex-direction:column;gap:8px">@csrf
             <span style="font-size:13px;color:#4B5563;line-height:1.45">This sends {{ $r['amount'] }} back to the buyer's card for these items and cancels your payout for them. It cannot be undone.</span>
             <button type="submit" style="align-self:flex-start;height:40px;padding:0 16px;border-radius:999px;border:0;background:#B91C1C;color:#FFFFFF;font-weight:800;font-size:13px;cursor:pointer">Yes, refund {{ $r['amount'] }}</button>
+          </form>
+        </details>
+        <details style="flex:1 1 260px">
+          <summary style="cursor:pointer;display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:999px;border:1.5px solid #D1D5DB;font-weight:700;font-size:13px">Partial refund</summary>
+          <form method="POST" action="{{ $r['partialUrl'] }}" style="margin-top:8px;display:flex;flex-direction:column;gap:8px">@csrf
+            @if($r['refunded'])<span style="font-size:13px;color:#4B5563">Already refunded: {{ $r['refunded'] }}</span>@endif
+            <input name="amount" type="number" step="0.01" min="0.01" max="{{ $r['left'] }}" required placeholder="Amount, up to ${{ number_format($r['left'], 2) }}" aria-label="Refund amount" style="height:40px;border-radius:12px;border:1.5px solid #D1D5DB;padding:0 12px;font-size:14px">
+            <input name="reason" required minlength="5" maxlength="300" placeholder="Reason the buyer will see" aria-label="Reason" style="height:40px;border-radius:12px;border:1.5px solid #D1D5DB;padding:0 12px;font-size:14px">
+            <span style="font-size:12px;color:#4B5563">The same share comes out of what you earn on this order.</span>
+            <button type="submit" style="align-self:flex-start;height:40px;padding:0 16px;border-radius:999px;border:1.5px solid #111827;background:#FFFFFF;font-weight:800;font-size:13px;cursor:pointer">Send partial refund</button>
           </form>
         </details>
         @if($r['claim'] && !$r['claim']['declined'])

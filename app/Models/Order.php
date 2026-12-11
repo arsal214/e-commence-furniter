@@ -9,7 +9,7 @@ class Order extends Model
 {
     protected $fillable = [
         'user_id', 'name', 'email', 'phone', 'city', 'state', 'zip', 'country',
-        'address', 'address2', 'notes', 'payment_method',
+        'address', 'address2', 'notes', 'payment_method', 'is_gift', 'gift_message', 'registry_id',
         'payment_status', 'stripe_payment_intent', 'stripe_livemode',
         'paypal_order_id', 'paypal_livemode', 'shipping',
         'subtotal', 'shipping_cost', 'discount', 'welcome_claim_id', 'total', 'status',

@@ -22,7 +22,7 @@ class CartController extends Controller
             'sellerNames' => $this->cart->sellerNames($items),
             'cartTotal' => $subtotal,
             'shippingEnabled'   => $this->shipping->enabled(),
-            'shippingCost'      => $this->shipping->cost($subtotal),
+            'shippingCost'      => $this->shipping->forCart($subtotal),
             'shippingRemaining' => $this->shipping->remaining($subtotal),
             'shippingThreshold' => $this->shipping->threshold(),
             'addonBlocked'      => $this->shipping->addonOnlyBelowThreshold($items, $subtotal),
@@ -105,7 +105,7 @@ class CartController extends Controller
     {
         $quote = $this->pointsFor($items, $subtotal);
         $coupon = app(\App\Services\CouponService::class)->quote($items)['discount'];
-        $due = $subtotal - $coupon - (float) $this->welcome->sessionDiscount($subtotal) - $quote['discount'] + $this->shipping->cost($subtotal);
+        $due = $subtotal - $coupon - (float) $this->welcome->sessionDiscount($subtotal) - $quote['discount'] + $this->shipping->forCart($subtotal);
 
         return app(\App\Services\GiftCardService::class)->quote(auth()->user(), max(0.0, round($due, 2)));
     }
@@ -127,6 +127,20 @@ class CartController extends Controller
         $found   = Product::fromRef($request->product_id);
         $product = Product::visible()->findOrFail($found?->id ?? 0);
         $qty     = (int) $request->input('qty', 1);
+        // Auctions are bought by bidding; the winner pays through their winning offer.
+        if ($product->isAuction()) {
+            return $request->wantsJson() ? response()->json(['status' => 'error', 'message' => 'This item is sold by auction. Place a bid instead.'], 422)
+                : back()->with('error', 'This item is sold by auction. Place a bid instead.');
+        }
+        $personal = trim(strip_tags((string) $request->input('personalization', '')));
+        if ($product->personalization_prompt && ($personal !== '' || $product->personalization_required)) {
+            $request->validate(['personalization' => [$product->personalization_required ? 'required' : 'nullable', 'string', 'max:256']],
+                ['personalization.required' => 'Please answer: ' . $product->personalization_prompt]);
+        }
+        $personal = $product->personalization_prompt ? mb_substr($personal, 0, 256) : '';
+        // Bought from a gift registry: remembered on the line so the registry can show it as purchased.
+        $listId = $request->filled('list') ? \App\Models\ShoppingList::where('uuid', (string) $request->input('list'))->where('type', 'registry')->where('is_public', true)
+            ->whereHas('items', fn ($i) => $i->where('product_id', $product->id))->value('id') : null;
         $color   = $request->input('color') ?: null;
         $size    = $request->input('size')  ?: null;
 
@@ -159,7 +173,7 @@ class CartController extends Controller
         }
         if ($inCart + $qty > $stock) {
             $qty = $stock - $inCart;
-            $this->cart->add($product, $qty, $color, $size);
+            $this->cart->add($product, $qty, $color, $size, $personal ?: null, $listId);
             $this->trackAddToCart($product, $qty, $request, $unitPrice);
             $message = 'Only ' . $qty . ' more unit(s) added — stock limit of ' . $stock . ' reached for "' . $product->name . '".';
             if ($request->wantsJson()) {
@@ -168,7 +182,7 @@ class CartController extends Controller
             return back()->with('error', $message);
         }
 
-        $this->cart->add($product, $qty, $color, $size);
+        $this->cart->add($product, $qty, $color, $size, $personal ?: null, $listId);
         $this->trackAddToCart($product, $qty, $request, $unitPrice);
 
         $message = '"' . $product->name . '" added to cart.';

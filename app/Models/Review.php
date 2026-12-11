@@ -8,13 +8,16 @@ class Review extends Model
 {
     protected $table = 'product_reviews';
 
+    public const MAX_PHOTOS = 3;
+
     protected $fillable = [
         'product_id', 'user_id', 'reviewer_name', 'rating', 'comment',
-        'image', 'country', 'is_verified', 'seller_reply', 'seller_replied_at',
+        'image', 'country', 'is_verified', 'seller_reply', 'seller_replied_at', 'photos', 'helpful_count',
     ];
 
     protected $casts = [
         'is_verified' => 'boolean',
+        'photos' => 'array',
         'seller_replied_at' => 'datetime',
     ];
 

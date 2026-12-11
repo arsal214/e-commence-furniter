@@ -23,6 +23,7 @@ class Seller extends Model
         'level', 'delivered_sales', 'points', 'subscription_status', 'stripe_customer_id', 'stripe_subscription_id', 'subscription_event_at',
         'referral_code', 'referred_by', 'referral_credited_at', 'sale_percent', 'sale_active', 'ads_active', 'ads_daily_budget',
         'stripe_account_id', 'stripe_payouts_enabled', 'stripe_requirements', 'identity_session_id', 'identity_status', 'identity_error', 'handling_days', 'return_window_days', 'return_shipping_payer', 'free_shipping_over',
+        'vacation_mode', 'vacation_message', 'vacation_until', 'low_stock_at', 'low_stock_mailed_at',
     ];
 
     protected $casts = [
@@ -38,6 +39,9 @@ class Seller extends Model
         'owner_ssn_last4' => 'encrypted',
         'delivered_sales' => 'decimal:2',
         'free_shipping_over' => 'decimal:2',
+        'vacation_mode' => 'boolean',
+        'vacation_until' => 'date',
+        'low_stock_mailed_at' => 'datetime',
     ];
 
     /** Sign-up steps in order. A seller can open any step up to the one they have reached. */
@@ -112,6 +116,27 @@ class Seller extends Model
 
     public function user()       { return $this->belongsTo(User::class); }
     public function products()   { return $this->hasMany(Product::class); }
+    public function policies()   { return $this->hasMany(SellerPolicy::class); }
+    public function offers()     { return $this->hasMany(Offer::class); }
+    public function feedback()   { return $this->hasMany(SellerFeedback::class); }
+    public function members() { return $this->hasMany(SellerMember::class); }
+    public function channelConnections() { return $this->hasMany(ChannelConnection::class); }
+
+    public function sections()   { return $this->hasMany(StoreSection::class)->orderBy('sort_order')->orderBy('name'); }
+
+    /** eBay-style score: share of 4-5 star ratings, and how many ratings. Null when there are none yet. */
+    public function feedbackScore(): ?array
+    {
+        $all = $this->feedback()->selectRaw('COUNT(*) n, SUM(CASE WHEN rating >= 4 THEN 1 ELSE 0 END) good, AVG(rating) avg')->first();
+
+        return $all && $all->n ? ['count' => (int) $all->n, 'positive' => (int) round($all->good / $all->n * 100), 'avg' => round((float) $all->avg, 1)] : null;
+    }
+
+    /** Away: listings are hidden until the seller returns. An end date that has passed switches it off by itself. */
+    public function onVacation(): bool
+    {
+        return $this->vacation_mode && (! $this->vacation_until || $this->vacation_until->gte(today()));
+    }
     public function documents()  { return $this->hasMany(SellerDocument::class); }
     public function payouts()    { return $this->hasMany(Payout::class); }
     public function disputes()   { return $this->hasMany(Dispute::class); }

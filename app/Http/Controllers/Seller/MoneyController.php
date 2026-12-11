@@ -31,6 +31,9 @@ class MoneyController extends Controller
         if (\App\Models\RiskCase::holds($s->order_id)) {
             return back()->with('error', 'This order is on hold while the payment is checked. Please do not ship it yet.');
         }
+        if (\App\Models\Dispute::where('order_id', $s->order_id)->where('seller_id', $s->seller_id)->where('status', 'open')->where('reason', \App\Services\DisputeService::CANCEL)->whereNull('seller_declined_at')->exists()) {
+            return back()->with('error', 'The buyer asked to cancel this order. Refund it, or decline the request if it has already shipped.');
+        }
 
         return $shipments->markShipped($s, $data['carrier'], trim($data['tracking']))
             ? redirect()->route('seller.orders', ['tab' => 'shipped'])->with('status', 'Marked as shipped. The buyer has the tracking number.')
@@ -44,6 +47,27 @@ class MoneyController extends Controller
         $result = $disputes->sellerRefund($s);
 
         return is_string($result) ? back()->with('error', $result) : back()->with('status', 'Refunded. The buyer has been emailed.');
+    }
+
+    /** The seller agrees to a return; the buyer sends it back at their own cost (or the seller buys a label instead). */
+    public function acceptReturn(Request $request, int $shipment, \App\Services\DisputeService $disputes)
+    {
+        $s = Shipment::where('seller_id', $request->user()->seller->id)->findOrFail($shipment);
+        $claim = \App\Services\DisputeService::returnable($s);
+        abort_unless($claim && ! $claim->return_status, 404);
+        $disputes->acceptReturn($claim);
+
+        return back()->with('status', 'Return accepted. Refund the buyer when the item arrives.');
+    }
+
+    /** The seller refunds part of the order. */
+    public function partialRefund(Request $request, int $shipment, \App\Services\DisputeService $disputes)
+    {
+        $s = Shipment::where('seller_id', $request->user()->seller->id)->findOrFail($shipment);
+        $data = $request->validate(['amount' => ['required', 'numeric', 'min:0.01'], 'reason' => ['required', 'string', 'min:5', 'max:300']]);
+        $result = $disputes->partialRefund($s, (float) $data['amount'], trim(strip_tags($data['reason'])));
+
+        return is_string($result) ? back()->with('error', $result) : back()->with('status', 'Partial refund sent. The buyer has been emailed.');
     }
 
     /** The seller declines a buyer's request with a reason; staff then decide. */
