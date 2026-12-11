@@ -138,6 +138,62 @@ class AccountController extends Controller
         return redirect('/my-account/settings')->with('success', 'Your email was changed to ' . $pending['email'] . '.');
     }
 
+    /** Everything we hold about the shopper, as one JSON file (profile, addresses, orders, reviews, saved items, messages). */
+    public function exportData(Request $request)
+    {
+        $u = $request->user();
+        $data = [
+            'exported_at' => now()->toIso8601String(),
+            'profile' => $u->only(['name', 'email', 'created_at']),
+            'addresses' => $u->addresses()->get()->map->only(['label', 'name', 'address', 'address2', 'city', 'state', 'zip', 'phone']),
+            'orders' => $u->orders()->with('items:id,order_id,name,color,size,qty,price,total')->get()
+                ->map(fn ($o) => $o->only(['tracking_number', 'created_at', 'status', 'payment_status', 'total', 'name', 'address', 'city', 'state', 'zip']) + ['items' => $o->items->map->only(['name', 'color', 'size', 'qty', 'price', 'total'])]),
+            'reviews' => \App\Models\Review::where('user_id', $u->id)->get()->map->only(['product_id', 'rating', 'comment', 'created_at']),
+            'saved_items' => \App\Models\Wishlist::where('user_id', $u->id)->with('product:id,name')->get()->map(fn ($w) => $w->product?->name),
+            'saved_searches' => $u->savedSearches()->get()->map->only(['name', 'path', 'params', 'created_at']),
+            'messages' => \App\Models\Message::whereIn('conversation_id', \App\Models\Conversation::where('buyer_id', $u->id)->select('id'))->where('from', 'buyer')->get()->map->only(['body', 'created_at']),
+            'sign_ins' => \App\Models\LoginSession::where('user_id', $u->id)->get()->map->only(['ip_address', 'user_agent', 'created_at']),
+        ];
+
+        return response()->streamDownload(fn () => print(json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)), 'my-peyton-ghalib-data.json', ['Content-Type' => 'application/json']);
+    }
+
+    /**
+     * Deletes the account: personal details are erased and sign-in stops working. Orders stay (tax and seller records)
+     * but no longer point to a person. Not while an order is still on its way, and not for a seller account.
+     */
+    public function destroyAccount(Request $request)
+    {
+        $user = $request->user();
+        $request->validate(['confirm' => ['required', 'in:DELETE'], 'current_password' => [$user->google_id ? 'nullable' : 'required', 'string']],
+            ['confirm.in' => 'Type DELETE in capital letters to confirm.']);
+        if (! $user->google_id && ! Hash::check((string) $request->input('current_password'), $user->password)) {
+            return back()->withErrors(['current_password' => 'Your password is not right.']);
+        }
+        if ($user->seller || $user->isAdmin()) {
+            return back()->withErrors(['confirm' => 'This account runs a store. Contact info@peytonghalib.com to close it.']);
+        }
+        $open = \App\Models\Shipment::whereIn('status', ['pending', 'shipped'])->whereHas('order', fn ($o) => $o->where('user_id', $user->id)->where('payment_status', 'paid'))->exists();
+        if ($open) {
+            return back()->withErrors(['confirm' => 'You have an order on its way. You can delete your account once it is delivered.']);
+        }
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($user) {
+            $user->addresses()->delete();
+            $user->savedSearches()->delete();
+            $user->shoppingLists()->delete();
+            \App\Models\Wishlist::where('user_id', $user->id)->delete();
+            \App\Models\Review::where('user_id', $user->id)->update(['reviewer_name' => 'Former customer']);
+            $user->forceFill(['name' => 'Deleted user', 'email' => 'deleted-' . $user->id . '-' . \Illuminate\Support\Str::random(8) . '@deleted.invalid',
+                'password' => \Illuminate\Support\Str::random(40), 'google_id' => null, 'two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'remember_token' => null, 'email_code_hash' => null, 'banned_at' => now(), 'ban_reason' => 'Deleted by the user'])->save();
+        });
+        \Illuminate\Support\Facades\Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect('/')->with('success', 'Your account was deleted. Thank you for shopping with us.');
+    }
+
     public function password(Request $request)
     {
         $user = $request->user();

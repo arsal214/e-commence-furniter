@@ -137,3 +137,19 @@
   @endforelse
   <span style="font-size:12px;color:#6B7280">Times are in {{ config('app.timezone') }}. Locations are estimated from the internet address.</span>
 </div>
+
+<div style="{{ $card }}">
+  <b style="font-size:16px">Your data</b>
+  <span style="font-size:13px;color:#4B5563">Download a copy of your profile, addresses, orders, reviews, saved items and messages.</span>
+  <a href="{{ route('account.export') }}" style="align-self:flex-start;height:42px;padding:0 18px;border-radius:999px;border:1.5px solid #111827;color:#111827;font-weight:700;font-size:14px;display:flex;align-items:center">⬇ Download my data</a>
+</div>
+
+<details style="{{ $card }};border-color:#FCA5A5">
+  <summary style="cursor:pointer;font-size:16px;font-weight:700;color:#B91C1C">Delete my account</summary>
+  <form method="POST" action="{{ route('account.delete') }}" data-once style="display:flex;flex-direction:column;gap:10px;margin-top:10px">@csrf
+    <span style="font-size:13px;color:#4B5563;line-height:1.5">This erases your name, email, addresses, saved items and lists, and signs you out everywhere. It cannot be undone. Past orders are kept for tax records but no longer linked to you.</span>
+    @unless(auth()->user()->google_id)<x-pg.field label="Your password" name="current_password" type="password" autocomplete="current-password" />@endunless
+    <x-pg.field label="Type DELETE to confirm" name="confirm" autocomplete="off" />
+    <button type="submit" style="align-self:flex-start;height:44px;padding:0 20px;border-radius:999px;border:0;background:#B91C1C;color:#fff;font-weight:800;cursor:pointer">Delete my account</button>
+  </form>
+</details>

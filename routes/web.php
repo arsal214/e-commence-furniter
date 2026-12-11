@@ -185,6 +185,8 @@ Route::middleware('auth')->group(function () {
     Route::patch('/saved-searches/{search}', [\App\Http\Controllers\SavedSearchController::class, 'update'])->name('saved-searches.update');
     Route::delete('/saved-searches/{search}', [\App\Http\Controllers\SavedSearchController::class, 'destroy'])->name('saved-searches.destroy');
     Route::get('/my-account/orders/{tracking}/receipt', [\App\Http\Controllers\AccountController::class, 'receipt'])->name('account.receipt');
+    Route::get('/my-account/data-export', [\App\Http\Controllers\AccountController::class, 'exportData'])->middleware('throttle:5,60,data-export')->name('account.export');
+    Route::post('/my-account/delete', [\App\Http\Controllers\AccountController::class, 'destroyAccount'])->middleware('throttle:5,10,account-delete')->name('account.delete');
     Route::post('/my-account/orders/cancel', [\App\Http\Controllers\AccountController::class, 'requestCancel'])->middleware('throttle:10,1,cancel')->name('account.cancel');
     Route::post('/my-account/returns/{dispute}/shipped', [\App\Http\Controllers\AccountController::class, 'returnShipped'])->middleware('throttle:10,1,return-ship')->name('account.return.shipped');
 });
