@@ -100,7 +100,10 @@ class PageViews
             'earn' => number_format((int) floor((float) $p->effective_price)), 'sold' => \App\Services\SoldCounts::label($p->id), 'priceNum' => number_format((float) $p->effective_price, 2, '.', ''),
             'priceStr' => MarketViews::money($price), 'hasWas' => $was > $price, 'wasStr' => MarketViews::money($was), 'off' => $was > $price ? '−' . round((1 - $price / $was) * 100) . '%' : '',
             'hasColors' => $colors->isNotEmpty(), 'colorName' => $firstColor ?? '',
-            'colors' => $colors->map(fn ($v) => ['name' => $v->value, 'hex' => Product::colorHex($v->value), 'ring' => $v->value === $firstColor ? '#C2410C' : '#E5E7EB', 'out' => $v->stock <= 0])->all(),
+            // Swatch: the colour's own photo, else the colour its name maps to, else the name written on a chip
+            // (names like "Michael Warner" have no colour, and a row of grey dots told shoppers nothing).
+            'colors' => $colors->map(fn ($v) => ['name' => $v->value, 'hex' => Product::colorHex($v->value), 'img' => $v->image ? Product::imageUrl($v->image) : null,
+                'known' => Product::colorHex($v->value) !== '#9AA0A6' || preg_match('/\bgr[ae]y\b/i', $v->value), 'ring' => $v->value === $firstColor ? '#C2410C' : '#E5E7EB', 'out' => $v->stock <= 0])->all(),
             'hasSizes' => $sizes->isNotEmpty(), 'sizeName' => $firstSize ?? '',
             'sizes' => $sizes->map(fn ($v) => ['label' => $v->value, 'hasNote' => false, 'note' => '', 'out' => $v->stock <= 0, 'bd' => $bdr($v->value === $firstSize),
                 'bg' => $v->value === $firstSize ? '#111827' : '#FFFFFF', 'fg' => $v->value === $firstSize ? '#FFFFFF' : '#111827'])->all(),

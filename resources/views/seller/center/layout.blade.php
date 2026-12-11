@@ -28,15 +28,31 @@
   @elseif($seller->status === 'rejected')
     <div class="pg-alert err"><b>Your application was not approved.</b> {{ $seller->admin_note }} Contact info@peytonghalib.com if you think this is a mistake.</div>
   @endif
-  @if(session('status'))<div class="pg-alert ok" role="status">{{ session('status') }}</div>@endif
-  @if(session('error'))<div class="pg-alert err" role="alert">{{ session('error') }}</div>@endif
-  @if($errors->any())<div class="pg-alert err" role="alert">{{ $errors->first() }}</div>@endif
+  {{-- Save results show as a toast in the corner; it closes by itself, or with ✕. --}}
+  <div class="pg-toasts" aria-live="polite">
+    @foreach(array_filter(['ok' => session('status'), 'err' => session('error') ?: ($errors->any() ? ($errors->count() > 1 ? $errors->first() . ' (and ' . ($errors->count() - 1) . ' more, marked below)' : $errors->first()) : null)]) as $kind => $msg)
+      <div class="pg-toast {{ $kind }}" role="{{ $kind === 'err' ? 'alert' : 'status' }}">
+        <span class="pg-toast__icon" aria-hidden="true">{{ $kind === 'err' ? '!' : '✓' }}</span>
+        <span class="pg-toast__msg">{{ $msg }}</span>
+        <button type="button" class="pg-toast__x" aria-label="Close">✕</button>
+      </div>
+    @endforeach
+  </div>
 
   @yield('content')
 
   @include('seller.dc.bottom')
 
   <script>
+    // Toasts: success goes after 5s, an error after 9s; hovering keeps it open.
+    document.querySelectorAll('.pg-toast').forEach(function (t) {
+      var timer, close = function () { t.classList.add('out'); setTimeout(function () { t.remove(); }, 250); };
+      var start = function () { timer = setTimeout(close, t.classList.contains('err') ? 9000 : 5000); };
+      t.querySelector('.pg-toast__x').addEventListener('click', close);
+      t.addEventListener('mouseenter', function () { clearTimeout(timer); });
+      t.addEventListener('mouseleave', start);
+      start();
+    });
     // A list card with no rows (only whitespace inside, which CSS :empty misses) says so instead of showing a bare line.
     document.querySelectorAll('main [style*="background:#FFFFFF;border:1px solid #E5E7EB"]').forEach(function (c) {
       if (!c.children.length && !c.textContent.trim()) c.classList.add('sc-empty');

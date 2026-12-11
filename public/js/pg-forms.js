@@ -94,3 +94,40 @@ document.addEventListener('change', function (e) {
   });
   box.hidden = !box.children.length;
 });
+
+/* Big photos are shrunk in the browser before upload (longest side 2000px, JPEG), so a form with many photos stays
+   under the web server's request limit (a 413 error otherwise) and uploads fast on mobile. Small files go as they are. */
+(function () {
+  var MAX = 2000, SKIP_UNDER = 900 * 1024, pending = 0;
+  function shrink(file) {
+    return new Promise(function (done) {
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < SKIP_UNDER || !window.createImageBitmap) return done(file);
+      createImageBitmap(file).then(function (bmp) {
+        var k = Math.min(1, MAX / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+        c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+        c.toBlob(function (b) {
+          done(b && b.size < file.size ? new File([b], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg', lastModified: Date.now() }) : file);
+        }, 'image/jpeg', 0.85);
+      }).catch(function () { done(file); });
+    });
+  }
+  document.addEventListener('change', function (e) {
+    var inp = e.target;
+    if (!inp.matches || !inp.matches('input[type=file]') || inp._shrunk || !window.DataTransfer) { if (inp) inp._shrunk = false; return; }
+    var files = Array.from(inp.files || []);
+    if (!files.some(function (f) { return f.size >= SKIP_UNDER; })) return;
+    pending++;
+    Promise.all(files.map(shrink)).then(function (out) {
+      var dt = new DataTransfer(); out.forEach(function (f) { dt.items.add(f); });
+      inp.files = dt.files; inp._shrunk = true; inp.dispatchEvent(new Event('change', { bubbles: true })); // refresh name/size/preview
+    }).finally(function () { pending--; });
+  }, true);
+  // Submitting while photos are still being shrunk waits for them, then submits.
+  document.addEventListener('submit', function (e) {
+    if (!pending) return;
+    e.preventDefault(); e.stopImmediatePropagation(); // keeps data-once from disabling the button we resubmit with
+    var form = e.target, sub = e.submitter;
+    (function wait() { if (pending) return setTimeout(wait, 100); sub ? form.requestSubmit(sub) : form.requestSubmit(); })();
+  }, true);
+})();

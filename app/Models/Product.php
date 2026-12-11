@@ -134,6 +134,8 @@ class Product extends Model
      * always shown as text too, so an unmapped colour is never conveyed by the swatch alone.
      */
     public const COLOR_HEX = [
+        'cognac'       => '#9A463D',
+        'mocha'        => '#6F4E37',
         // Neutrals
         'white'        => '#FFFFFF',
         'off white'    => '#F4F1EA',
