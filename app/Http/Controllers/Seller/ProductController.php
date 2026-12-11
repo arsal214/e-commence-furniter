@@ -320,7 +320,8 @@ class ProductController extends Controller
             "{$type}" => ['nullable', 'array', 'max:' . self::MAX_OPTIONS],
             "{$type}.*.value" => ['nullable', 'string', 'max:60'],
             "{$type}.*.price" => ['nullable', 'numeric', 'min:0.5', 'max:100000'],
-            "{$type}.*.stock" => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            // A named colour/size needs its own stock: a blank one saved as 0 and the option could never be bought.
+            "{$type}.*.stock" => ["required_with:{$type}.*.value", 'nullable', 'integer', 'min:0', 'max:1000000'],
             "{$type}.*.sku" => ['nullable', 'string', 'max:60'],
             "{$type}.*.image" => ['nullable', new ImageSpec('product')],
         ];
@@ -371,6 +372,8 @@ class ProductController extends Controller
             'sale_price.lt' => 'The sale price must be lower than the regular price.',
             'image.required' => 'Add a main product photo (or save as a draft).',
             'auto_decline_below.lt' => 'The auto-decline amount must be below your price.',
+            'colors.*.stock.required_with' => 'Enter the stock for every colour you added.',
+            'sizes.*.stock.required_with' => 'Enter the stock for every size you added.',
         ]);
 
         foreach (['colors', 'sizes'] as $type) {

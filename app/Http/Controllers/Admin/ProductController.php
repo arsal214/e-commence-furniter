@@ -127,6 +127,8 @@ class ProductController extends Controller
             'spec_value'    => ['nullable', 'array'],
             'spec_value.*'  => ['nullable', 'string', 'max:255'],
             'stock'         => ['required', 'integer', 'min:0'],
+            // Each named colour/size row needs its own stock (blank saved as 0 = unbuyable option).
+            'variants.*.*.stock' => ['required_with:variants.*.*.value', 'nullable', 'integer', 'min:0'],
             'is_featured'    => ['nullable', 'boolean'],
             'is_best_seller' => ['nullable', 'boolean'],
             'is_addon'       => ['nullable', 'boolean'],
@@ -136,7 +138,7 @@ class ProductController extends Controller
             'supplier_name' => ['nullable', 'string', 'max:100'],
             'supplier_url'  => ['nullable', 'url', 'max:500'],
             'supplier_sku'  => ['nullable', 'string', 'max:100'],
-        ]);
+        ], ['variants.*.*.stock.required_with' => 'Enter the stock for every colour and size you added.']);
 
         $data['slug']           = Str::slug($data['name']);
         $data['is_featured']    = $request->boolean('is_featured');
@@ -259,6 +261,8 @@ class ProductController extends Controller
             'spec_value'    => ['nullable', 'array'],
             'spec_value.*'  => ['nullable', 'string', 'max:255'],
             'stock'         => ['required', 'integer', 'min:0'],
+            // Each named colour/size row needs its own stock (blank saved as 0 = unbuyable option).
+            'variants.*.*.stock' => ['required_with:variants.*.*.value', 'nullable', 'integer', 'min:0'],
             'is_featured'    => ['nullable', 'boolean'],
             'is_best_seller' => ['nullable', 'boolean'],
             'is_addon'       => ['nullable', 'boolean'],
@@ -268,7 +272,7 @@ class ProductController extends Controller
             'supplier_name' => ['nullable', 'string', 'max:100'],
             'supplier_url'  => ['nullable', 'url', 'max:500'],
             'supplier_sku'  => ['nullable', 'string', 'max:100'],
-        ]);
+        ], ['variants.*.*.stock.required_with' => 'Enter the stock for every colour and size you added.']);
 
         // Use provided slug or keep existing; never auto-overwrite with name-derived slug here
         $data['slug'] = !empty($data['slug']) ? $data['slug'] : $product->slug;

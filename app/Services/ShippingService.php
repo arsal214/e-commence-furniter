@@ -14,9 +14,21 @@ use App\Models\Product;
  */
 class ShippingService
 {
+    /**
+     * The platform flat rate only covers the store's own (house) products. Seller
+     * listings ship by their Seller Center settings (CartService::lineShipping), so a
+     * cart of seller items alone gets no platform fee on top.
+     */
     public function enabled(): bool
     {
-        return (bool) config('checkout.shipping_fee_enabled');
+        return (bool) config('checkout.shipping_fee_enabled') && $this->cartHasHouseItems();
+    }
+
+    private function cartHasHouseItems(): bool
+    {
+        $ids = collect(app(CartService::class)->items())->pluck('id')->filter()->unique();
+
+        return $ids->isNotEmpty() && Product::whereIn('id', $ids)->whereNull('seller_id')->exists();
     }
 
     public function threshold(): float
@@ -77,13 +89,13 @@ class ShippingService
     /** Short form for titles/descriptions ("{shipping}" token): stays in step with the threshold flag. */
     public function shortPromo(): string
     {
-        return $this->enabled() ? 'Free US shipping on ' . $this->money($this->threshold()) . '+' : 'Free US shipping';
+        return config('checkout.shipping_fee_enabled') ? 'Free US shipping on ' . $this->money($this->threshold()) . '+' : 'Free US shipping';
     }
 
     /** One sentence used wherever the site makes a shipping claim, so a flag flip updates them all. */
     public function promo(): string
     {
-        return $this->enabled()
+        return config('checkout.shipping_fee_enabled')
             ? 'Free US shipping on orders ' . $this->money($this->threshold()) . '+'
             : 'Free US shipping on every order';
     }
