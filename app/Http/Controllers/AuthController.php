@@ -43,6 +43,59 @@ class AuthController extends Controller
         return $this->signIn($request, $user, $request->boolean('remember'));
     }
 
+    /** Starts Google sign-in. The state value ties the callback to this browser. */
+    public function google(Request $request)
+    {
+        abort_unless(config('services.google.client_id'), 404);
+        $state = \Illuminate\Support\Str::random(40);
+        $request->session()->put('google_state', $state);
+
+        return redirect('https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query([
+            'client_id' => config('services.google.client_id'), 'redirect_uri' => route('auth.google.callback'), 'response_type' => 'code',
+            'scope' => 'openid email profile', 'state' => $state, 'prompt' => 'select_account',
+        ]));
+    }
+
+    /**
+     * Google sends the shopper back here. A known Google account signs in; a verified Google email that matches an
+     * account links to it; otherwise a new account is made. 2FA and bans still apply through signIn().
+     */
+    public function googleCallback(Request $request)
+    {
+        abort_unless(config('services.google.client_id'), 404);
+        $state = $request->session()->pull('google_state');
+        if (! $state || ! hash_equals($state, (string) $request->query('state')) || ! $request->query('code')) {
+            return redirect()->route('login')->withErrors(['email' => 'Google sign-in was cancelled or expired. Please try again.']);
+        }
+        try {
+            $token = \Illuminate\Support\Facades\Http::asForm()->timeout(15)->post('https://oauth2.googleapis.com/token', [
+                'code' => $request->query('code'), 'client_id' => config('services.google.client_id'), 'client_secret' => config('services.google.client_secret'),
+                'redirect_uri' => route('auth.google.callback'), 'grant_type' => 'authorization_code',
+            ])->throw()->json('access_token');
+            $g = \Illuminate\Support\Facades\Http::withToken($token)->timeout(15)->get('https://openidconnect.googleapis.com/v1/userinfo')->throw()->json();
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Google sign-in failed: ' . $e->getMessage());
+
+            return redirect()->route('login')->withErrors(['email' => 'We could not reach Google. Please try again or use your email and password.']);
+        }
+        if (empty($g['sub']) || empty($g['email']) || empty($g['email_verified'])) {
+            return redirect()->route('login')->withErrors(['email' => 'Your Google account has no verified email address.']);
+        }
+
+        $user = User::where('google_id', $g['sub'])->first() ?? User::where('email', $g['email'])->first();
+        if ($user?->isAdmin()) {
+            return redirect()->route('login')->withErrors(['email' => 'Admins sign in at the admin login.']);
+        }
+        if ($user) {
+            $user->google_id ?: $user->forceFill(['google_id' => $g['sub'], 'email_verified_at' => $user->email_verified_at ?? now()])->save();
+        } else {
+            $user = User::forceCreate(['name' => mb_substr($g['name'] ?? strtok($g['email'], '@'), 0, 255), 'email' => $g['email'], 'role' => 'customer',
+                'password' => \Illuminate\Support\Str::random(40), 'google_id' => $g['sub'], 'email_verified_at' => now()]);
+        }
+
+        return $this->signIn($request, $user, true);
+    }
+
     /** The user whose email and password match, without signing them in. */
     private function checkPassword(array $credentials): ?User
     {
@@ -55,6 +108,9 @@ class AuthController extends Controller
     /** Signs in after the password, or first asks for the authenticator code when 2FA is on. */
     private function signIn(Request $request, User $user, bool $remember, bool $codeChecked = false)
     {
+        if ($user->banned_at) {
+            return redirect()->route('login')->withErrors(['email' => 'This account is closed. Contact info@peytonghalib.com if you think this is a mistake.'])->onlyInput('email');
+        }
         if ($user->two_factor_secret && ! $codeChecked) {
             $request->session()->put('login_2fa', ['id' => $user->id, 'remember' => $remember, 'until' => now()->addMinutes(5)->timestamp, 'tries' => 0]);
 

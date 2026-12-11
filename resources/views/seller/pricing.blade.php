@@ -1,6 +1,6 @@
 @extends('seller.layout')
-@section('title', 'Seller Pricing | 5% Commission, No Monthly Fee | Peyton Ghalib')
-@section('description', 'Selling on Peyton Ghalib costs 5% commission per sale. No monthly, setup or listing fees.')
+@section('title', 'Seller Pricing | ' . config('marketplace.commission_percent') . '% Commission, No Monthly Fee | Peyton Ghalib')
+@section('description', 'Selling on Peyton Ghalib costs ' . config('marketplace.commission_percent') . '% commission per sale. No monthly, setup or listing fees.')
 
 @section('content')
 <section class="pg-sec"><div class="pg-wide" style="max-width:560px">

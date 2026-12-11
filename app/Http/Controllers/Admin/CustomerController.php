@@ -24,6 +24,42 @@ class CustomerController extends Controller
     /** @var array<string, string>|null Memo for lastOfferSentAt(). */
     protected ?array $offerMap = null;
 
+    /** Closes (or reopens) a shopper's account. A closed account is signed out everywhere on its next request. */
+    public function ban(Request $request, User $user)
+    {
+        abort_if($user->isAdmin(), 403);
+        $data = $request->validate(['action' => 'required|in:ban,unban', 'reason' => 'nullable|required_if:action,ban|string|max:200']);
+        $ban = $data['action'] === 'ban';
+        $user->forceFill(['banned_at' => $ban ? now() : null, 'ban_reason' => $ban ? $data['reason'] : null])->save();
+        \App\Models\AdminAction::log('customer.' . $data['action'], $user, $user->email . ($ban ? ': ' . $data['reason'] : ''));
+
+        return back()->with('success', $user->email . ($ban ? ' is banned and signed out.' : ' can sign in again.'));
+    }
+
+    /** Emails the customer the normal password-reset link; the admin never sees or sets a password. */
+    public function sendReset(User $user)
+    {
+        abort_if($user->isAdmin(), 403);
+        $status = \Illuminate\Support\Facades\Password::sendResetLink(['email' => $user->email]);
+        \App\Models\AdminAction::log('customer.reset', $user, 'Password-reset link sent to ' . $user->email);
+
+        return back()->with($status === \Illuminate\Support\Facades\Password::RESET_LINK_SENT ? 'success' : 'error',
+            $status === \Illuminate\Support\Facades\Password::RESET_LINK_SENT ? 'Reset link emailed to ' . $user->email . '.' : __($status));
+    }
+
+    /** The admin audit log: every recorded decision, newest first, filterable by action group. */
+    public function audit(Request $request)
+    {
+        $type = (string) $request->query('type', '');
+
+        return view('admin.audit', [
+            'type' => $type,
+            'types' => \App\Models\AdminAction::distinct()->pluck('action')->map(fn ($a) => strtok($a, '.'))->unique()->sort()->values(),
+            'actions' => \App\Models\AdminAction::with('admin:id,name')->when($type !== '', fn ($q) => $q->where('action', 'like', addcslashes($type, '%_') . '.%'))
+                ->latest('id')->paginate(50)->withQueryString(),
+        ]);
+    }
+
     public function index(Request $request)
     {
         $tab = $request->input('tab') === 'subscribers' ? 'subscribers' : 'customers';

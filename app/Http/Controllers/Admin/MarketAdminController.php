@@ -32,6 +32,8 @@ class MarketAdminController extends Controller
             'seller' => $service->sideWithSeller($dispute, $data['note'] ?? null),
         };
 
+        $result === true && \App\Models\AdminAction::log('dispute.' . $data['action'], $dispute, 'Dispute #' . $dispute->id . (! empty($data['note']) ? ': ' . $data['note'] : ''));
+
         return $result === true
             ? back()->with('success', $data['action'] === 'seller' ? 'Closed in the seller\'s favor. The payout is released.' : 'Buyer refunded. The seller will not be paid for these items.')
             : back()->with('error', $result);
@@ -47,6 +49,7 @@ class MarketAdminController extends Controller
                 return back()->with('error', 'This case cannot be released by hand.');
             }
             $riskCase->update(['status' => 'cleared', 'note' => 'Released by admin #' . auth()->id(), 'resolved_at' => now()]);
+            \App\Models\AdminAction::log('risk.clear', $riskCase, 'Released hold on risk case #' . $riskCase->id);
 
             return back()->with('success', 'Hold released.');
         }

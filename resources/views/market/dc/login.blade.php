@@ -7,6 +7,13 @@
     <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600">Password<input type="password" name="password" required minlength="8" autocomplete="{{ !empty($loginUp) ? 'new-password' : 'current-password' }}" style="height:50px;border-radius:12px;border:1px solid #D1D5DB;padding:0 14px;font-size:15px;outline:0"></label>
     <?php if(!empty($loginUp)): ?><span style="font-size:13px;color:#4B5563">At least 8 characters. An account lets you track orders, save items and check out faster.</span><?php else: ?><a href="{{ route('password.request') }}" style="font-size:13px;font-weight:600">Forgot your password?</a><?php endif; ?><?php if($errors->any()): ?><span role="alert" style="font-size:13px;font-weight:600;color:#B91C1C;background:#FEE2E2;border-radius:12px;padding:10px 12px">{{ $errors->first() }}</span><?php endif; ?><?php if(session('status')): ?><span role="status" style="font-size:13px;font-weight:600;color:#15803D;background:#ECFDF3;border-radius:12px;padding:10px 12px">{{ session('status') }}</span><?php endif; ?>
     <button type="submit" style="height:54px;border-radius:999px;border:0;background:#C2410C;color:#FFFFFF;font-weight:800;font-size:16px;cursor:pointer">{{ !empty($loginUp) ? 'Create account' : 'Sign in' }}</button>
+    @if(config('services.google.client_id'))
+      <div style="display:flex;align-items:center;gap:10px;font-size:12px;color:#6B7280"><span style="flex:1;height:1px;background:#E5E7EB"></span>or<span style="flex:1;height:1px;background:#E5E7EB"></span></div>
+      <a href="{{ route('auth.google') }}" style="height:54px;border-radius:999px;border:1.5px solid #D1D5DB;background:#FFFFFF;color:#111827;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:10px">
+        <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.7 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.2-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>
+        Continue with Google
+      </a>
+    @endif
     
     
     <span style="font-size:12px;color:#4B5563;text-align:center;line-height:1.5">By continuing you agree to our <a href="/terms-and-conditions">Terms</a> and <a href="/privacy-policy">Privacy Policy</a>.</span>

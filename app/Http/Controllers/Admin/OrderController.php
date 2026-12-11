@@ -26,6 +26,10 @@ class OrderController extends Controller
             $query->where('payment_status', $request->payment);
         }
 
+        if ($request->filled('search')) {
+            $query->where('email', $request->string('search')->trim());
+        }
+
         $orders = $query->paginate(20)->withQueryString();
 
         $counts = [
@@ -201,6 +205,8 @@ class OrderController extends Controller
                     ? ' Customer email could not be sent — check the logs.'
                     : '');
         }
+
+        \App\Models\AdminAction::log('order.update', $order, 'Order #' . $order->id . ': ' . collect($data)->filter(fn ($v) => $v !== null && $v !== '')->map(fn ($v, $k) => "$k=$v")->implode(', '));
 
         return back()->with('success', $message);
     }

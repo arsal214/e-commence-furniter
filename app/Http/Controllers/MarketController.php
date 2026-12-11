@@ -101,8 +101,15 @@ class MarketController extends Controller
         $base = self::baseFor('search', ['q' => $q]);
         $stores = Seller::live()->where('store_name', 'like', $like)->orderBy('store_name')->limit(6)->get();
 
+        // Nothing found: try the spelling our listings use ("sofs" -> "sofa"), unless the shopper asked for their exact words.
+        if (! $request->boolean('exact') && $stores->isEmpty() && (clone $base)->doesntExist() && ($fixed = \App\Support\SpellFix::correct($q))) {
+            return redirect()->route('search', ['q' => $fixed, 'was' => $q]);
+        }
+        $was = is_string($request->query('was')) ? mb_substr(trim($request->query('was')), 0, 100) : '';
+
         return $this->page($request, $base, [
             'title' => "{$q} | Search | Peyton Ghalib", 'description' => "Search results for {$q} on Peyton Ghalib.", 'robots' => 'noindex, follow',
+            'spellNote' => $was !== '' && $was !== $q ? ['was' => $was, 'href' => route('search', ['q' => $was, 'exact' => 1])] : null,
             'heading' => "Results for \"{$q}\"", 'kicker' => 'SEARCH RESULTS', 'crumb' => "Search: {$q}",
             'subs' => $stores->map(fn ($s) => ['name' => 'Store: ' . $s->store_name, 'href' => $s->url(), 'on' => false])->all(),
         ]);
@@ -155,7 +162,7 @@ class MarketController extends Controller
         return view('market.list', PageViews::list($request, $page, ['title' => $meta['heading'], 'kicker' => $meta['kicker'], 'crumb' => $meta['crumb'] ?? $meta['heading'],
             'sort' => $sort, 'subs' => $meta['subs'] ?? [], 'promoted' => $promoted]) + [
             'facets' => self::facets($facetBase, $meta['specFields'] ?? []),
-            'title' => $meta['title'], 'description' => $meta['description'], 'robots' => $meta['robots'] ?? null,
+            'title' => $meta['title'], 'description' => $meta['description'], 'robots' => $meta['robots'] ?? null, 'spellNote' => $meta['spellNote'] ?? null,
         ]);
     }
 

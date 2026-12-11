@@ -22,6 +22,7 @@ class ShipmentService
         $order->loadMissing('items');
         $lines = $order->items->whereNotNull('seller_id')->groupBy('seller_id');
         $promoted = Seller::whereIn('id', $lines->keys())->where('ads_active', true)->pluck('id');
+        \App\Support\StoreSettings::apply(); // the admin's commission rate, also when this runs outside a web request
 
         foreach ($lines as $sellerId => $items) {
             // What the buyer paid for these items, plus the shipping this seller charged for them.

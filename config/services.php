@@ -40,6 +40,12 @@ return [
     ],
 
     // Sellers link their eBay / Amazon accounts (Seller Center › Channels). Each stays hidden until its keys are set.
+    // Google sign-in (OAuth web client). Authorized redirect URI: {APP_URL}/auth/google/callback
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+    ],
+
     'ebay' => [
         'client_id' => env('EBAY_CLIENT_ID'),
         'client_secret' => env('EBAY_CLIENT_SECRET'),

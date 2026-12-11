@@ -17,6 +17,23 @@ class ModerationController extends Controller
         return view('admin.market', ['page' => 'products', 'heading' => 'Product moderation'] + \App\Support\AdminViews::products($request));
     }
 
+    /** Approve or remove several listings at once. Each goes through decide(), so emails and the audit log stay the same. */
+    public function bulk(Request $request)
+    {
+        $data = $request->validate(['ids' => 'required|array|max:100', 'ids.*' => 'integer', 'action' => 'required|in:approve,remove',
+            'note' => ['nullable', 'string', 'max:500', 'required_if:action,remove', 'min:5']],
+            ['ids.required' => 'Tick at least one listing.', 'note.required_if' => 'Tell the sellers why they were removed.']);
+        $done = 0;
+        foreach (Product::whereNotNull('seller_id')->whereIn('id', $data['ids'])->get() as $p) {
+            $this->decide($request, $p);
+            $done += session('success') ? 1 : 0;
+            session()->forget(['success', 'error']);
+        }
+
+        return redirect()->route('admin.moderation.index', ['tab' => $request->input('back', 'pending')])
+            ->with('success', $done . ' ' . \Illuminate\Support\Str::plural('listing', $done) . ($data['action'] === 'approve' ? ' approved.' : ' removed. The sellers were emailed.'));
+    }
+
     public function show(Product $product)
     {
         abort_unless($product->seller_id, 404); // house products are not moderated
@@ -50,6 +67,7 @@ class ModerationController extends Controller
             return back()->with('error', 'That listing already has this decision.');
         }
 
+        \App\Models\AdminAction::log('listing.' . $data['action'], $locked, $locked->name . (! empty($data['note']) ? ': ' . $data['note'] : ''));
         if ($data['action'] === 'remove') {
             try {
                 Mail::to($locked->seller->user->email)->send(new SellerNoticeMail(

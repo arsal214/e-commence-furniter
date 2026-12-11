@@ -100,6 +100,23 @@
                     @if($customer->marketing_opt_out_at)
                         <span class="inline-block mt-1 text-[11px] font-medium px-1.5 py-0.5 rounded bg-red-50 text-red-600 border border-red-100">Unsubscribed</span>
                     @endif
+                    @if($customer->banned_at)
+                        <span class="inline-block mt-1 text-[11px] font-medium px-1.5 py-0.5 rounded bg-gray-800 text-white" title="{{ $customer->ban_reason }}">Banned</span>
+                    @endif
+                    <details class="mt-1 text-xs">
+                        <summary class="cursor-pointer text-gray-500">Manage</summary>
+                        <div class="flex flex-col gap-2 mt-2">
+                            <a href="{{ route('admin.orders.index', ['search' => $customer->email]) }}" class="text-[#EA580C] font-medium">View orders →</a>
+                            <form method="POST" action="{{ route('admin.customers.reset', $customer) }}">@csrf<button class="text-gray-700 underline">Email password-reset link</button></form>
+                            <form method="POST" action="{{ route('admin.customers.ban', $customer) }}" class="flex gap-1 flex-wrap">@csrf
+                                @if($customer->banned_at)
+                                    <input type="hidden" name="action" value="unban"><button class="px-2 py-1 rounded bg-gray-100">Unban</button>
+                                @else
+                                    <input type="hidden" name="action" value="ban"><input name="reason" required maxlength="200" placeholder="Reason" class="border rounded px-2 py-1 min-w-0"><button class="px-2 py-1 rounded bg-red-600 text-white">Ban</button>
+                                @endif
+                            </form>
+                        </div>
+                    </details>
                 </td>
                 <td class="px-5 py-3 text-gray-700">{{ $customer->orders_count }}</td>
                 <td class="px-5 py-3 text-gray-700">${{ number_format((float) $customer->orders_total, 2) }}</td>

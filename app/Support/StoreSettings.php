@@ -32,6 +32,9 @@ class StoreSettings
             'sold_badge_enabled' => ['Offers & badges', 'Show "N sold" on product cards', 'Real units from paid orders in the last 30 days.', 'bool', 'checkout.sold_badge_enabled'],
             'sold_badge_min' => ['Offers & badges', 'Show "N sold" only from', 'Hide the badge below this many units.', 'int', 'checkout.sold_badge_min', 1, 1000],
 
+            'commission_percent' => ['Marketplace fees', 'Commission on each sale (%)', 'Taken from the seller\'s item price on every new order. Orders already placed keep the rate they were placed at.', 'money', 'marketplace.commission_percent', 0, 30],
+            'promoted_percent' => ['Marketplace fees', 'Extra commission for promoted listings (%)', 'Added on top for sellers who promote their listings.', 'money', 'marketplace.promoted_percent', 0, 30],
+            'pay_later' => ['Payments & tracking', 'Advertise "pay in 4" (Klarna / Afterpay)', 'Turn on only after Klarna or Afterpay is enabled in the Stripe dashboard. Shows "Or 4 interest-free payments of…" on product pages.', 'bool', 'marketplace.pay_later'],
             'apple_pay' => ['Payments & tracking', 'Mention Apple Pay / Google Pay', 'Turn on only after the wallets work in Stripe and Apple Pay domain verification is done. This controls the icon and FAQ wording, not Stripe itself.', 'bool', 'checkout.apple_pay'],
             'meta_capi_enabled' => ['Payments & tracking', 'Send Meta server-side events', 'Conversions API. Also needs META_CAPI_TOKEN in .env; with no token nothing is sent.', 'bool', 'services.meta.capi_enabled'],
         ];

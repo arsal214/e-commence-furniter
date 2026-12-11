@@ -18,6 +18,8 @@ use App\Http\Controllers\SitemapController;
 // ──────────────────────────────────────────────
 Route::get('/login',    [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login',   [AuthController::class, 'login']);
+Route::get('/auth/google', [AuthController::class, 'google'])->middleware('throttle:20,1,google-auth')->name('auth.google');
+Route::get('/auth/google/callback', [AuthController::class, 'googleCallback'])->middleware('throttle:20,1,google-auth')->name('auth.google.callback');
 Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
 Route::post('/register',[AuthController::class, 'register']);
 Route::post('/logout',  [AuthController::class, 'logout'])->name('logout');
@@ -276,10 +278,14 @@ Route::prefix('admin')->middleware(['auth', 'admin'])->group(function () {
     Route::get('sellers/{seller}/documents/{type}', [Admin\SellerController::class, 'document'])->name('admin.sellers.document');
     Route::get('moderation',               [Admin\ModerationController::class, 'index'])->name('admin.moderation.index');
     Route::get('moderation/{product}',     [Admin\ModerationController::class, 'show'])->name('admin.moderation.show');
+    Route::post('moderation-bulk',         [Admin\ModerationController::class, 'bulk'])->name('admin.moderation.bulk');
     Route::post('moderation/{product}',    [Admin\ModerationController::class, 'decide'])->name('admin.moderation.decide');
 
     // Marketing: one-to-one deals & offers email.
     Route::get('customers',        [Admin\CustomerController::class, 'index'])->name('admin.customers.index');
+    Route::post('customers/{user}/ban',   [Admin\CustomerController::class, 'ban'])->name('admin.customers.ban');
+    Route::post('customers/{user}/reset', [Admin\CustomerController::class, 'sendReset'])->middleware('throttle:10,1,admin-reset')->name('admin.customers.reset');
+    Route::get('audit-log',        [Admin\CustomerController::class, 'audit'])->name('admin.audit');
     Route::get('campaigns/compose',  [Admin\CampaignController::class, 'compose'])->name('admin.campaigns.compose');
     Route::post('campaigns/preview', [Admin\CampaignController::class, 'preview'])->name('admin.campaigns.preview');
     Route::post('campaigns/send',    [Admin\CampaignController::class, 'send'])->name('admin.campaigns.send');

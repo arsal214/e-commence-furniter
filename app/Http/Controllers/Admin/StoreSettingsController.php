@@ -45,6 +45,7 @@ class StoreSettingsController extends Controller
         $changed = array_keys(array_filter($defs, fn ($_, $k) => ($before[$k] ?? '') !== (string) ($input[$k] ?? ''), ARRAY_FILTER_USE_BOTH));
         if ($changed) {
             Log::info('Store settings changed by admin #' . $request->user()?->id . ': ' . implode(', ', $changed));
+            \App\Models\AdminAction::log('settings.update', null, collect($changed)->map(fn ($k) => $k . '=' . (($input[$k] ?? '') === '' ? 'default' : $input[$k]))->implode(', '));
         }
 
         return back()->with('success', 'Store settings saved. They are live now.');

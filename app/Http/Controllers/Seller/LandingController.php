@@ -41,7 +41,7 @@ class LandingController extends Controller
                 ['Verified email', "We'll send a 6-digit code"],
             ],
             'faq' => [
-                ['What does it cost?', 'No monthly fee. We take 5% commission on each sale, and card processing is included in it. While promoted listings are on, the commission is 6%.'],
+                ['What does it cost?', 'No monthly fee. We take ' . config('marketplace.commission_percent') . '% commission on each sale, and card processing is included in it. While promoted listings are on, the commission is 6%.'],
                 ['How long does approval take?', 'Most applications are reviewed by our team within 1–2 business days. New products are also reviewed before they go live.'],
                 ['When do I get paid?', 'Daily, for orders that have been delivered. Higher seller levels get paid sooner after delivery.'],
                 ['Can I sell outside the US?', 'Not yet. Peyton Ghalib is US-only for both sellers and shoppers.'],

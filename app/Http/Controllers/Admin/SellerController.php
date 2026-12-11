@@ -72,6 +72,7 @@ class SellerController extends Controller
         }
 
         $this->notify($result['seller'], $result['status'], $data['note'] ?? null);
+        \App\Models\AdminAction::log('seller.' . $data['action'], $result['seller'], $result['seller']->store_name . ' → ' . $result['status'] . (! empty($data['note']) ? ': ' . $data['note'] : ''));
 
         return redirect()->route('admin.sellers.index')->with('success', $result['seller']->store_name . ': ' . str_replace('_', ' ', $result['status']) . '. The seller was emailed.');
     }

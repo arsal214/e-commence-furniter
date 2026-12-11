@@ -57,6 +57,7 @@
             'Settings' => [
                 ['admin.site-text.index', ['admin.site-text*'], 'text-box-edit-outline', 'Site text & SEO', 0, 'orange'],
                 ['admin.store-settings.index', ['admin.store-settings*'], 'cog-outline', 'Store settings', 0, 'orange'],
+                ['admin.audit', ['admin.audit'], 'history', 'Audit log', 0, 'orange'],
             ],
         ];
     @endphp

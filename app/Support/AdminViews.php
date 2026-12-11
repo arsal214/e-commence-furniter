@@ -164,7 +164,7 @@ class AdminViews
             'modRows' => $page->getCollection()->map(function (Product $p) use ($colors) {
                 [$label, $bg, $fg] = $colors[$p->moderation_status] ?? $colors['pending'];
 
-                return ['name' => $p->name, 'seller' => $p->seller->store_name, 'cat' => trim(($p->category?->parent?->name ? $p->category->parent->name . ' › ' : '') . $p->category?->name, ' ›'),
+                return ['id' => $p->id, 'name' => $p->name, 'seller' => $p->seller->store_name, 'cat' => trim(($p->category?->parent?->name ? $p->category->parent->name . ' › ' : '') . $p->category?->name, ' ›'),
                     'price' => MarketViews::money($p->from_price), 'tint' => MarketViews::tint(($p->category?->parent ?? $p->category)?->slug), 'img' => $p->image ? Product::imageUrl($p->image) : null,
                     'status' => $label, 'bg' => $bg, 'fg' => $fg, 'fc' => $p->moderation_status === 'flagged' ? '#B91C1C' : '#4B5563',
                     'flag' => $p->moderation_note ?: ($p->moderation_status === 'pending' ? 'New or edited listing · ' . $p->variants()->count() . ' options' : ''),

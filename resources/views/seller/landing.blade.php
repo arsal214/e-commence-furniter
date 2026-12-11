@@ -1,13 +1,13 @@
 @extends('seller.layout')
-@section('title', 'Sell on Peyton Ghalib | 5% Commission, No Monthly Fee')
-@section('description', 'Open your US online store on Peyton Ghalib. No monthly fee, just 5% commission when you sell, and daily payouts to your US bank.')
+@section('title', 'Sell on Peyton Ghalib | ' . config('marketplace.commission_percent') . '% Commission, No Monthly Fee')
+@section('description', 'Open your US online store on Peyton Ghalib. No monthly fee, just ' . config('marketplace.commission_percent') . '% commission when you sell, and daily payouts to your US bank.')
 
 @section('content')
 <section class="pg-hero"><div class="pg-wide pg-hero__in">
   <div>
     <span class="pg-eyebrow">FOR US BUSINESSES</span>
     <h1>Sell to American shoppers. Pay only when you sell.</h1>
-    <p>No monthly fee. Just 5% commission on each sale. Daily payouts to your US bank for delivered orders.</p>
+    <p>No monthly fee. Just {{ config('marketplace.commission_percent') }}% commission on each sale. Daily payouts to your US bank for delivered orders.</p>
     <div class="pg-actions">
       <a class="pg-btn" href="{{ route('seller.signup') }}">Open your store</a>
     </div>

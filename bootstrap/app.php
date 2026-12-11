@@ -40,6 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\SeoNoindex::class,
             \App\Http\Middleware\SecurityHeaders::class,
             \App\Http\Middleware\TrackLoginSession::class,
+            \App\Http\Middleware\SignOutBanned::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
