@@ -250,6 +250,10 @@ class CheckoutController extends Controller
             return redirect()->route('cart')->with('error', 'Your cart is empty.');
         }
 
+        if (\App\Models\SellerBlock::anyBlocks(Product::whereIn('id', collect($this->cart->items())->pluck('id')->filter())->pluck('seller_id'), $request->user()?->id)) {
+            return redirect()->route('cart')->with('error', \App\Models\SellerBlock::MESSAGE . ' Remove that store\'s items to check out.');
+        }
+
         $countries = config('checkout.countries', []);
 
         // Gift registry: the address comes from the registry owner's saved address, on the server; the buyer never sees it.

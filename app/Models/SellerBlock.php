@@ -18,4 +18,14 @@ class SellerBlock extends Model
     {
         return $sellerId && $userId && static::where('seller_id', $sellerId)->where('user_id', $userId)->exists();
     }
+
+    /** Any store in this set of seller ids that has blocked the user. */
+    public static function anyBlocks(iterable $sellerIds, ?int $userId): bool
+    {
+        $ids = collect($sellerIds)->filter()->unique();
+
+        return $userId && $ids->isNotEmpty() && static::whereIn('seller_id', $ids)->where('user_id', $userId)->exists();
+    }
+
+    public const MESSAGE = 'This seller is not accepting orders, offers or messages from your account.';
 }

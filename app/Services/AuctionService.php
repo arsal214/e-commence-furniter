@@ -74,6 +74,9 @@ class AuctionService
             if (! self::live($p) || ! $p->is_active || $p->moderation_status !== 'approved') {
                 return 'This auction has ended.';
             }
+            if (\App\Models\SellerBlock::blocks($p->seller_id, $user->id)) {
+                return \App\Models\SellerBlock::MESSAGE;
+            }
             if ($p->seller?->user_id === $user->id) {
                 return 'You cannot bid on your own listing.';
             }

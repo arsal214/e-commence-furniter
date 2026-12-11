@@ -28,6 +28,9 @@ class MessageService
     public function send(Conversation $conversation, string $from, User $author, string $body): true|string
     {
         $body = trim(strip_tags($body));
+        if ($from === 'buyer' && \App\Models\SellerBlock::blocks($conversation->seller_id, $author->id)) {
+            return \App\Models\SellerBlock::MESSAGE;
+        }
         if ($body === '' || mb_strlen($body) > self::MAX_LENGTH) {
             return 'Write a message of up to ' . self::MAX_LENGTH . ' characters.';
         }

@@ -19,6 +19,7 @@ class OfferService
 
         if (! $product->accepts_offers || ! $product->seller) $fail('This listing does not take offers.');
         if ($product->seller->user_id === $buyer->id) $fail('You cannot make an offer on your own listing.');
+        if (\App\Models\SellerBlock::blocks($product->seller_id, $buyer->id)) $fail(\App\Models\SellerBlock::MESSAGE);
         if ($amount <= 0 || $amount >= $price) $fail('Your offer must be below the price of $' . number_format($price, 2) . '.');
         if ($qty < 1 || $qty > max(1, (int) $product->stock)) $fail('Choose a quantity that is in stock.');
         if (Offer::where('product_id', $product->id)->where('buyer_id', $buyer->id)->whereIn('status', ['pending', 'countered'])->where('expires_at', '>', now())->exists()) {

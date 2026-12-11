@@ -127,6 +127,9 @@ class CartController extends Controller
         $found   = Product::fromRef($request->product_id);
         $product = Product::visible()->findOrFail($found?->id ?? 0);
         $qty     = (int) $request->input('qty', 1);
+        if (\App\Models\SellerBlock::blocks($product->seller_id, $request->user()?->id)) {
+            return $request->wantsJson() ? response()->json(['status' => 'error', 'message' => \App\Models\SellerBlock::MESSAGE], 422) : back()->with('error', \App\Models\SellerBlock::MESSAGE);
+        }
         // Auctions are bought by bidding; the winner pays through their winning offer.
         if ($product->isAuction()) {
             return $request->wantsJson() ? response()->json(['status' => 'error', 'message' => 'This item is sold by auction. Place a bid instead.'], 422)
