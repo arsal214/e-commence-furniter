@@ -121,7 +121,7 @@ class AuctionService
                     $closed++;
                     $sellerEmail = $p->seller?->user?->email;
                     if (! $met) {
-                        $this->mail($sellerEmail, "Your auction ended without a sale: {$p->name}", ($leader ? 'The reserve price was not met.' : 'Nobody bid.') . ' You can relist it from Seller Center › Listings › Unsold.');
+                        $p->seller?->wantsEmail('unsold') && $this->mail($sellerEmail, "Your auction ended without a sale: {$p->name}", ($leader ? 'The reserve price was not met.' : 'Nobody bid.') . ' You can relist it from Seller Center › Listings › Unsold.');
 
                         return;
                     }

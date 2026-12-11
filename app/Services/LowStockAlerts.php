@@ -16,7 +16,7 @@ class LowStockAlerts
         Seller::live()->with('user')->where(fn ($q) => $q->whereNull('low_stock_mailed_at')->orWhere('low_stock_mailed_at', '<', now()->subHours(20)))
             ->each(function (Seller $seller) use (&$sent) {
                 $low = ProductController::lowStock($seller)->orderBy('stock')->limit(20)->get(['id', 'name', 'stock']);
-                if ($low->isEmpty() || ! $seller->user?->email) {
+                if ($low->isEmpty() || ! $seller->user?->email || ! $seller->wantsEmail('low_stock')) {
                     return;
                 }
                 $body = "These listings have {$seller->low_stock_at} or fewer left:\n\n"

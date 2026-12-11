@@ -105,6 +105,14 @@ class Seller extends Model
     }
 
     /** Buyers see a store only when it is approved. */
+    /** Emails a seller may switch off. Orders, payouts, disputes and account notices always go out. */
+    public const EMAIL_CHOICES = ['messages' => 'A buyer sends you a message', 'low_stock' => 'Daily low-stock summary', 'unsold' => 'An auction ends without a sale'];
+
+    public function wantsEmail(string $key): bool
+    {
+        return ($this->email_prefs[$key] ?? true) !== false;
+    }
+
     public function isLive(): bool
     {
         return $this->status === 'approved';

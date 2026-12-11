@@ -67,7 +67,7 @@ class MessageService
             return;
         }
         $conversation->loadMissing('buyer', 'seller.user');
-        $to = $message->from === 'buyer' ? $conversation->seller?->user?->email : $conversation->buyer?->email;
+        $to = $message->from === 'buyer' ? ($conversation->seller?->wantsEmail('messages') ? $conversation->seller?->user?->email : null) : $conversation->buyer?->email;
         if (! $to) {
             return;
         }
