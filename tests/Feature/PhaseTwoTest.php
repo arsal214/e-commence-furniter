@@ -49,6 +49,17 @@ class PhaseTwoTest extends TestCase
         $this->get('/shop?offers=1')->assertSee('Oak table')->assertDontSee('Pine table');
     }
 
+    public function test_lists_scroll_instead_of_paging(): void
+    {
+        foreach (range(1, 30) as $i) {
+            $this->product("Table {$i}");
+        }
+        $first = $this->get('/category/tables')->assertOk()->assertDontSee('30 results')->assertDontSee('Page 1 of 2');
+        $this->assertStringContainsString('rel="next" data-more', $first->getContent());
+        $this->assertStringContainsString('data-grid', $first->getContent());
+        $this->assertStringNotContainsString('data-more', $this->get('/category/tables?page=2')->assertOk()->getContent()); // last page: nothing more to load
+    }
+
     public function test_saved_search_emails_only_new_matches(): void
     {
         Mail::fake();

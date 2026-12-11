@@ -2,7 +2,7 @@
   <div style="max-width:1320px;margin:0 auto;padding:20px clamp(12px,4vw,40px) 0;display:flex;flex-direction:column;gap:18px">
     <div style="font-size:13px;color:#6B7280;display:flex;gap:8px;flex-wrap:wrap"><a href="/" style="color:#4B5563">Home</a><span>/</span><span style="color:#111827;font-weight:600">{{ $list['crumb'] ?? '' }}</span></div>
     <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap">
-      <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:12px;font-weight:800;letter-spacing:.14em;color:#C2410C">{{ $list['kicker'] ?? '' }}</span><h1 style="margin:0;font-size:clamp(26px,3.4vw,38px);font-weight:800;letter-spacing:-.03em">{{ $list['title'] ?? '' }}</h1><span style="font-size:14px;color:#4B5563">{{ $list['count'] ?? '' }}</span></div>
+      <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:12px;font-weight:800;letter-spacing:.14em;color:#C2410C">{{ $list['kicker'] ?? '' }}</span><h1 style="margin:0;font-size:clamp(26px,3.4vw,38px);font-weight:800;letter-spacing:-.03em">{{ $list['title'] ?? '' }}</h1></div>
       <div class="dc-desk"><label style="display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600">Sort by<select data-nav aria-label="Sort by" style="height:44px;border-radius:12px;border:1px solid #D1D5DB;padding:0 14px;font-size:14px;background:#FFFFFF"><?php foreach($list['sorts'] ?? [] as $__k => $o): ?><option value="{{ $o['url'] }}" {{ $o['selected'] ? 'selected' : '' }}>{{ $o['label'] }}</option><?php endforeach; ?></select></label></div>
     </div>
     <?php if(!empty($list['hasSubs'])): ?><div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:2px"><?php foreach($list['subs'] ?? [] as $__k => $s): ?><a href="{{ $s['href'] ?? '' }}" style="flex:none;height:40px;padding:0 18px;border-radius:999px;border:1px solid {{ $s['bd'] ?? '' }};background:{{ $s['bg'] ?? '' }};color:{{ $s['fg'] ?? '' }};font-size:14px;font-weight:600;display:flex;align-items:center;white-space:nowrap">{{ $s['name'] ?? '' }}</a><?php endforeach; ?></div><?php endif; ?>
@@ -20,7 +20,7 @@
       </div>
       <div style="flex:1;min-width:0">
         <?php if(!empty($list['some'])): ?>
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(176px,44%),1fr));gap:28px 16px">
+          <div data-grid style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(176px,44%),1fr));gap:28px 16px">
             <?php foreach($list['items'] ?? [] as $__k => $p): ?>
               <a href="{{ $p['href'] ?? '' }}" style="display:flex;flex-direction:column;gap:8px;color:#111827;min-width:0">
                 <div style="position:relative;aspect-ratio:1;border-radius:16px;background:{{ $p['tint'] ?? '' }};display:flex;align-items:center;justify-content:center">
@@ -56,7 +56,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px;font-weight:800">Filters</b><button data-act="closeSheet" aria-label="Close" style="width:44px;height:44px;border:0;background:#F3F4F6;border-radius:50%;display:flex;align-items:center;justify-content:center"><span aria-hidden="true" style="display:inline-block;flex:none;width:20px;height:20px;background-position:center;background-size:contain;background-repeat:no-repeat;background-image:{{ $ic['close'] ?? '' }}"></span></button></div>
         <?php foreach($list['filters'] ?? [] as $__k => $f): ?><a href="{{ $f["href"] }}" style="display:flex;align-items:center;gap:12px;border:0;background:transparent;padding:0;font-size:15px;min-height:44px;text-align:left"><span style="width:24px;height:24px;border-radius:6px;border:1.5px solid {{ $f['bd'] ?? '' }};background:{{ $f['bg'] ?? '' }};color:#FFFFFF;font-weight:800;display:flex;align-items:center;justify-content:center">{{ $f['mark'] ?? '' }}</span>{{ $f['label'] ?? '' }}</a><?php endforeach; ?>
         <div style="max-height:50vh;overflow-y:auto;display:flex;flex-direction:column;gap:12px">@include('market.partials.filters')</div>
-        <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px"><a href="{{ $list["clear"] }}" style="height:50px;border-radius:999px;border:1.5px solid #111827;background:#FFFFFF;font-weight:700;display:flex;align-items:center;justify-content:center">Clear</a><button data-act="closeSheet" style="height:50px;border-radius:999px;border:0;background:#C2410C;color:#FFFFFF;font-weight:800">Show {{ $list['count'] ?? '' }}</button></div>
+        <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px"><a href="{{ $list["clear"] }}" style="height:50px;border-radius:999px;border:1.5px solid #111827;background:#FFFFFF;font-weight:700;display:flex;align-items:center;justify-content:center">Clear</a><button data-act="closeSheet" style="height:50px;border-radius:999px;border:0;background:#C2410C;color:#FFFFFF;font-weight:800">Show results</button></div>
       </div>
     </div>
   </div>

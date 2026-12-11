@@ -49,16 +49,15 @@ class PageViews
         ]];
     }
 
+    /**
+     * Infinite scroll: a link to the next page that market.js loads into the grid above it as it scrolls into view.
+     * It stays a real link, so search engines and browsers without JavaScript still reach every page.
+     */
     public static function pager(LengthAwarePaginator $p): string
     {
-        if ($p->lastPage() <= 1) {
-            return '';
-        }
-        $link = fn ($url, $text) => $url ? '<a href="' . e($url) . '" style="height:44px;padding:0 20px;border-radius:999px;border:1.5px solid #111827;color:#111827;font-weight:700;font-size:14px;display:flex;align-items:center">' . $text . '</a>'
-            : '<span style="height:44px;padding:0 20px;border-radius:999px;border:1.5px solid #E5E7EB;color:#9CA3AF;font-size:14px;display:flex;align-items:center">' . $text . '</span>';
-
-        return '<nav aria-label="Pages" style="display:flex;gap:12px;align-items:center;justify-content:center;margin-top:28px">' . $link($p->previousPageUrl(), '← Previous')
-            . '<span style="font-size:14px;color:#4B5563">Page ' . $p->currentPage() . ' of ' . $p->lastPage() . '</span>' . $link($p->nextPageUrl(), 'Next →') . '</nav>';
+        return $p->hasMorePages()
+            ? '<a href="' . e($p->nextPageUrl()) . '" rel="next" data-more style="display:flex;justify-content:center;margin-top:28px;font-size:14px;font-weight:700;color:#4B5563">Show more</a>'
+            : '';
     }
 
     // ── product ────────────────────────────────────────────────────────────────────

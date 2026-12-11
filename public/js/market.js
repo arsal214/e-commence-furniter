@@ -174,3 +174,31 @@
   }
   setTimeout(function () { $$('.dc-flash').forEach(function (e) { e.remove(); }); }, 4500);
 })();
+
+/* Infinite scroll on product lists: the [data-more] link after a grid fetches the next page and appends its cards. */
+(function () {
+  function hook(more) {
+    if (!('IntersectionObserver' in window)) return; // old browsers keep the plain "Show more" link
+    var busy = false;
+    var io = new IntersectionObserver(function (entries) {
+      if (!entries[0].isIntersecting || busy) return;
+      busy = true;
+      more.textContent = 'Loading…';
+      fetch(more.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then(function (html) {
+          var doc = new DOMParser().parseFromString(html, 'text/html');
+          var next = doc.querySelector('[data-more]');
+          var grid = more.previousElementSibling;
+          var fresh = next ? next.previousElementSibling : doc.querySelector('[data-grid]');
+          if (grid && fresh) while (fresh.firstElementChild) grid.appendChild(fresh.firstElementChild);
+          if (next) { more.href = next.href; more.textContent = 'Show more'; busy = false; }
+          else { io.disconnect(); more.remove(); }
+        })
+        .catch(function () { io.disconnect(); more.textContent = 'Show more'; }); // the link still works on click
+    }, { rootMargin: '600px 0px' });
+    io.observe(more);
+  }
+  function init() { document.querySelectorAll('[data-more]').forEach(hook); }
+  document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', init) : init();
+})();
