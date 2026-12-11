@@ -50,6 +50,16 @@ class MoneyController extends Controller
             : back()->with('error', 'This order was already marked as shipped.');
     }
 
+    /** The seller says the parcel arrived; the buyer then has 48 hours to report a problem. */
+    public function delivered(Request $request, int $shipment, ShipmentService $shipments)
+    {
+        $s = Shipment::where('seller_id', $request->user()->seller->id)->findOrFail($shipment);
+
+        return $shipments->markDelivered($s)
+            ? redirect()->route('seller.orders', ['tab' => 'delivered'])->with('status', 'Marked as delivered. The buyer has ' . Shipment::CONFIRM_HOURS . ' hours to report a problem.')
+            : back()->with('error', 'Only shipped orders can be marked as delivered.');
+    }
+
     /** The seller refunds the buyer for their part of the order, in full. */
     public function refund(Request $request, int $shipment, \App\Services\DisputeService $disputes)
     {

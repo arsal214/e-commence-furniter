@@ -61,7 +61,10 @@
             </p>
             @if ($claim)
               <div class="pg-alert {{ $claim->status === 'refunded' ? 'ok' : 'err' }}" style="background:#FFF1E8;color:#7C2D12">Claim: {{ $claim->status === 'open' ? 'we are reviewing it' : ($claim->status === 'refunded' ? 'approved and refunded' : 'reviewed, no refund') }}.</div>
+            @elseif ($ship->claimWindowClosed())
+              <p class="pg-muted" style="margin:0 0 14px;font-size:13px">Received. The {{ \App\Models\Shipment::CONFIRM_HOURS }}-hour window to report a problem has closed.</p>
             @elseif ($order->payment_status === 'paid' && $ship->status !== 'refunded')
+              @if ($ship->confirmBy())<p style="margin:0 0 6px;font-size:13px;font-weight:700;color:#065F46">Delivered. Report a problem by {{ $ship->confirmBy()->format('M j, g:i A') }} to get a refund.</p>@endif
               <details style="margin:6px 0 14px"><summary style="cursor:pointer;font-weight:700;font-size:13px;color:#C2410C">Problem with this order? Open a Buyer Protection claim</summary>
                 <form method="POST" action="{{ route('claim.store', $order->tracking_number) }}" data-once style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
                   @csrf

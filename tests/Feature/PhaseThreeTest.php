@@ -164,6 +164,35 @@ class PhaseThreeTest extends TestCase
         $this->actingAs($this->seller->user)->get(route('seller.orders'))->assertOk();
     }
 
+    public function test_buyer_has_48_hours_after_delivery_to_claim(): void
+    {
+        $order = Order::create(['user_id' => $this->buyer->id, 'name' => 'B', 'email' => $this->buyer->email, 'phone' => '1', 'city' => 'x', 'address' => 'a', 'payment_method' => 'cod',
+            'payment_status' => 'paid', 'subtotal' => 100, 'shipping_cost' => 0, 'total' => 100, 'status' => 'shipped', 'shipping' => 'free', 'tracking_number' => 'FRN-48']);
+        OrderItem::create(['order_id' => $order->id, 'product_id' => $this->product('Desk')->id, 'seller_id' => $this->seller->id, 'name' => 'Desk', 'price' => 100, 'qty' => 1, 'total' => 100]);
+        $s = Shipment::create(['order_id' => $order->id, 'seller_id' => $this->seller->id, 'status' => 'shipped', 'gross' => 100, 'fee' => 5, 'net' => 95]);
+        $claim = fn () => $this->post(route('claim.store', 'FRN-48'), ['seller_id' => $this->seller->uuid, 'email' => $this->buyer->email, 'reason' => 'not_received', 'details' => 'Never got the parcel']);
+
+        $this->actingAs($this->seller->user)->post(route('seller.orders.delivered', $s))->assertSessionHas('status');
+        $s->refresh();
+        $this->assertSame('delivered', $s->status);
+        $this->assertTrue($s->release_at->gte(now()->addHours(47))); // no payout before the buyer's window ends
+        $this->actingAs($this->buyer)->get('/my-account/orders')->assertSee('Yes, I received it');
+
+        // Within 48 hours a claim opens; after 48 hours it is refused.
+        $claim()->assertSessionHas('success');
+        Dispute::query()->delete();
+        $this->travel(49)->hours();
+        $claim()->assertSessionHas('error');
+        $this->assertSame(0, Dispute::count());
+
+        // Confirming closes the window early.
+        $this->travelBack();
+        $s->update(['delivered_at' => now(), 'received_at' => null]);
+        $this->actingAs($this->buyer)->post(route('account.received', $s))->assertSessionHas('success');
+        $this->assertNotNull($s->fresh()->received_at);
+        $claim()->assertSessionHas('error');
+    }
+
     public function test_registry_purchases_are_counted(): void
     {
         $p = $this->product('Oak table');

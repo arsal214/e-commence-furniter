@@ -34,6 +34,15 @@
       @endif
     </div>
   @endif
+  @if(!empty($o['confirm']))
+    <div style="flex-basis:100%;background:#ECFDF5;color:#065F46;border-radius:14px;padding:10px 14px;font-size:14px;display:flex;flex-direction:column;gap:8px">
+      <b>Delivered. Did it arrive OK? Report any problem by {{ $o['confirm']['by'] }}. After that it can no longer be refunded.</b>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <form method="POST" action="{{ $o['confirm']['url'] }}">@csrf<button type="submit" style="{{ $pill }};background:#15803D;color:#FFFFFF;border-color:#15803D">Yes, I received it</button></form>
+        <a href="{{ $o['confirm']['claimUrl'] }}" style="{{ $pill }};display:inline-flex;align-items:center;color:#B91C1C;border-color:#FCA5A5">Not received / problem</a>
+      </div>
+    </div>
+  @endif
   @if(!empty($o['canRate']))
     <form method="POST" action="{{ route('feedback.store') }}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">@csrf
       <input type="hidden" name="order" value="{{ $o['no'] }}"><input type="hidden" name="seller" value="{{ $o['sellerRef'] }}">

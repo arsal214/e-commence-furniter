@@ -66,14 +66,34 @@ class ShipmentService
             $sales = round((float) $seller->delivered_sales + (float) $s->gross, 2);
             $seller->update(['delivered_sales' => $sales, 'level' => Seller::levelFor($sales)]);
 
-            // The hold is the level the seller has when the parcel arrives: it never gets longer afterwards.
-            $s->update(['release_at' => now()->addDays($seller->fresh()->holdDays())]);
+            // The hold is the level the seller has when the parcel arrives, but never ends before the buyer's 48-hour window.
+            $s->update(['release_at' => max(now()->addDays($seller->fresh()->holdDays()), now()->addHours(Shipment::CONFIRM_HOURS))]);
 
             $this->refreshOrder($s->order);
             app(RewardsService::class)->earnForDelivery($s->fresh());
+            $this->askBuyerToConfirm($s->fresh());
 
             return true;
         });
+    }
+
+    /** The buyer says the parcel arrived fine: the claim window closes early. */
+    public function confirmReceived(Shipment $shipment): bool
+    {
+        return Shipment::whereKey($shipment->id)->where('status', 'delivered')->whereNull('received_at')
+            ->where('delivered_at', '>', now()->subHours(Shipment::CONFIRM_HOURS))->update(['received_at' => now()]) === 1;
+    }
+
+    protected function askBuyerToConfirm(Shipment $s): void
+    {
+        $order = $s->order;
+        try {
+            Mail::to($order->email)->send(new \App\Mail\SellerNoticeMail("Order {$order->tracking_number} was delivered", 'Did your order arrive?',
+                'Your order was marked as delivered. If it did not arrive, or something is wrong with it, report it within ' . Shipment::CONFIRM_HOURS . ' hours (by ' . $s->confirmBy()->format('M j, g:i A') . ') to get a refund. After that the order is treated as received and can no longer be refunded.',
+                null, 'Confirm or report a problem', route('track-order', ['tracking' => $order->tracking_number])));
+        } catch (\Throwable $e) {
+            Log::warning("Delivered email for order {$order->id} failed: " . $e->getMessage());
+        }
     }
 
     /** Parcels the carrier would have delivered by now, left alone while the buyer has an open claim. */

@@ -78,6 +78,7 @@ Route::prefix('seller')->name('seller.')->middleware(['auth', 'seller'])->group(
     $m = \App\Http\Controllers\Seller\MoneyController::class;
     Route::get('orders',            [$m, 'orders'])->name('orders');
     Route::post('orders/{shipment}/ship', [$m, 'ship'])->middleware('throttle:60,1,ship')->name('orders.ship');
+    Route::post('orders/{shipment}/delivered', [$m, 'delivered'])->middleware('throttle:60,1,deliver')->name('orders.delivered');
     Route::post('orders/{shipment}/refund', [$m, 'refund'])->middleware('throttle:20,1,seller-refund')->name('orders.refund');
     Route::post('orders/{shipment}/refund/partial', [$m, 'partialRefund'])->middleware('throttle:20,1,seller-partial-refund')->name('orders.refund.partial');
     Route::post('orders/{shipment}/refund/decline', [$m, 'declineRefund'])->middleware('throttle:20,1,seller-decline')->name('orders.refund.decline');
@@ -190,6 +191,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/my-account/data-export', [\App\Http\Controllers\AccountController::class, 'exportData'])->middleware('throttle:5,60,data-export')->name('account.export');
     Route::post('/my-account/delete', [\App\Http\Controllers\AccountController::class, 'destroyAccount'])->middleware('throttle:5,10,account-delete')->name('account.delete');
     Route::post('/my-account/orders/cancel', [\App\Http\Controllers\AccountController::class, 'requestCancel'])->middleware('throttle:10,1,cancel')->name('account.cancel');
+    Route::post('/my-account/orders/{shipment}/received', [\App\Http\Controllers\AccountController::class, 'received'])->middleware('throttle:20,1,received')->name('account.received');
     Route::post('/my-account/returns/{dispute}/shipped', [\App\Http\Controllers\AccountController::class, 'returnShipped'])->middleware('throttle:10,1,return-ship')->name('account.return.shipped');
 });
 

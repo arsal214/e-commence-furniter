@@ -63,6 +63,14 @@ class AccountController extends Controller
             'prices' => true, 'masked' => (bool) $order->registry_id, 'back' => route('account', 'orders')]);
     }
 
+    /** The buyer confirms a delivered parcel arrived fine. */
+    public function received(Request $request, \App\Models\Shipment $shipment, \App\Services\ShipmentService $shipments)
+    {
+        abort_unless($shipment->order?->user_id === $request->user()->id, 404);
+
+        return redirect('/my-account/orders')->with(...($shipments->confirmReceived($shipment) ? ['success', 'Thanks for confirming. Enjoy your order!'] : ['error', 'This order cannot be confirmed any more.']));
+    }
+
     public function returnShipped(Request $request, \App\Models\Dispute $dispute, \App\Services\DisputeService $disputes)
     {
         abort_unless($dispute->user_id === $request->user()->id && $dispute->status === 'open' && $dispute->return_status === 'awaiting_return', 404);

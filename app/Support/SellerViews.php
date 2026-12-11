@@ -193,9 +193,9 @@ class SellerViews
             'orderRows' => $rows->map(function (Shipment $s) use ($claims) {
                 $base = self::orderLine($s, $claims);
 
-                return array_merge($base, ['no' => $s->order->tracking_number, 'date' => $s->order->created_at->format('M j'), 'total' => self::money($s->gross), 'canShip' => $s->status === 'pending',
+                return array_merge($base, ['no' => $s->order->tracking_number, 'date' => $s->order->created_at->format('M j'), 'total' => self::money($s->gross), 'canShip' => $s->status === 'pending', 'deliverUrl' => $s->status === 'shipped' ? route('seller.orders.delivered', $s) : '',
                     'shipUrl' => route('seller.orders.ship', $s), 'slipUrl' => route('seller.orders.packing-slip', $s), 'labelUrl' => \App\Services\ShippoService::enabled() ? route('seller.orders.label', $s) : '', 'printUrl' => (string) $s->label_url, 'labeled' => in_array($s->status, ['shipped', 'delivered'], true), 'isReturn' => false,
-                    'labelText' => $s->status === 'delivered' ? 'Delivered ' . $s->delivered_at?->format('M j') : "Shipped with {$s->carrier} · tracking {$s->tracking_number}",
+                    'labelText' => $s->status === 'delivered' ? 'Delivered ' . $s->delivered_at?->format('M j') . ($s->received_at ? ' · buyer confirmed' : ($s->confirmBy()?->isFuture() ? ' · buyer can report a problem until ' . $s->confirmBy()->format('M j, g:i A') : '')) : "Shipped with {$s->carrier} · tracking {$s->tracking_number}",
                     'due' => $s->status === 'pending' ? $base['due'] : ($s->status === 'refunded' ? 'Buyer refunded' : 'You earn ' . self::money($s->net) . ' after commission')]);
             })->all(),
         ];

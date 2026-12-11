@@ -42,6 +42,9 @@ class DisputeService
         if (! $shipment || $shipment->status === 'refunded') {
             return 'There is nothing to claim for this seller.';
         }
+        if ($shipment->claimWindowClosed()) {
+            return 'This order was delivered and confirmed as received (problems must be reported within ' . Shipment::CONFIRM_HOURS . ' hours of delivery), so it can no longer be refunded.';
+        }
 
         $result = DB::transaction(function () use ($order, $sellerId, $shipment, $reason, $details, $email) {
             if (Dispute::where('order_id', $order->id)->where('seller_id', $sellerId)->where('status', 'open')->lockForUpdate()->exists()) {

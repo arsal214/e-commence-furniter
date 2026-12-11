@@ -96,6 +96,8 @@ class AccountViews
                 'canCancel' => $first->seller_id && $state === 'pending' && ! $cancels->has($order->id . '-' . $first->seller_id),
                 'cancelAsked' => $first->seller_id && $state === 'pending' && $cancels->has($order->id . '-' . $first->seller_id),
                 'canRate' => $first->seller_id && $state === 'delivered',
+                // 48 hours after delivery to say it arrived, or report a problem for a refund.
+                'confirm' => ($by = $ship?->confirmBy()) && $by->isFuture() ? ['by' => $by->format('M j, g:i A'), 'url' => route('account.received', $ship), 'claimUrl' => route('track-order', ['tracking' => $order->tracking_number])] : null,
                 'return' => ($rt = $returns->get($order->id . '-' . $first->seller_id)) ? ['status' => $rt->return_status, 'label' => $rt->return_label_url, 'tracking' => $rt->return_tracking,
                     'url' => route('account.return.shipped', $rt)] : null,
                 'myRating' => $ratings->get($order->id . '-' . $first->seller_id)?->rating,
