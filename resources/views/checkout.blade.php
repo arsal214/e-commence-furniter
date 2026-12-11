@@ -906,9 +906,11 @@
         wrap.classList.add('is-open');
         input.setAttribute('aria-expanded', 'true');
         render('');
-        // Whatever is already chosen sits in the box; selecting it means the
-        // first keystroke replaces it rather than appending to it.
-        input.select();
+        // An empty box with a search icon reads as "type here"; the current choice stays visible as the
+        // placeholder and comes back on close if nothing new is picked.
+        var now = selectedText();
+        input.value = '';
+        input.placeholder = (now ? now + ' — ' : '') + 'type to search…';
     }
 
     function close() {
@@ -920,6 +922,7 @@
         input.removeAttribute('aria-activedescendant');
         // A half-typed query is not a choice — the box goes back to showing
         // whatever the select actually holds.
+        input.placeholder = 'Search ' + (stateEl.dataset.label || 'state').toLowerCase() + '…';
         setInputToSelection();
     }
 

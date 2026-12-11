@@ -154,6 +154,8 @@
     text-overflow: ellipsis;
 }
 .co-combo__input:not(:placeholder-shown) { cursor: text; }
+.co-combo.is-open .co-combo__input { padding-left: 40px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239CA3AF' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 14px center; }
+.co-combo.is-open .co-combo__input::placeholder { color: #6B7280; }
 .co-combo__caret {
     position: absolute; top: 0; right: 14px; height: 50px;
     display: grid; place-items: center;
