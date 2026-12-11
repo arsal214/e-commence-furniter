@@ -51,6 +51,6 @@ class CategoryTreeTest extends TestCase
 
         $this->actingAs($user)->get(route('seller.products.create'))->assertOk()
             ->assertSee('id="cat-main"', false)
-            ->assertSee('Furniture › Sofas &amp; Couches', false);
+            ->assertSee('data-search=', false)->assertSee('Sofas &amp; Couches', false); // the Category list also matches its subcategories' names
     }
 }

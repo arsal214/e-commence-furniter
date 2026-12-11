@@ -36,17 +36,11 @@
       $catSpecs = collect($catTree->firstWhere('id', $catMain?->id)['subs'] ?? [])->firstWhere('id', $catNow)['specifics'] ?? [];
       $customNow = old('custom_specs', collect($product->specifications ?? [])->reject(fn ($r) => in_array($r['label'] ?? '', $catSpecs, true))->values()->all());
     @endphp
-    <label class="pg-field">Find a category
-      <input type="search" id="cat-search" list="cat-options" placeholder="Type to search, e.g. sofa, headphones, dog…" autocomplete="off">
-      <datalist id="cat-options">
-        @foreach($catTree as $c)@foreach($c['subs'] as $sub)<option value="{{ $c['name'] }}{{ $sub['id'] != $c['id'] ? ' › ' . $sub['name'] : '' }}"></option>@endforeach @endforeach
-      </datalist>
-    </label>
     <div class="sc-row" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
       <label class="pg-field {{ $errors->has('category_id') ? 'has-err' : '' }}">Category
         <select id="cat-main" required>
           <option value="">Choose a category…</option>
-          @foreach($catTree as $c)<option value="{{ $c['id'] }}" @selected($catMain?->id == $c['id'])>{{ $c['name'] }}</option>@endforeach
+          @foreach($catTree as $c)<option value="{{ $c['id'] }}" data-search="{{ collect($c['subs'])->pluck('name')->implode(' ') }}" @selected($catMain?->id == $c['id'])>{{ $c['name'] }}</option>@endforeach
         </select>
       </label>
       <label class="pg-field {{ $errors->has('category_id') ? 'has-err' : '' }}">Subcategory
@@ -239,7 +233,7 @@
         <input type="checkbox" name="is_active" value="1" style="width:18px;height:18px" @checked(old('is_active', $product->is_active))>
         Show to shoppers once approved
       </label>
-      <div style="font-size:13px;color:#4B5563;line-height:1.5;background:#F9FAFB;border-radius:12px;padding:12px">New listings are reviewed by our team — usually within 24 hours. Price and stock changes go live at once.</div>
+      <div style="font-size:13px;color:#4B5563;line-height:1.5;background:#F9FAFB;border-radius:12px;padding:12px">Listings go live as soon as you publish. Wording that matches our prohibited-items list waits for a quick check by our team.</div>
       <button class="pg-btn" type="submit">{{ $exists && $product->moderation_status !== 'draft' ? 'Save changes' : 'Publish' }}</button>
       <button class="pg-btn ghost" type="submit" name="draft" value="1" formnovalidate>Save as draft</button>
       <a href="{{ url('/prohibited-items') }}" style="font-size:13px;font-weight:700">Check the Prohibited Items policy</a>
@@ -255,10 +249,11 @@
 </form>
 @endif
 
+<script src="{{ asset('js/pg-dd.js') }}?v={{ filemtime(public_path('js/pg-dd.js')) }}"></script>
 <script>
   // Category → subcategory: the second list only shows the chosen category's subcategories.
   (function () {
-    var tree = @json($catTree), main = document.getElementById('cat-main'), sub = document.getElementById('cat-sub'), search = document.getElementById('cat-search');
+    var tree = @json($catTree), main = document.getElementById('cat-main'), sub = document.getElementById('cat-sub');
     function fill(mainId, subId) {
       var cat = tree.find(function (c) { return c.id == mainId; });
       sub.innerHTML = '';
@@ -266,6 +261,7 @@
       (cat ? cat.subs : []).forEach(function (s) { sub.add(new Option(s.name, s.id, false, s.id == subId)); });
       if (cat && cat.subs.length === 1) sub.value = cat.subs[0].id; // childless category: it is its own pick
       sub.disabled = !cat;
+      sub.dispatchEvent(new Event('pg:options'));
     }
     var specBox = document.getElementById('specifics'), specEmpty = document.getElementById('specifics-empty');
     function specs() {
@@ -281,13 +277,14 @@
       specEmpty.style.display = s ? 'none' : '';
     }
     sub.addEventListener('change', specs);
-    main.addEventListener('change', function () { fill(main.value); specs(); });
-    search.addEventListener('change', function () {
-      var parts = search.value.split(' › ');
-      var cat = tree.find(function (c) { return c.name === parts[0]; });
-      if (!cat) return;
-      var s = cat.subs.find(function (x) { return x.name === (parts[1] || cat.name); });
-      main.value = cat.id; fill(cat.id, s ? s.id : null); specs();
+    // Both lists search inside their own panel. Searching "headphones" finds Electronics, and picking it also picks the Headphones subcategory.
+    pgDropdown(main, { search: true, placeholder: 'Search, e.g. sofa, headphones, dog…' });
+    pgDropdown(sub, { search: true, placeholder: 'Search subcategories…' });
+    var mainSearch = main.parentNode.querySelector('.pg-dd__search');
+    main.addEventListener('change', function () {
+      var q = mainSearch.value.trim().toLowerCase(), cat = tree.find(function (c) { return c.id == main.value; });
+      var hit = q && cat && cat.subs.find(function (x) { return x.name.toLowerCase().indexOf(q) > -1; });
+      fill(main.value, hit ? hit.id : null); specs();
     });
   })();
 
