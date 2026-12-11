@@ -11,6 +11,16 @@ class Category extends Model
 {
     /** Cache key for the nav/footer category list. */
     private const NAV_CACHE_KEY = 'categories.navigation';
+
+    /** Original categories merged into the marketplace tree (categories:merge-legacy); their old URLs 301 to the new one. */
+    public const MERGED = [
+        'toys' => 'toys-games', 'water-bottles' => 'sports-outdoors-hydration', 'door-bells' => 'electronics-smart-home',
+        'caps-and-hats' => 'fashion-hats-caps', 'beauty-products' => 'beauty-health', 'glasses' => 'fashion-sunglasses',
+        'lamps' => 'home-kitchen-lighting', 'belts' => 'fashion-belts-wallets', 'mobile-accessories' => 'electronics',
+        'car-accessories' => 'automotive', 'kitchen-accessories' => 'home-kitchen', 'chairs' => 'furniture-chairs',
+        'sports' => 'sports-outdoors', 'bags' => 'fashion-bags', 'home-essentials' => 'home-kitchen', 'garden' => 'garden-outdoor',
+        'floor-care' => 'appliances-vacuums', 'storage-organization' => 'home-kitchen-storage', 'halloween' => 'seasonal-holiday-halloween',
+    ];
     protected $fillable = ['parent_id', 'name', 'slug', 'description', 'meta_title', 'meta_description', 'image', 'is_active', 'specifics'];
 
     protected $casts = [

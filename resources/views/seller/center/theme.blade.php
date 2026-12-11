@@ -12,7 +12,7 @@
   /* Cards */
   main [style*="background:#FFFFFF;border:1px solid #E5E7EB"],main .sc-box,main .sc-kpi{
     border-color:#E7E9EE!important;border-radius:20px!important;box-shadow:0 1px 2px rgba(15,23,42,.04),0 16px 40px rgba(15,23,42,.05);overflow-wrap:anywhere}
-  main [style*="background:#FFFFFF;border:1px solid #E5E7EB"]:empty::after{content:"Nothing here yet.";display:block;padding:44px 20px;text-align:center;font-size:14px;color:#64748B}
+  main [style*="background:#FFFFFF;border:1px solid #E5E7EB"]:empty::after,main .sc-empty::after{content:"Nothing here yet.";display:block;padding:44px 20px;text-align:center;font-size:14px;color:#64748B}
   main a.sc-kpi{transition:transform .15s,box-shadow .15s}
   main a.sc-kpi:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(15,23,42,.09)}
   main [style*="background:#111827;color:#FFFFFF;border-radius:18px"]{background:linear-gradient(135deg,#0F172A,#1E293B)!important;border-radius:20px!important;box-shadow:0 14px 30px rgba(15,23,42,.22)}

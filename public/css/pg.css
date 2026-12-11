@@ -256,3 +256,27 @@ input[type=file]::file-selector-button:hover{border-color:var(--pg-ink)}
 .pg-dd__panel ul{max-height:300px}
 .pg-field .pg-dd__search{height:44px;margin-bottom:8px;background:#F9FAFB url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239CA3AF' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 12px center;padding-left:38px;box-shadow:none}
 .pg-field .pg-dd__search:focus{background-color:#fff;border-color:var(--pg-brand);outline:0}
+
+/* Dropdowns everywhere in Seller Center (pg-dd.js): the panel, options and a tick on the chosen one. */
+.pg-dd{min-width:0}
+.pg-dd__btn{height:48px;border-radius:12px;font-size:15px;font-weight:500}
+.pg-dd__panel li{padding:10px 12px;font-size:14.5px;color:var(--pg-ink);gap:10px}
+.pg-dd__panel li:hover,.pg-dd__panel li.act{background:var(--pg-brand-tint);color:var(--pg-brand-dark)}
+.pg-dd__panel li.sel{background:#FFF7ED}
+.pg-dd__panel ul::-webkit-scrollbar{width:8px}.pg-dd__panel ul::-webkit-scrollbar-thumb{background:#E5E7EB;border-radius:8px}
+.pg-dd__panel{animation:pg-dd-in .12s ease-out}
+@keyframes pg-dd-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.sc-bulk .pg-dd{min-width:220px}.sc-bulk .pg-dd__btn{height:42px;font-size:14px;font-weight:600}
+@media(max-width:640px){.sc-bulk .pg-dd{flex:1 1 100%}}
+
+/* pg-dd outside a .pg-field too (bulk bar, team, inline forms). */
+.pg-dd__native{position:absolute!important;opacity:0;pointer-events:none;height:1px!important;width:1px!important;padding:0!important;border:0!important}
+.pg-dd__search{height:44px;width:100%;margin-bottom:8px;border-radius:10px;border:1px solid var(--pg-line);font-size:15px;background:#F9FAFB url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239CA3AF' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 12px center;padding:0 12px 0 38px}
+.pg-dd__search:focus{background-color:#fff;border-color:var(--pg-brand);outline:0}
+.pg-dd__btn{text-align:left;padding:0 40px 0 14px}
+
+/* Small previews of picked images (pg-forms.js). */
+.pg-thumbs{display:flex;flex-wrap:wrap;gap:10px;margin-top:2px}
+.pg-thumbs figure{margin:0;width:76px;display:flex;flex-direction:column;gap:4px}
+.pg-thumbs img{width:76px;height:76px;object-fit:cover;border-radius:12px;border:1px solid var(--pg-line);box-shadow:0 2px 6px -2px rgba(17,24,39,.15);background:#F3F4F6}
+.pg-thumbs figcaption{font-size:11px;font-weight:500;color:var(--pg-ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

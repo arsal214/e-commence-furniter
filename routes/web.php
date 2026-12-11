@@ -325,7 +325,7 @@ Route::get('/stores/{slug}/page/{uuid}', [\App\Http\Controllers\MarketController
 Route::get('/store/{slug}', [\App\Http\Controllers\MarketController::class, 'storeLegacy']); // old address: sent on to the new one
 Route::get('/shop-v1',          fn() => redirect('/shop', 301));
 Route::redirect('/categories', '/sitemap', 301); // the old categories page
-Route::redirect('/category/beauty-produts', '/category/beauty-products', 301); // SEO: typo fix (must precede dynamic route)
+Route::redirect('/category/beauty-produts', '/category/beauty-health', 301); // SEO: typo fix (must precede dynamic route)
 Route::get('/category/deals',   [\App\Http\Controllers\MarketController::class, 'deals'])->name('deals');
 Route::get('/category/{slug}',  [\App\Http\Controllers\MarketController::class, 'category'])->name('category.landing');
 Route::redirect('/product-category', '/shop', 301); // SEO: duplicate of /shop

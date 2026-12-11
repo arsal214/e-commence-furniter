@@ -1,6 +1,14 @@
 
-          <div style="display:flex;gap:8px;overflow-x:auto"><?php foreach($orderTabs ?? [] as $__k => $t): ?><a href="{{ $t['href'] ?? '#' }}" style="display:inline-flex;align-items:center;flex:none;height:42px;padding:0 16px;border-radius:999px;border:1.5px solid #111827;background:{{ $t['bg'] ?? '' }};color:{{ $t['fg'] ?? '' }};font-weight:700;font-size:13px;cursor:pointer">{{ $t['label'] ?? '' }}</a><?php endforeach; ?></div>
-          <div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:18px;overflow:hidden">
+          <div style="display:flex;gap:8px;overflow-x:auto;padding:4px 6px 16px;margin:-4px -6px -16px"><?php foreach($orderTabs ?? [] as $__k => $t): ?><a href="{{ $t['href'] ?? '#' }}" style="display:inline-flex;align-items:center;flex:none;height:42px;padding:0 16px;border-radius:999px;border:1.5px solid #111827;background:{{ $t['bg'] ?? '' }};color:{{ $t['fg'] ?? '' }};font-weight:700;font-size:13px;cursor:pointer">{{ $t['label'] ?? '' }}</a><?php endforeach; ?></div>
+          @if(empty($orderRows))
+          <div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:18px;padding:56px 24px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center">
+            <span aria-hidden="true" style="width:64px;height:64px;border-radius:20px;background:#FFF1E8;color:#C2410C;display:flex;align-items:center;justify-content:center;font-size:30px"><i class="mdi mdi-package-variant-closed"></i></span>
+            <b style="font-size:18px;font-weight:800;color:#111827">{{ $orderEmpty['title'] }}</b>
+            <span style="font-size:14px;color:#4B5563;max-width:420px;line-height:1.5">{{ $orderEmpty['text'] }}</span>
+            @if(!empty($orderEmpty['cta']))<a href="{{ $orderEmpty['cta'][1] }}" class="pg-btn sm" style="margin-top:6px">{{ $orderEmpty['cta'][0] }}</a>@endif
+          </div>
+          @else
+          <div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:18px">
             <?php foreach($orderRows ?? [] as $__k => $x): ?>
               <div style="padding:16px 18px;border-bottom:1px solid #F3F4F6;display:flex;flex-direction:column;gap:10px">
                 <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><span style="display:flex;flex-direction:column;gap:2px"><b style="font-size:15px">{{ $x['items'] ?? '' }}</b><span style="font-size:13px;color:#4B5563">{{ $x['no'] ?? '' }} · {{ $x['date'] ?? '' }}</span></span><span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><b style="font-size:15px">{{ $x['total'] ?? '' }}</b><span style="font-size:12px;font-weight:700;color:#9A3412">{{ $x['due'] ?? '' }}</span></span></div>@include('seller.center.order-details', ['x' => $x])
@@ -10,4 +18,5 @@
               </div>
             <?php endforeach; ?>
           </div>
+          @endif
         

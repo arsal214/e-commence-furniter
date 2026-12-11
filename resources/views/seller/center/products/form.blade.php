@@ -249,7 +249,6 @@
 </form>
 @endif
 
-<script src="{{ asset('js/pg-dd.js') }}?v={{ filemtime(public_path('js/pg-dd.js')) }}"></script>
 <script>
   // Category → subcategory: the second list only shows the chosen category's subcategories.
   (function () {

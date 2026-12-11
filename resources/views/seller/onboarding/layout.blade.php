@@ -50,20 +50,8 @@
     </div>
   </main>
 
-  <script src="{{ asset('js/pg-dd.js') }}?v={{ filemtime(public_path('js/pg-dd.js')) }}"></script>
+  <script src="{{ asset('js/pg-forms.js') }}?v={{ filemtime(public_path('js/pg-forms.js')) }}"></script>
   <script>
-    document.querySelectorAll('.pg-field select').forEach(function (sel) { pgDropdown(sel); });
-
-    // Upload zones: show the chosen file's name and size, and a tick once one is picked.
-    document.querySelectorAll('.pg-upload input[type=file]').forEach(function (inp) {
-      var zone = inp.closest('.pg-upload__zone'), name = zone.querySelector('[data-file]'), note = zone.querySelector('[data-hint]');
-      inp.addEventListener('change', function () {
-        var f = inp.files[0]; zone.classList.toggle('has', !!f);
-        name.textContent = f ? f.name : 'Choose a file';
-        note.textContent = f ? (f.size > 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(f.size / 1024)) + ' KB') + ' · click to replace' : 'or drag it here';
-      });
-    });
-
     // Sensitive numbers (EIN, SSN) show as dots. They render as text so the saved value survives a reload.
     document.querySelectorAll('input[data-reveal]').forEach(function (inp) { inp.type = 'password'; });
 

@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="{{ asset('css/dc.css') }}?v={{ filemtime(public_path('css/dc.css')) }}">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
   @include('seller.center.theme')
+<script src="{{ asset('js/pg-forms.js') }}?v={{ filemtime(public_path('js/pg-forms.js')) }}"></script>
 </head>
 <body>
   @include('seller.dc.top')
@@ -36,6 +37,10 @@
   @include('seller.dc.bottom')
 
   <script>
+    // A list card with no rows (only whitespace inside, which CSS :empty misses) says so instead of showing a bare line.
+    document.querySelectorAll('main [style*="background:#FFFFFF;border:1px solid #E5E7EB"]').forEach(function (c) {
+      if (!c.children.length && !c.textContent.trim()) c.classList.add('sc-empty');
+    });
     document.querySelectorAll('form[data-once]').forEach(function (f) {
       f.addEventListener('submit', function () { var b = f.querySelector('button[type=submit]'); if (b) b.disabled = true; });
     });

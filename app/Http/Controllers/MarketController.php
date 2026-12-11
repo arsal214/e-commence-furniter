@@ -69,7 +69,12 @@ class MarketController extends Controller
 
     public function category(Request $request, string $slug)
     {
-        $category = Category::where('slug', $slug)->where('is_active', true)->firstOrFail();
+        $category = Category::where('slug', $slug)->where('is_active', true)->first();
+        if (! $category) {
+            abort_unless(isset(Category::MERGED[$slug]), 404);
+
+            return redirect()->to(route('category.landing', Category::MERGED[$slug]) . ($request->getQueryString() ? '?' . $request->getQueryString() : ''), 301);
+        }
         $parent = $category->parent_id ? $category->parent : $category;
         $ids = $this->catalog->idsFor($category);
         $subs = $this->catalog->tree()->firstWhere('id', $parent->id)?->children ?? collect();

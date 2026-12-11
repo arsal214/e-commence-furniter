@@ -166,6 +166,12 @@ class SellerViews
         $claims = Dispute::where('seller_id', $seller->id)->where('status', 'open')->latest('id')->get()->unique('order_id')->keyBy('order_id');
 
         return [
+            'orderEmpty' => [
+                'pending' => ['title' => 'No orders to ship', 'text' => 'New paid orders show up here, with the date you need to ship them by. We also email you the moment one comes in.', 'cta' => ['+ Add a product', route('seller.products.create')]],
+                'shipped' => ['title' => 'Nothing on the way', 'text' => 'Orders you have shipped stay here until the carrier marks them delivered.'],
+                'delivered' => ['title' => 'No delivered orders yet', 'text' => 'Delivered orders move here. Your earnings are paid out on your next payout date.'],
+                'refunded' => ['title' => 'No refunds', 'text' => 'Orders you or we refunded are listed here.'],
+            ][$tab],
             'orderTabs' => collect($label)->map(fn ($l, $k) => ['label' => $l . ' (' . ($counts[$k] ?? 0) . ')', 'href' => route('seller.orders', ['tab' => $k]),
                 'bg' => $tab === $k ? '#111827' : '#FFFFFF', 'fg' => $tab === $k ? '#FFFFFF' : '#111827'])->values()->all(),
             'orderRows' => $rows->map(function (Shipment $s) use ($claims) {

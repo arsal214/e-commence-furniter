@@ -2,7 +2,8 @@
    Long lists (> 8 options) get a search box inside the panel. An option's data-search adds words it also matches.
    Changing the select's options later: fire 'pg:options' on it to rebuild the list. */
 window.pgDropdown = function (sel, opts) {
-  opts = opts || {};
+  if (sel.dataset.dd || sel.multiple) return; // once per select; multi-selects stay native
+  sel.dataset.dd = '1'; opts = opts || {};
   var wrap = document.createElement('div'), btn = document.createElement('button'), panel = document.createElement('div'),
       list = document.createElement('ul'), search = null, act = -1;
   wrap.className = 'pg-dd'; btn.type = 'button'; btn.className = 'pg-dd__btn'; panel.className = 'pg-dd__panel'; list.setAttribute('role', 'listbox');
@@ -59,6 +60,37 @@ window.pgDropdown = function (sel, opts) {
   sel.addEventListener('change', paint);
   sel.addEventListener('pg:options', build);
   sel.classList.add('pg-dd__native'); sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
+  ['width', 'minWidth', 'maxWidth', 'flex'].forEach(function (k) { if (sel.style[k]) wrap.style[k] = sel.style[k]; }); // keep the layout the select had
   sel.parentNode.insertBefore(wrap, sel.nextSibling); wrap.appendChild(btn); wrap.appendChild(panel); build();
 };
 
+
+/* Every select in a page that loads this file, unless it opts out with data-native. */
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('select:not([data-native])').forEach(function (sel) { pgDropdown(sel); });
+});
+
+/* File inputs: the upload zone shows the chosen file's name and size, and picked images get small previews.
+   Delegated, so rows added later (colour/size photos) work too. */
+document.addEventListener('change', function (e) {
+  var inp = e.target;
+  if (!inp.matches || !inp.matches('input[type=file]')) return;
+  var files = Array.from(inp.files || []), f = files[0];
+  var size = function (b) { return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; };
+  var zone = inp.closest('.pg-upload__zone');
+  if (zone) {
+    zone.classList.toggle('has', !!f);
+    zone.querySelector('[data-file]').textContent = !f ? 'Choose a file' : files.length > 1 ? files.length + ' photos chosen' : f.name;
+    zone.querySelector('[data-hint]').textContent = f ? size(files.reduce(function (t, x) { return t + x.size; }, 0)) + ' · click to change' : 'or drag it here';
+  }
+  var after = zone || inp, box = after.nextElementSibling;
+  if (!box || !box.classList.contains('pg-thumbs')) { box = document.createElement('div'); box.className = 'pg-thumbs'; after.parentNode.insertBefore(box, after.nextSibling); }
+  box.querySelectorAll('img').forEach(function (i) { URL.revokeObjectURL(i.src); });
+  box.innerHTML = '';
+  files.filter(function (x) { return /^image\//.test(x.type); }).forEach(function (x) {
+    var fig = document.createElement('figure'), img = document.createElement('img'), cap = document.createElement('figcaption');
+    img.src = URL.createObjectURL(x); img.alt = ''; cap.textContent = x.name;
+    fig.appendChild(img); fig.appendChild(cap); box.appendChild(fig);
+  });
+  box.hidden = !box.children.length;
+});

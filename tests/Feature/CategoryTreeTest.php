@@ -53,4 +53,23 @@ class CategoryTreeTest extends TestCase
             ->assertSee('id="cat-main"', false)
             ->assertSee('data-search=', false)->assertSee('Sofas &amp; Couches', false); // the Category list also matches its subcategories' names
     }
+
+    public function test_old_categories_merge_into_the_tree(): void
+    {
+        $lamps = Category::create(['name' => 'Lamps', 'slug' => 'lamps', 'is_active' => true, 'image' => 'categories/lamps.jpg']);
+        $cushions = Category::create(['name' => 'Cushions', 'slug' => 'cushions', 'is_active' => true]);
+        $seller = Seller::create(['user_id' => User::factory()->create()->id, 'store_name' => 'S', 'slug' => 's', 'owner_name' => 'O', 'onboarding_step' => 'done', 'status' => 'approved']);
+        $p = \App\Models\Product::create(['name' => 'Desk lamp', 'slug' => 'desk-lamp', 'price' => 20, 'stock' => 3, 'category_id' => $lamps->id, 'seller_id' => $seller->id]);
+
+        $this->artisan('categories:merge-legacy')->assertSuccessful();
+
+        $lighting = Category::where('slug', 'home-kitchen-lighting')->first();
+        $this->assertSame($lighting->id, $p->fresh()->category_id);
+        $this->assertSame('categories/lamps.jpg', $lighting->image); // photo carried over
+        $this->assertNull(Category::find($lamps->id));
+        $this->assertSame('cushions', $cushions->fresh()->slug); // nested, URL unchanged
+        $this->assertSame(Category::where('slug', 'home-kitchen')->value('id'), $cushions->fresh()->parent_id);
+        $this->get('/category/lamps?sort=price')->assertRedirect('/category/home-kitchen-lighting?sort=price')->assertStatus(301);
+        $this->artisan('categories:merge-legacy')->assertSuccessful(); // re-running is harmless
+    }
 }
