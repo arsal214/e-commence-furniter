@@ -13,7 +13,12 @@ class MessageController extends Controller
     public function index(Request $request, MessageService $messages)
     {
         $seller = $request->user()->seller;
-        $threads = Conversation::with('buyer:id,name', 'lastMessage')->where('seller_id', $seller->id)->whereHas('messages')->orderByDesc('last_message_at')->limit(50)->get();
+        $q = trim((string) $request->query('q'));
+        $like = '%' . addcslashes($q, '%_\\') . '%';
+        // Search matches the buyer's name or any message text in the thread.
+        $threads = Conversation::with('buyer:id,name', 'lastMessage')->where('seller_id', $seller->id)->whereHas('messages')
+            ->when($q !== '', fn ($c) => $c->where(fn ($w) => $w->whereHas('buyer', fn ($b) => $b->where('name', 'like', $like))->orWhereHas('messages', fn ($m) => $m->where('body', 'like', $like))))
+            ->orderByDesc('last_message_at')->limit(100)->get();
         $open = $request->query('c') ? $threads->firstWhere('id', (int) $request->query('c')) : $threads->first();
 
         if ($open) {

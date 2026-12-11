@@ -6,7 +6,12 @@
   $box = 'background:#FFFFFF;border:1px solid #E5E7EB;border-radius:18px;overflow:hidden';
   $area = 'border-radius:12px;border:1px solid #D1D5DB;padding:12px 14px;font-size:16px;font-family:inherit;resize:vertical;min-width:0';
 @endphp
-<div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+<form method="GET" action="{{ url('/seller/messages') }}" role="search" style="display:flex;gap:8px;margin-bottom:12px">
+  <input type="search" name="q" value="{{ request('q') }}" placeholder="Search buyer name or message text" aria-label="Search messages" style="flex:1;min-width:0;height:44px;border-radius:999px;border:1px solid #E5E7EB;background:#fff;padding:0 18px;font-size:14px">
+  <button type="submit" class="pg-btn sm" style="height:44px">Search</button>
+</form>
+{{-- On phones an open conversation comes first, above the thread list. --}}
+<div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start" class="sc-msgs">
   <div style="flex:1 1 260px;min-width:0;{{ $box }}">
     @forelse($threads as $t)
       <a href="{{ url('/seller/messages?c=' . $t->id) }}" style="display:flex;gap:10px;padding:14px;border-bottom:1px solid #F3F4F6;background:{{ $open && $open->id === $t->id ? '#FFF1E8' : '#fff' }};color:#111827">
@@ -30,6 +35,11 @@
       </div>
       <form method="POST" action="{{ url('/seller/messages/' . $open->id) }}" data-once style="padding:12px 16px 16px;display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid #F3F4F6">
         @csrf
+        @if(!empty($seller->saved_replies))
+          <div style="flex:1 1 100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="font-size:12px;font-weight:700;color:#6B7280">Saved replies:</span>
+            @foreach($seller->saved_replies as $r)<button type="button" data-reply="{{ $r['text'] }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid #E5E7EB;background:#fff;font-size:12px;font-weight:600;cursor:pointer">{{ $r['title'] }}</button>@endforeach
+          </div>
+        @endif
         <textarea name="body" rows="2" required maxlength="2000" placeholder="Write a reply…" style="{{ $area }};flex:1 1 240px"></textarea>
         <button type="submit" style="height:46px;padding:0 22px;border-radius:999px;border:0;background:#C2410C;color:#fff;font-weight:800;cursor:pointer;align-self:flex-end">Send</button>
       </form>
@@ -38,4 +48,14 @@
     @endif
   </div>
 </div>
+<style>@media(max-width:700px){.sc-msgs>div:last-child{order:-1}}</style>
+<script>
+  // A saved reply goes in at the cursor, so it can be edited before sending.
+  document.querySelectorAll('[data-reply]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var t = b.closest('form').querySelector('textarea[name=body]'), s = t.selectionStart || t.value.length;
+      t.value = t.value.slice(0, s) + b.dataset.reply + t.value.slice(t.selectionEnd || s); t.focus();
+    });
+  });
+</script>
 @endsection

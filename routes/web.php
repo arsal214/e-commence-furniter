@@ -126,6 +126,9 @@ Route::prefix('seller')->name('seller.')->middleware(['auth', 'seller'])->group(
     Route::post('policies/{policy}/default', [$po, 'makeDefault'])->name('policies.default');
     Route::delete('policies/{policy}', [$po, 'destroy'])->name('policies.destroy');
     Route::post('settings/vacation', [$st, 'vacation'])->name('settings.vacation');
+    Route::post('settings/replies', [$st, 'saveReplies'])->name('settings.replies');
+    Route::post('settings/blocks', [$st, 'block'])->middleware('throttle:20,1,seller-block')->name('settings.block');
+    Route::delete('settings/blocks/{block}', [$st, 'unblock'])->name('settings.unblock');
     Route::post('storefront/sections', [$st, 'addSection'])->name('sections.store');
     Route::delete('storefront/sections/{section}', [$st, 'deleteSection'])->name('sections.destroy');
     $ch = \App\Http\Controllers\Seller\ChannelController::class;
