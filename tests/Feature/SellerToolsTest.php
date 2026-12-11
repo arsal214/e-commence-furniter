@@ -100,10 +100,20 @@ class SellerToolsTest extends TestCase
         $this->assertSame([['label' => 'Material', 'value' => 'Walnut'], ['label' => 'Assembly', 'value' => 'No']], $p->specifications);
         $this->assertSame($policy->id, $p->return_policy_id);
 
-        // Submitting needs the photo; with it the draft goes to review.
+        // Publishing needs the photo; with it the draft goes live at once.
         $this->actingAs($this->seller->user)->put(route('seller.products.update', $p), $form)->assertSessionHasErrors('image');
         $this->actingAs($this->seller->user)->put(route('seller.products.update', $p), $form + ['image' => UploadedFile::fake()->image('d.jpg', 800, 800), 'is_active' => 1])->assertSessionHasNoErrors();
+        $this->assertSame('approved', $p->fresh()->moderation_status);
+
+        // A listing we removed goes back to our team when edited, never straight live.
+        $p->update(['moderation_status' => 'removed']);
+        $this->actingAs($this->seller->user)->put(route('seller.products.update', $p), ['name' => 'Walnut desk v2'] + $form)->assertSessionHasNoErrors();
         $this->assertSame('pending', $p->fresh()->moderation_status);
+
+        // Wording on the prohibited list waits for a human.
+        $hit = (new \ReflectionClass(\App\Services\ListingScreen::class))->getConstant('TERMS')[0];
+        $this->actingAs($this->seller->user)->post(route('seller.products.store'), ['name' => "Desk with {$hit}", 'image' => UploadedFile::fake()->image('e.jpg', 800, 800)] + $form);
+        $this->assertSame('flagged', \App\Models\Product::where('name', "Desk with {$hit}")->value('moderation_status'));
 
         // Another seller's policy is refused.
         $other = Seller::create(['user_id' => User::factory()->create()->id, 'store_name' => 'X', 'slug' => 'x', 'owner_name' => 'X', 'onboarding_step' => 'done', 'status' => 'approved']);

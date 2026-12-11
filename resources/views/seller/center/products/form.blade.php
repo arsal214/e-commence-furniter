@@ -180,7 +180,7 @@
       </label>
       <label class="pg-field {{ $errors->has('starts_at') ? 'has-err' : '' }}">Start selling on (optional)
         <input type="datetime-local" name="starts_at" value="{{ old('starts_at', $product->starts_at?->format('Y-m-d\TH:i')) }}">
-        <small class="pg-muted">Leave empty to go live as soon as it is approved.</small>
+        <small class="pg-muted">Leave empty to go live as soon as you publish.</small>
         @error('starts_at')<span class="err">{{ $message }}</span>@enderror
       </label>
     </div>
@@ -206,16 +206,16 @@
       <div class="sc-opts" data-rows>
         @foreach($rowsFor($type) as $i => $row)
           <div class="sc-opt">
-            <input name="{{ $field }}[{{ $i }}][value]" value="{{ $row['value'] ?? '' }}" placeholder="{{ $ph }}" aria-label="{{ rtrim($title, 's') }} name">
+            <input name="{{ $field }}[{{ $i }}][value]" value="{{ $row['value'] ?? '' }}" placeholder="{{ rtrim($title, 's') }} name, e.g. {{ $ph }}" aria-label="{{ rtrim($title, 's') }} name">
             <input name="{{ $field }}[{{ $i }}][price]" value="{{ $row['price'] ?? '' }}" placeholder="Price" type="number" step="0.01" min="0.5" inputmode="decimal" aria-label="Price">
             <input name="{{ $field }}[{{ $i }}][stock]" value="{{ $row['stock'] ?? '' }}" placeholder="Stock" type="number" min="0" inputmode="numeric" aria-label="Stock">
             <input name="{{ $field }}[{{ $i }}][sku]" value="{{ $row['sku'] ?? '' }}" placeholder="SKU" aria-label="SKU">
-            <input name="{{ $field }}[{{ $i }}][image]" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Photo">
+            <label class="sc-opt__photo"><span>Photo <small>(optional)</small></span><input name="{{ $field }}[{{ $i }}][image]" type="file" accept="image/jpeg,image/png,image/webp"></label>
             @foreach(["{$field}.{$i}.price", "{$field}.{$i}.stock", "{$field}.{$i}.image", "{$field}.{$i}.value"] as $k)@error($k)<span class="pg-err">{{ $message }}</span>@enderror @endforeach
           </div>
         @endforeach
       </div>
-      <button type="button" class="pg-btn ghost sm" data-add>+ Add another</button>
+      <button type="button" class="pg-btn ghost sm sc-add" data-add>+ Add another {{ strtolower(rtrim($title, 's')) }}</button>
     </section>
   @endforeach
 
@@ -240,7 +240,7 @@
         Show to shoppers once approved
       </label>
       <div style="font-size:13px;color:#4B5563;line-height:1.5;background:#F9FAFB;border-radius:12px;padding:12px">New listings are reviewed by our team — usually within 24 hours. Price and stock changes go live at once.</div>
-      <button class="pg-btn" type="submit">{{ $exists && $product->moderation_status !== 'draft' ? 'Save changes' : 'Submit for review' }}</button>
+      <button class="pg-btn" type="submit">{{ $exists && $product->moderation_status !== 'draft' ? 'Save changes' : 'Publish' }}</button>
       <button class="pg-btn ghost" type="submit" name="draft" value="1" formnovalidate>Save as draft</button>
       <a href="{{ url('/prohibited-items') }}" style="font-size:13px;font-weight:700">Check the Prohibited Items policy</a>
     </div>

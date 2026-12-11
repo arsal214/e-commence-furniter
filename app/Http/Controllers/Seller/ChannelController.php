@@ -77,7 +77,7 @@ class ChannelController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('status', 'Import started. Your listings appear in Products over the next 10-20 minutes: ones with photos go to review, the rest are drafts for you to finish.');
+        return back()->with('status', 'Import started. Your listings appear in Products over the next 10-20 minutes: ones with photos go live, the rest are drafts for you to finish.');
     }
 
     public function destroy(Request $request, ChannelConnection $connection)

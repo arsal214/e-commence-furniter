@@ -16,16 +16,17 @@
   @endforeach
 </div>
 
-<form method="POST" action="{{ route('seller.products.bulk') }}" id="bulk" data-once style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:14px;padding:10px 12px">@csrf
-  <label style="display:flex;gap:6px;align-items:center;font-size:13px;font-weight:700"><input type="checkbox" id="bulk-all" aria-label="Select all"> Select all</label>
-  <select name="action" aria-label="Bulk change" style="height:38px;border-radius:10px;border:1px solid #D1D5DB;padding:0 10px">
+<form method="POST" action="{{ route('seller.products.bulk') }}" id="bulk" data-once class="sc-bulk">@csrf
+  <label class="sc-bulk__all"><input type="checkbox" id="bulk-all" aria-label="Select all"> Select all</label>
+  <span class="sc-bulk__sep" aria-hidden="true"></span>
+  <select name="action" aria-label="Bulk change">
     <option value="price_pct">Change price by %</option>
     <option value="price_set">Set price to $</option>
     <option value="stock_set">Set quantity to</option>
     <option value="end">End listings</option>
     <option value="relist">Relist</option>
   </select>
-  <input name="value" type="number" step="0.01" placeholder="e.g. -10" aria-label="Value" style="width:110px;height:38px;border-radius:10px;border:1px solid #D1D5DB;padding:0 10px">
+  <input name="value" type="number" step="0.01" placeholder="Value, e.g. -10" aria-label="Value">
   <button type="submit" class="pg-btn sm">Apply to selected</button>
   @error('ids')<span class="pg-err">{{ $message }}</span>@enderror @error('value')<span class="pg-err">{{ $message }}</span>@enderror
 </form>

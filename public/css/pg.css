@@ -195,3 +195,55 @@ button,input,select,textarea{font:inherit;color:inherit}
 .sc-edit{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 .sc-edit__main{display:flex;flex-direction:column;gap:16px;min-width:0}
 @media(min-width:1000px){.sc-edit{grid-template-columns:minmax(0,1fr) 320px;align-items:start}.sc-edit__side{position:sticky;top:90px}}
+
+
+/* ── Seller Center polish ─────────────────────────────────────────────────────── */
+/* Ghost buttons: .pg-btn.sm above forces white text, which made every small ghost button blank. */
+.pg-btn.ghost,.pg-btn.ghost.sm{background:#fff;color:var(--pg-ink);border:1.5px solid #D1D5DB;box-shadow:0 1px 2px rgba(17,24,39,.06)}
+.pg-btn.ghost:hover,.pg-btn.ghost.sm:hover{background:#F9FAFB;color:var(--pg-ink);border-color:var(--pg-ink)}
+.pg-btn{transition:background .15s,border-color .15s,box-shadow .15s,transform .05s}.pg-btn:active{transform:translateY(1px)}
+input[type=checkbox],input[type=radio]{accent-color:var(--pg-brand-dark);width:18px;height:18px}
+
+/* Fields: white, soft border, one chevron style for every select. */
+.pg-field input,.pg-field select,.sc-opt input,.sc-bulk select,.sc-bulk input[type=number],.sc-form textarea{background-color:#fff;border:1px solid #E5E7EB;box-shadow:0 1px 2px rgba(17,24,39,.04)}
+.pg-field input:hover,.pg-field select:hover,.sc-opt input:hover,.sc-bulk select:hover,.sc-bulk input:hover{border-color:#CBD5E1}
+.pg-field input:focus,.pg-field select:focus,.sc-opt input:focus,.sc-bulk select:focus,.sc-bulk input:focus,.sc-form textarea:focus{outline:0;background-color:#fff;border-color:var(--pg-brand);box-shadow:0 0 0 4px rgba(234,88,12,.12)}
+.pg-field select,.pg-field select:focus,.sc-bulk select,.sc-bulk select:focus{-webkit-appearance:none;appearance:none;padding-right:44px;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 16px center;background-size:16px}
+.pg-field input::placeholder,.sc-opt input::placeholder,.sc-bulk input::placeholder{color:#9CA3AF}
+/* Number boxes without the tiny browser spinners. */
+.pg-field input[type=number],.sc-opt input[type=number],.sc-bulk input[type=number]{-moz-appearance:textfield;appearance:textfield}
+.pg-field input[type=number]::-webkit-inner-spin-button,.pg-field input[type=number]::-webkit-outer-spin-button,.sc-opt input[type=number]::-webkit-inner-spin-button,
+.sc-opt input[type=number]::-webkit-outer-spin-button,.sc-bulk input[type=number]::-webkit-inner-spin-button,.sc-bulk input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.pg-field input[type=datetime-local],.pg-field input[type=date]{cursor:pointer}
+
+/* File pickers: a dashed drop area with a real button instead of the browser's grey "Browse…". */
+.pg-field input[type=file],.sc-opt input[type=file]{height:auto;min-height:52px;padding:8px 10px;border:1.5px dashed #D1D5DB;background:#FAFAFA;box-shadow:none;font-size:14px;color:var(--pg-ink-2);cursor:pointer}
+.pg-field input[type=file]:hover,.sc-opt input[type=file]:hover{border-color:var(--pg-brand);background:var(--pg-brand-tint)}
+input[type=file]::file-selector-button{margin-right:12px;height:34px;padding:0 16px;border-radius:999px;border:1px solid #D1D5DB;background:#fff;color:var(--pg-ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:border-color .15s}
+input[type=file]::file-selector-button:hover{border-color:var(--pg-ink)}
+
+/* Section cards. */
+.sc-box{padding:22px;border-radius:20px;box-shadow:0 1px 2px rgba(17,24,39,.04),0 12px 32px -18px rgba(17,24,39,.18);gap:14px}
+.sc-box h2{font-size:17px;letter-spacing:-.01em;padding-bottom:12px;border-bottom:1px solid #F3F4F6}
+.sc-box h2 small{font-size:13px;font-weight:600;color:var(--pg-ink-2)}
+
+/* Colour / size rows: each one a soft card. */
+.sc-opts{gap:12px}
+.sc-opt{background:#FAFAFA;border:1px solid #F1F5F9;border-radius:16px;padding:12px;border-bottom:1px solid #F1F5F9}
+.sc-opt input{height:46px;border-radius:12px}
+.sc-opt__photo{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:var(--pg-ink-2)}
+.sc-opt__photo small{font-weight:500}
+.sc-add{width:100%!important;border-style:dashed!important;box-shadow:none!important;height:46px!important;color:var(--pg-brand-dark)!important;border-color:#FDBA74!important}
+.sc-add:hover{background:var(--pg-brand-tint)!important}
+
+/* Bulk edit bar on the products list. */
+.sc-bulk{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;background:#fff;border:1px solid var(--pg-line);border-radius:18px;padding:10px 12px;box-shadow:0 1px 2px rgba(17,24,39,.04),0 10px 24px -18px rgba(17,24,39,.2)}
+.sc-bulk__all{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:700;padding:0 6px;cursor:pointer}
+.sc-bulk__sep{width:1px;height:26px;background:var(--pg-line)}
+.sc-bulk select,.sc-bulk input[type=number]{height:42px;border-radius:12px;padding:0 14px;font-size:14px;font-weight:600;color:var(--pg-ink)}
+.sc-bulk select{min-width:200px}
+.sc-bulk input[type=number]{width:150px}
+.sc-bulk .pg-btn{height:42px}
+@media(max-width:640px){.sc-bulk__sep{display:none}.sc-bulk select,.sc-bulk input[type=number],.sc-bulk .pg-btn{flex:1 1 100%;width:100%}}

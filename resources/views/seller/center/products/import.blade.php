@@ -77,7 +77,7 @@
         </label>
         <label class="pg-field">After import
           <select name="mode" style="{{ $sel }}">
-            <option value="review">Submit for review (go live once approved)</option>
+            <option value="review">Publish (live right away)</option>
             <option value="draft">Save all as drafts</option>
           </select>
         </label>
@@ -101,7 +101,7 @@
 @else
   <div style="{{ $card }}">
     <b style="font-size:16px">3. Done</b>
-    <span style="font-size:14px">{{ $made['review'] }} sent for review · {{ $made['draft'] }} saved as drafts · {{ count($rowErrors) }} {{ Str::plural('note', count($rowErrors)) }}</span>
+    <span style="font-size:14px">{{ $made['review'] }} published · {{ $made['draft'] }} saved as drafts · {{ count($rowErrors) }} {{ Str::plural('note', count($rowErrors)) }}</span>
     @if($rowErrors)
       <ul style="margin:0;padding-left:18px;font-size:13px;color:#92400E;line-height:1.7">@foreach($rowErrors as $e)<li>{{ $e }}</li>@endforeach</ul>
     @endif

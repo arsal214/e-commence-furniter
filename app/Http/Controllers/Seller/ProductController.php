@@ -90,7 +90,7 @@ class ProductController extends Controller
         try {
             $dupe = $seller->products()->where('name', trim($data['name']))->where('created_at', '>=', now()->subMinute())->first();
             if ($dupe) {
-                return redirect()->route('seller.products.edit', $dupe)->with('status', 'Product saved. It will go live after our team reviews it.');
+                return redirect()->route('seller.products.edit', $dupe)->with('status', self::savedMessage($dupe));
             }
 
             $product = DB::transaction(function () use ($request, $seller, $data) {
@@ -109,8 +109,20 @@ class ProductController extends Controller
             $lock->release();
         }
 
-        return redirect()->route('seller.products.edit', $product)->with('status', $request->boolean('draft')
-            ? 'Draft saved. Finish it any time and submit it for review.' : 'Product saved. It will go live after our team reviews it.');
+        return redirect()->route('seller.products.edit', $product)->with('status', self::savedMessage($product));
+    }
+
+    /** What the seller is told after saving, from where the listing actually stands. */
+    public static function savedMessage(Product $p): string
+    {
+        return match ($p->moderation_status) {
+            'draft' => 'Draft saved. Finish it any time and publish it.',
+            'flagged' => 'Saved. Our team checks this listing before it goes live (usually within 1 business day), because its wording matched our prohibited-items list.',
+            'pending' => 'Saved. Our team checks it again before it goes live, because we had removed it.',
+            default => ! $p->is_active ? 'Saved. It is not on sale right now.'
+                : ($p->starts_at?->isFuture() ? 'Published. It goes on sale ' . $p->starts_at->format('M j, g:i A') . '.'
+                    : (($p->seller && ! $p->seller->isLive()) ? 'Published. It appears in the shop once your store is approved.' : 'Published. It is live in the shop now.')),
+        };
     }
 
     /** Puts an ended or sold-out listing back on sale, with fresh stock when it ran out. */
@@ -248,7 +260,7 @@ class ProductController extends Controller
             if ($request->boolean('draft')) {
                 $attrs['is_active'] = false;
             } elseif ($changedContent || $product->moderation_status === 'draft') {
-                $attrs += $this->reviewState($data);
+                $attrs += $this->reviewState($data, $product->moderation_status);
             }
             if ($request->hasFile('image')) {
                 $old = $product->image;
@@ -267,7 +279,7 @@ class ProductController extends Controller
             app(StoreSale::class)->refresh($product->fresh('variants'), $seller);
         });
 
-        return redirect()->route('seller.products.edit', $product)->with('status', $request->boolean('draft') ? 'Draft saved.' : 'Changes saved.');
+        return redirect()->route('seller.products.edit', $product)->with('status', $request->boolean('draft') ? 'Draft saved.' : self::savedMessage($product->fresh('seller')));
     }
 
     public function destroy(Request $request, int $product)
@@ -367,14 +379,19 @@ class ProductController extends Controller
         return $data;
     }
 
-    /** Every new or changed listing is reviewed; the screen only decides whether it is also flagged. */
-    public function reviewState(array $data): array
+    /**
+     * Listings publish at once. Two exceptions wait for our team: wording that matches the prohibited-items screen,
+     * and a listing we removed (editing it must not undo our decision).
+     */
+    public function reviewState(array $data, ?string $current = null): array
     {
         $hit = app(ListingScreen::class)->match($data['name'], $data['description'] ?? '', $data['brand'] ?? '');
 
-        return $hit
-            ? ['moderation_status' => 'flagged', 'moderation_note' => "Auto-check: possible prohibited item (\"{$hit}\")"]
-            : ['moderation_status' => 'pending', 'moderation_note' => null];
+        return match (true) {
+            (bool) $hit => ['moderation_status' => 'flagged', 'moderation_note' => "Auto-check: possible prohibited item (\"{$hit}\")"],
+            $current === 'removed' => ['moderation_status' => 'pending'],
+            default => ['moderation_status' => 'approved', 'moderation_note' => null],
+        };
     }
 
     protected function attributes(array $data, Request $request): array
