@@ -55,6 +55,7 @@
       <span style="flex:0 0 100px;font-size:14px;font-weight:700">${{ number_format($p->effective_price, 2) }}</span>
       <span style="flex:0 0 110px;font-size:13px;font-weight:600;color:{{ $stock <= 0 ? '#B91C1C' : ($stock <= 5 ? '#92400E' : '#374151') }}">{{ $stock <= 0 ? 'Out of stock' : $stock . ' in stock' }}</span>
       <span style="flex:0 0 90px;font-size:13px;color:#4B5563">{{ (int) $p->sold_qty }} sold</span>
+      <span style="flex:0 0 130px;font-size:13px;color:#4B5563" title="Product page views (one per visitor visit) and the share of views that became a sale">👁 {{ number_format($p->views_count) }} views @if($p->views_count >= 20)<small>· {{ round(min(100, (int) $p->sold_qty / $p->views_count * 100), 1) }}% buy</small>@endif</span>
       <span style="flex:0 0 auto;height:26px;padding:0 10px;border-radius:999px;background:{{ $bg }};color:{{ $fg }};font-size:12px;font-weight:800;display:flex;align-items:center">{{ $tag }}</span>
       <a href="{{ route('seller.products.edit', $p) }}" style="font-size:13px;font-weight:700">{{ $p->moderation_status === 'draft' ? 'Finish draft' : 'Edit' }}</a>
       <a href="{{ route('seller.products.create', ['from' => $p->id]) }}" style="font-size:13px;font-weight:700;color:#4B5563">Sell similar</a>

@@ -49,7 +49,14 @@ class SellerInsights
         ])->map(function ($r) use ($good) {
             [$status, $color, $pct] = $good($r[1], $r[4], $r[3]);
 
-            return ['t' => $r[0], 'v' => $r[1] === null ? '—' : $r[1] . '%', 'target' => $r[2], 'status' => $status, 'color' => $color, 'pct' => $pct . '%'];
+            $sold = \App\Models\OrderItem::whereHas('order', fn ($o) => $o->where('payment_status', 'paid'))->where('seller_id', $seller->id)
+            ->selectRaw('product_id, SUM(qty) q')->groupBy('product_id')->pluck('q', 'product_id');
+        $topViewed = $seller->products()->where('views_count', '>', 0)->orderByDesc('views_count')->limit(8)->get(['id', 'name', 'slug', 'views_count'])
+            ->map(fn ($p) => ['name' => $p->name, 'href' => route('seller.products.edit', $p->id), 'views' => number_format($p->views_count), 'sold' => (int) ($sold[$p->id] ?? 0),
+                'rate' => round(min(100, ($sold[$p->id] ?? 0) / max(1, $p->views_count) * 100), 1) . '%'])->all();
+
+        return [
+            'topViewed' => $topViewed,'t' => $r[0], 'v' => $r[1] === null ? '—' : $r[1] . '%', 'target' => $r[2], 'status' => $status, 'color' => $color, 'pct' => $pct . '%'];
         })->all();
 
         $money = fn ($n) => '$' . number_format((float) $n, 2);

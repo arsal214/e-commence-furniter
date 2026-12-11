@@ -106,6 +106,15 @@
       <x-pg.field label="Shipping cost (USD, empty = free)" name="shipping_cost" type="number" step="0.01" min="0" inputmode="decimal" :value="$product->shipping_cost" />
       <x-pg.field label="Each additional item (optional)" name="shipping_cost_each" type="number" step="0.01" min="0" inputmode="decimal" :value="$product->shipping_cost_each" hint="Defaults to the same cost" />
     </div>
+    <h3 style="margin:6px 0 0;font-size:14px;font-weight:800">Furniture delivery options <small class="pg-muted" style="font-weight:500">· buyers choose these in the cart</small></h3>
+    <div class="pg-grid two">
+      <x-pg.field label="White-glove delivery fee per item (empty = not offered)" name="white_glove_fee" type="number" step="0.01" min="0" inputmode="decimal" :value="$product->white_glove_fee" hint="Delivered to the room of choice, unpacked, packaging taken away. Added on top of shipping." />
+      <x-pg.field label="Assembly fee per item (empty = not offered)" name="assembly_fee" type="number" step="0.01" min="0" inputmode="decimal" :value="$product->assembly_fee" hint="Assembled on delivery." />
+    </div>
+    <label style="display:flex;gap:10px;align-items:center;font-weight:600;font-size:14px">
+      <input type="checkbox" name="local_pickup" value="1" @checked(old('local_pickup', $product->local_pickup))> Free local pickup @if($seller->pickup_city)<span class="pg-muted" style="font-weight:500">from {{ $seller->pickup_city }}</span>@else<span class="pg-muted" style="font-weight:500">(set your pickup city in <a href="{{ route('seller.settings') }}">Settings</a>)</span>@endif
+    </label>
+    <x-pg.field label="Warranty (optional)" name="warranty" :value="$product->warranty" maxlength="160" hint='E.g. "1-year manufacturer warranty". Shown on the product page.' />
     <x-pg.field label="Personalization question (optional)" name="personalization_prompt" :value="$product->personalization_prompt" hint='E.g. "Name to engrave (max 20 letters)". Buyers type their answer before adding to cart.' />
     <label style="display:flex;gap:10px;align-items:center;font-weight:600;font-size:14px">
       <input type="checkbox" name="personalization_required" value="1" @checked(old('personalization_required', $product->personalization_required)) style="width:18px;height:18px"> Buyers must answer it

@@ -266,7 +266,7 @@ class CartService
         if (! $lines) {
             return [];
         }
-        $products = Product::with('seller:id,free_shipping_over')->whereIn('id', array_column($lines, 'id'))->get()->keyBy('id');
+        $products = Product::with('seller:id,free_shipping_over,pickup_city')->whereIn('id', array_column($lines, 'id'))->get()->keyBy('id');
         $sellerSubtotal = [];
         foreach ($lines as $l) {
             $sid = $products[$l['id']]?->seller_id ?? 0;
@@ -277,10 +277,49 @@ class CartService
         foreach ($lines as $key => $l) {
             $p = $products[$l['id']] ?? null;
             $over = $p?->seller?->free_shipping_over;
-            $out[$key] = ! $p || ($over !== null && (float) $over > 0 && $sellerSubtotal[$p->seller_id] + 0.00001 >= (float) $over) ? 0.0 : $p->shippingFor((int) $l['qty']);
+            [$service, $assembly] = $p ? self::delivery($p, $l) : ['standard', false];
+            $base = ! $p || $service === 'pickup' || ($over !== null && (float) $over > 0 && $sellerSubtotal[$p->seller_id] + 0.00001 >= (float) $over) ? 0.0 : $p->shippingFor((int) $l['qty']);
+            // Delivery services are never covered by free shipping: they are work the seller pays someone to do.
+            $out[$key] = round($base + ($service === 'white_glove' ? (float) $p->white_glove_fee * $l['qty'] : 0) + ($assembly ? (float) $p->assembly_fee * $l['qty'] : 0), 2);
         }
 
         return $out;
+    }
+
+    /**
+     * The delivery a line actually gets: what the buyer chose, if the listing still offers it.
+     * Returns [standard|white_glove|pickup, assembly?].
+     */
+    public static function delivery(Product $p, array $line): array
+    {
+        $service = $line['service'] ?? 'standard';
+        $service = match ($service) {
+            'white_glove' => $p->white_glove_fee !== null ? 'white_glove' : 'standard',
+            'pickup' => $p->local_pickup ? 'pickup' : 'standard',
+            default => 'standard',
+        };
+
+        return [$service, ! empty($line['assembly']) && $p->assembly_fee !== null && $service !== 'pickup'];
+    }
+
+    /** Words for the order: "White-glove delivery + assembly", "Local pickup in Austin", or null for plain shipping. */
+    public static function deliveryLabel(Product $p, array $line): ?string
+    {
+        [$service, $assembly] = self::delivery($p, $line);
+        $label = ['white_glove' => 'White-glove delivery', 'pickup' => 'Local pickup' . ($p->seller?->pickup_city ? ' in ' . $p->seller->pickup_city : ''), 'standard' => null][$service];
+
+        return $assembly ? ($label ? $label . ' + assembly' : 'Assembly') : $label;
+    }
+
+    public function setDelivery(string $key, string $service, bool $assembly): void
+    {
+        $cart = $this->items();
+        if (! isset($cart[$key])) {
+            return;
+        }
+        $cart[$key]['service'] = in_array($service, ['standard', 'white_glove', 'pickup'], true) ? $service : 'standard';
+        $cart[$key]['assembly'] = $assembly;
+        session([$this->sessionKey => $cart]);
     }
 
     public function sellerShipping(): float

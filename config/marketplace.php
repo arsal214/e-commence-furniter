@@ -4,6 +4,8 @@ return [
     // The only thing a seller pays: a share of each sale, plus an extra share while promoted listings are on.
     // Card processing comes out of the platform's commission.
     'commission_percent' => 5,
+    // Turn on once Klarna / Afterpay are enabled in the Stripe dashboard; the product page then advertises paying in 4.
+    'pay_later' => env('PAY_LATER_ENABLED', false),
     'promoted_percent' => 1,
 
     // Optional ipapi.co key; the free tier works without one (see App\Services\GeoIp).

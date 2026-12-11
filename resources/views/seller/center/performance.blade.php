@@ -10,6 +10,18 @@
   @endforeach
 </div>
 
+<div style="{{ $card }}">
+  <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="font-size:16px">Most viewed listings</b><span style="font-size:12px;color:#6B7280">All time · views count one visit per shopper</span></div>
+  @forelse($topViewed as $t)
+    <div style="display:flex;gap:12px;align-items:center;font-size:14px;border-top:1px solid #F3F4F6;padding-top:8px">
+      <a href="{{ $t['href'] }}" style="flex:1;min-width:0;font-weight:600;color:#111827;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ $t['name'] }}</a>
+      <span style="color:#4B5563">👁 {{ $t['views'] }}</span><span style="color:#4B5563;width:70px">{{ $t['sold'] }} sold</span><b style="width:56px;text-align:right" title="Views that became a sale">{{ $t['rate'] }}</b>
+    </div>
+  @empty
+    <span style="font-size:14px;color:#4B5563">No views yet. Views appear here once shoppers open your listings.</span>
+  @endforelse
+</div>
+
 <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
   <div style="flex:1 1 380px;min-width:0;{{ $card }}">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:16px">Account health</b>

@@ -421,6 +421,31 @@ class CartController extends Controller
         return back()->with('success', 'Item removed from cart.');
     }
 
+    public function delivery(Request $request)
+    {
+        $data = $request->validate(['cart_key' => 'required|string', 'service' => 'nullable|in:standard,white_glove,pickup', 'assembly' => 'nullable|boolean']);
+        $this->cart->setDelivery($this->cart->resolveKey($data['cart_key']), $data['service'] ?? 'standard', $request->boolean('assembly'));
+
+        return back();
+    }
+
+    /** Moves a line to the shopper's saved items (sign-in needed, so it is still there next visit). */
+    public function saveForLater(Request $request)
+    {
+        $request->validate(['cart_key' => 'required|string']);
+        if (! $request->user()) {
+            return redirect()->guest(route('login'))->with('status', 'Sign in to save items for later.');
+        }
+        $key = $this->cart->resolveKey($request->cart_key);
+        $line = $this->cart->items()[$key] ?? null;
+        if ($line && ! empty($line['id']) && empty($line['bundle_id'])) {
+            \App\Models\Wishlist::firstOrCreate(['user_id' => $request->user()->id, 'product_id' => $line['id']]);
+            $this->cart->remove($key);
+        }
+
+        return back()->with('success', 'Saved for later. Find it in Saved items.');
+    }
+
     public function clear()
     {
         $this->cart->clear();

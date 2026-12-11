@@ -56,6 +56,13 @@ class ProductController extends Controller
             ->firstOrFail();
 
         // Recently viewed: newest first, 12 kept, per session (works for guests too).
+        // One view per visitor session; bots and the seller looking at their own listing do not count.
+        $seen = session('viewed_products', []);
+        if (! in_array($item->id, $seen, true) && ! preg_match('/bot|crawl|spider|slurp|preview/i', (string) $request->userAgent())
+            && (! $item->seller_id || $item->seller?->user_id !== $request->user()?->id)) {
+            \App\Models\Product::whereKey($item->id)->increment('views_count');
+            session(['viewed_products' => array_slice(array_merge([$item->id], $seen), 0, 200)]);
+        }
         session(['recently_viewed' => array_slice(array_values(array_unique(array_merge([$item->id], session('recently_viewed', [])))), 0, 12)]);
 
         // Related products: same category AND closest in price first, so a premium

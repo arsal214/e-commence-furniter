@@ -19,7 +19,7 @@ class Seller extends Model
     protected $fillable = [
         'user_id', 'store_name', 'slug', 'business_name', 'business_type', 'ein', 'state', 'business_phone', 'address', 'city', 'zip',
         'main_category', 'owner_name', 'owner_title', 'owner_email', 'owner_phone', 'owner_dob', 'owner_ssn_last4', 'owner_address',
-        'onboarding_step', 'submitted_at', 'logo', 'about', 'status', 'admin_note', 'approved_at',
+        'onboarding_step', 'submitted_at', 'logo', 'about', 'status', 'admin_note', 'approved_at', 'saved_replies', 'email_prefs', 'pickup_city',
         'level', 'delivered_sales', 'points', 'subscription_status', 'stripe_customer_id', 'stripe_subscription_id', 'subscription_event_at',
         'referral_code', 'referred_by', 'referral_credited_at', 'sale_percent', 'sale_active', 'ads_active', 'ads_daily_budget',
         'stripe_account_id', 'stripe_payouts_enabled', 'stripe_requirements', 'identity_session_id', 'identity_status', 'identity_error', 'handling_days', 'return_window_days', 'return_shipping_payer', 'free_shipping_over',
@@ -27,6 +27,7 @@ class Seller extends Model
     ];
 
     protected $casts = [
+        'saved_replies' => 'array', 'email_prefs' => 'array',
         'approved_at' => 'datetime',
         'submitted_at' => 'datetime',
         'subscription_event_at' => 'datetime',

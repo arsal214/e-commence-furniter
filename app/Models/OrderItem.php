@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class OrderItem extends Model
 {
-    protected $fillable = ['order_id', 'product_id', 'name', 'color', 'size', 'sku', 'price', 'qty', 'total', 'bundle_id', 'bundle_name', 'seller_id', 'payout_id', 'coupon_discount', 'offer_id', 'shipping', 'personalization', 'shopping_list_id'];
+    protected $fillable = ['order_id', 'product_id', 'name', 'color', 'size', 'sku', 'price', 'qty', 'total', 'bundle_id', 'bundle_name', 'seller_id', 'payout_id', 'coupon_discount', 'offer_id', 'shipping', 'service', 'personalization', 'shopping_list_id'];
 
     public function seller()
     {

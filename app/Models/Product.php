@@ -16,7 +16,7 @@ class Product extends Model
         'supplier_name', 'supplier_url', 'supplier_sku',
         'seller_id', 'moderation_status', 'moderation_note',
         'condition', 'accepts_offers', 'auto_decline_below', 'shipping_policy_id', 'return_policy_id', 'volume_tiers', 'store_section_id', 'starts_at',
-        'shipping_cost', 'shipping_cost_each', 'personalization_prompt', 'personalization_required',
+        'shipping_cost', 'shipping_cost_each', 'white_glove_fee', 'assembly_fee', 'local_pickup', 'warranty', 'personalization_prompt', 'personalization_required',
         'listing_type', 'start_price', 'reserve_price', 'auction_ends_at', 'auction_closed_at', 'auction_extensions',
     ];
 
@@ -38,7 +38,7 @@ class Product extends Model
         'volume_tiers' => 'array',
         'starts_at' => 'datetime',
         'shipping_cost' => 'decimal:2',
-        'shipping_cost_each' => 'decimal:2',
+        'shipping_cost_each' => 'decimal:2', 'white_glove_fee' => 'decimal:2', 'assembly_fee' => 'decimal:2', 'local_pickup' => 'boolean', 'views_count' => 'integer',
         'personalization_required' => 'boolean',
         'start_price' => 'decimal:2',
         'reserve_price' => 'decimal:2',

@@ -21,7 +21,7 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
-        'role',
+        'role', 'banned_at', 'ban_reason', 'google_id',
         'password',
         'must_reset_password',
         'marketing_opt_out_at',
@@ -47,7 +47,7 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
-            'email_verified_at' => 'datetime',
+            'email_verified_at' => 'datetime', 'banned_at' => 'datetime',
             'email_code_expires_at' => 'datetime',
             'password' => 'hashed',
             'must_reset_password' => 'boolean',

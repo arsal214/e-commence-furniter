@@ -466,6 +466,7 @@ class CheckoutController extends Controller
                     'coupon_discount' => $perLine[$key2] ?? 0,
                     'offer_id'   => $item['offer_id'] ?? null,
                     'shipping'   => $lineShipping[$key2] ?? 0,
+                    'service'    => ($sp = Product::with('seller:id,pickup_city')->find($item['id'])) ? \App\Services\CartService::deliveryLabel($sp, $item) : null,
                     'personalization' => $item['personalization'] ?? null,
                     'shopping_list_id' => $item['list_id'] ?? null,
                 ]);
