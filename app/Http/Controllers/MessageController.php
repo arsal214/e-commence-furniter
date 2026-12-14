@@ -25,7 +25,7 @@ class MessageController extends Controller
 
     public function reply(Request $request, MessageService $messages, int $conversation)
     {
-        $conversation = Conversation::where('buyer_id', $request->user()->id)->findOrFail($conversation);
+        $conversation = Conversation::where('buyer_id', $request->user()->id)->whereNotNull('seller_id')->findOrFail($conversation);
         $data = $request->validate(['body' => ['required', 'string', 'max:' . MessageService::MAX_LENGTH]]);
         $result = $messages->send($conversation, 'buyer', $request->user(), $data['body']);
 

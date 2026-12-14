@@ -57,6 +57,7 @@ class GiftCardService
             'mode' => 'payment', 'customer_email' => $buyer->email, 'client_reference_id' => (string) $card->id,
             'line_items' => [['quantity' => 1, 'price_data' => ['currency' => 'usd', 'unit_amount' => (int) round($amount * 100), 'product_data' => ['name' => 'Peyton Ghalib gift card']]]],
             'metadata' => ['gift_card_id' => (string) $card->id],
+            'payment_method_options' => \App\Http\Controllers\CheckoutController::THREE_D_SECURE,
             'success_url' => route('giftcards.return') . '?session_id={CHECKOUT_SESSION_ID}',
             'cancel_url' => url('/my-account/giftcards'),
         ]);

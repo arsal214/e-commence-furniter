@@ -21,11 +21,48 @@ class SellerController extends Controller
         return view('admin.market', ['page' => 'sellers', 'heading' => 'Seller approvals'] + \App\Support\AdminViews::sellers($request));
     }
 
-    public function show(Seller $seller)
-    {
-        app(\App\Services\SellerVerification::class)->refresh($seller);
+    public const TABS = ['info' => 'Store info', 'stats' => 'Stats', 'products' => 'Products', 'orders' => 'Orders', 'payouts' => 'Payouts', 'disputes' => 'Disputes', 'manage' => 'Store management'];
 
-        return view('admin.market', ['page' => 'seller', 'heading' => 'Seller review'] + \App\Support\AdminViews::seller($seller));
+    public function show(Request $request, Seller $seller)
+    {
+        $tab = array_key_exists((string) $request->query('tab'), self::TABS) ? $request->query('tab') : 'info';
+        $data = ['page' => 'seller', 'heading' => 'Seller · ' . ($seller->store_name ?: $seller->owner_name), 'seller' => $seller, 'tab' => $tab];
+
+        if ($tab === 'info') {
+            app(\App\Services\SellerVerification::class)->refresh($seller);
+            $data += \App\Support\AdminViews::seller($seller);
+        } elseif ($tab === 'disputes') {
+            $data += \App\Support\AdminViews::disputes($request, $seller->id);
+            $data['dispTabs'] = [];
+        } elseif ($tab !== 'manage') {
+            $data += \App\Support\AdminStoreTabs::{$tab}($seller);
+        }
+
+        return view('admin.market', $data);
+    }
+
+    /** Staff fix a store's details for the seller. Every change is in the audit log. */
+    public function update(Request $request, Seller $seller)
+    {
+        $data = $request->validate([
+            'store_name' => ['required', 'string', 'max:80', 'unique:sellers,store_name,' . $seller->id],
+            'about' => ['nullable', 'string', 'max:1000'],
+            'business_phone' => ['nullable', 'string', 'max:30'],
+            'handling_days' => ['required', 'integer', \Illuminate\Validation\Rule::in(array_keys(\App\Http\Controllers\Seller\SettingsController::HANDLING))],
+            'return_window_days' => ['required', 'integer', \Illuminate\Validation\Rule::in(\App\Http\Controllers\Seller\SettingsController::RETURN_WINDOWS)],
+            'vacation_message' => ['nullable', 'string', 'max:300'],
+        ]);
+        $seller->fill($data + ['vacation_mode' => $request->boolean('vacation_mode')]);
+        if (! $seller->vacation_mode) {
+            $seller->vacation_until = null;
+        }
+        $changed = array_keys($seller->getDirty());
+        $seller->save();
+        if ($changed) {
+            \App\Models\AdminAction::log('seller.edit', $seller, $seller->store_name . ': changed ' . implode(', ', $changed));
+        }
+
+        return redirect()->route('admin.sellers.show', [$seller, 'tab' => 'manage'])->with('success', 'Store saved.');
     }
 
     public function decide(Request $request, Seller $seller)

@@ -107,6 +107,7 @@
                         <summary class="cursor-pointer text-gray-500">Manage</summary>
                         <div class="flex flex-col gap-2 mt-2">
                             <a href="{{ route('admin.orders.index', ['search' => $customer->email]) }}" class="text-[#EA580C] font-medium">View orders →</a>
+                            <a href="{{ route('admin.messages', ['u' => $customer->id]) }}" class="text-gray-700 underline">Message</a>
                             <form method="POST" action="{{ route('admin.customers.reset', $customer) }}">@csrf<button class="text-gray-700 underline">Email password-reset link</button></form>
                             <form method="POST" action="{{ route('admin.customers.ban', $customer) }}" class="flex gap-1 flex-wrap">@csrf
                                 @if($customer->banned_at)

@@ -9,10 +9,11 @@
       @if(!empty($o['canRefund']) && !empty($o['sellerRef']))
         <details>
           <summary style="cursor:pointer;font-weight:700;font-size:13px;color:#C2410C">Request a refund for this order</summary>
-          <form method="POST" action="{{ route('account.refund') }}" style="display:flex;flex-direction:column;gap:10px;margin-top:10px">@csrf
+          <form method="POST" action="{{ route('account.refund') }}" enctype="multipart/form-data" style="display:flex;flex-direction:column;gap:10px;margin-top:10px">@csrf
             <input type="hidden" name="order" value="{{ $o['no'] }}"><input type="hidden" name="seller" value="{{ $o['sellerRef'] }}">
             <select name="reason" required aria-label="Reason" style="height:44px;border-radius:12px;border:1.5px solid #D1D5DB;padding:0 12px;background:#FFFFFF;font-size:14px">@foreach(\App\Services\DisputeService::REASONS as $k => $l)<option value="{{ $k }}">{{ $l }}</option>@endforeach</select>
             <textarea name="details" required minlength="10" maxlength="1500" rows="3" placeholder="Tell the seller what happened" aria-label="What happened" style="border-radius:12px;border:1.5px solid #D1D5DB;padding:10px 12px;font-size:14px;font-family:inherit"></textarea>
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700">Photos (optional, up to 5)<input type="file" name="photos[]" multiple accept="image/jpeg,image/png,image/webp" style="font-size:13px;font-weight:400"></label>
             <button type="submit" style="align-self:flex-start;height:44px;padding:0 20px;border-radius:999px;border:0;background:#C2410C;color:#FFFFFF;font-weight:800;cursor:pointer">Send refund request</button>
           </form>
         </details>

@@ -17,8 +17,26 @@ class DeliveryProof extends Model
     public const DISK = 'local';
 
     protected $fillable = [
-        'order_id', 'path', 'original_name', 'mime', 'size', 'note', 'uploaded_by',
+        'order_id', 'seller_id', 'dispute_id', 'path', 'original_name', 'mime', 'size', 'note', 'uploaded_by',
     ];
+
+    /** What a buyer or seller may upload. */
+    public const PHOTO_RULE = 'file|mimes:jpg,jpeg,png,webp|max:8192';
+
+    /** @param \Illuminate\Http\UploadedFile[] $files */
+    public static function attach(Order $order, array $files, array $extra): void
+    {
+        foreach ($files as $file) {
+            $path = $file->store('delivery-proofs/' . $order->id, self::DISK);
+            $order->deliveryProofs()->create($extra + [
+                'path' => $path,
+                'original_name' => $file->getClientOriginalName(),
+                // Read from the stored file: the browser's Content-Type is client-supplied.
+                'mime' => Storage::disk(self::DISK)->mimeType($path) ?: $file->getClientMimeType(),
+                'size' => $file->getSize(),
+            ]);
+        }
+    }
 
     protected $casts = [
         'size' => 'integer',

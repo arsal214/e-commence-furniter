@@ -111,20 +111,7 @@ class OrderController extends Controller
             'files.*.max'    => 'Each proof file must be 8 MB or smaller.',
         ]);
 
-        foreach ($request->file('files') as $file) {
-            $path = $file->store('delivery-proofs/' . $order->id, DeliveryProof::DISK);
-
-            $order->deliveryProofs()->create([
-                'path'          => $path,
-                'original_name' => $file->getClientOriginalName(),
-                // Read from the stored file, not the browser's Content-Type header,
-                // which is client-supplied and trivially wrong.
-                'mime'          => Storage::disk(DeliveryProof::DISK)->mimeType($path) ?: $file->getClientMimeType(),
-                'size'          => $file->getSize(),
-                'note'          => $data['note'] ?? null,
-                'uploaded_by'   => auth()->id(),
-            ]);
-        }
+        DeliveryProof::attach($order, $request->file('files'), ['note' => $data['note'] ?? null, 'uploaded_by' => auth()->id()]);
 
         $count = count($request->file('files'));
 

@@ -24,11 +24,17 @@ class MessageService
         return Conversation::firstOrCreate(['buyer_id' => $buyer->id, 'seller_id' => $seller->id]);
     }
 
+    /** A user's (buyer or seller) conversation with Peyton Ghalib staff. */
+    public function support(User $user): Conversation
+    {
+        return Conversation::firstOrCreate(['buyer_id' => $user->id, 'seller_id' => null]);
+    }
+
     /** @return true|string true when sent, otherwise what to tell the person */
     public function send(Conversation $conversation, string $from, User $author, string $body): true|string
     {
         $body = trim(strip_tags($body));
-        if ($from === 'buyer' && \App\Models\SellerBlock::blocks($conversation->seller_id, $author->id)) {
+        if ($from === 'buyer' && $conversation->seller_id && \App\Models\SellerBlock::blocks($conversation->seller_id, $author->id)) {
             return \App\Models\SellerBlock::MESSAGE;
         }
         if ($body === '' || mb_strlen($body) > self::MAX_LENGTH) {
@@ -70,7 +76,9 @@ class MessageService
             return;
         }
         $conversation->loadMissing('buyer', 'seller.user');
-        $to = $message->from === 'buyer' ? ($conversation->seller?->wantsEmail('messages') ? $conversation->seller?->user?->email : null) : $conversation->buyer?->email;
+        $to = ! $conversation->seller_id
+            ? ($message->from === 'admin' ? $conversation->buyer?->email : (config('mail.contact_to') ?: config('mail.from.address')))
+            : ($message->from === 'buyer' ? ($conversation->seller?->wantsEmail('messages') ? $conversation->seller?->user?->email : null) : $conversation->buyer?->email);
         if (! $to) {
             return;
         }

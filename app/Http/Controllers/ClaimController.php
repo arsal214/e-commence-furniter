@@ -13,12 +13,12 @@ class ClaimController extends Controller
     {
         $data = $request->validate([
             'seller_id' => 'required', 'email' => 'required|email|max:255',
-            'reason' => 'required|in:' . implode(',', array_keys(DisputeService::REASONS)), 'details' => 'required|string|min:10|max:1500',
+            'reason' => 'required|in:' . implode(',', array_keys(DisputeService::REASONS)), 'details' => 'required|string|min:10|max:1500', 'photos' => 'nullable|array|max:5', 'photos.*' => \App\Models\DeliveryProof::PHOTO_RULE,
         ], ['details.min' => 'Tell us a little more about what went wrong (at least 10 characters).']);
 
         $order = Order::where('tracking_number', strtoupper(trim($tracking)))->first();
         // Same answer whether the order exists or the email is wrong, so this cannot be used to probe for orders.
-        $result = $order ? $disputes->open($order, (int) \App\Models\Seller::idFromRef($data['seller_id']), $data['email'], $data['reason'], $data['details']) : 'That email does not match this order.';
+        $result = $order ? $disputes->open($order, (int) \App\Models\Seller::idFromRef($data['seller_id']), $data['email'], $data['reason'], $data['details'], $request->file('photos', [])) : 'That email does not match this order.';
 
         return is_string($result)
             ? back()->withInput()->with('error', $result)

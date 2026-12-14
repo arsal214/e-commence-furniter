@@ -27,7 +27,7 @@ class DisputeService
     /**
      * @return Dispute|string the claim, or the reason it cannot be opened
      */
-    public function open(Order $order, int $sellerId, string $email, string $reason, string $details): Dispute|string
+    public function open(Order $order, int $sellerId, string $email, string $reason, string $details, array $photos = []): Dispute|string
     {
         if (strcasecmp(trim($email), $order->email) !== 0) {
             return 'That email does not match this order.';
@@ -56,6 +56,7 @@ class DisputeService
         });
 
         if ($result instanceof Dispute) {
+            \App\Models\DeliveryProof::attach($order, $photos, ['seller_id' => $sellerId, 'dispute_id' => $result->id, 'note' => 'Buyer photo', 'uploaded_by' => auth()->id()]);
             $this->tellSeller($result);
         }
 

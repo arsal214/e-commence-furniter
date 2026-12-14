@@ -2,6 +2,7 @@
   $box = 'border:1px solid #E5E7EB;border-radius:20px;overflow:hidden';
   $area = 'border-radius:12px;border:1px solid #D1D5DB;padding:12px 14px;font-size:16px;font-family:inherit;resize:vertical;min-width:0';
 @endphp
+<a href="{{ url('/support') }}" style="display:inline-block;margin-bottom:12px;font-weight:800;color:#C2410C">Chat with Peyton Ghalib support →</a>
 @if($errors->any())<span role="alert" style="font-size:13px;font-weight:600;color:#B91C1C;background:#FEE2E2;border-radius:12px;padding:10px 12px">{{ $errors->first() }}</span>@endif
 <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
   <div style="flex:1 1 240px;min-width:0;{{ $box }}">

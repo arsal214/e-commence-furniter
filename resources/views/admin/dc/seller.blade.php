@@ -34,10 +34,35 @@
   .sd-btn{height:46px;border-radius:999px;border:1.5px solid #0F172A;background:#fff;font-weight:700;cursor:pointer}
   .sd-btn.ok{border:0;background:linear-gradient(135deg,#16A34A,#15803D);color:#fff;font-weight:800;box-shadow:0 8px 18px rgba(21,128,61,.25)}
   .sd-btn.no{border-color:#B91C1C;color:#B91C1C}
+  .st{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+  .st-menu{flex:0 0 240px;max-width:100%;background:#fff;border:1px solid #E7E9EE;border-radius:16px;overflow:hidden;text-align:center}
+  .st-who{padding:22px 14px;overflow-wrap:anywhere}
+  .st-who i{display:block;font-size:80px;line-height:1;color:#0F172A}
+  .st-menu a{display:flex;gap:10px;align-items:center;padding:13px 18px;font-size:14px;font-weight:600;color:#1F2937;text-align:left;border-top:1px solid #F1F3F6}
+  .st-menu a.on{background:#FFF1E8;color:#C2410C}
+  .st-body{flex:1 1 460px;min-width:0;display:flex;flex-direction:column;gap:18px}
+  .st-table{width:100%;border-collapse:collapse;font-size:13.5px}
+  .st-table th,.st-table td{padding:10px;border-bottom:1px solid #F1F3F6;text-align:left;vertical-align:top}
+  .st-table td a,.st-table td span{white-space:pre-line}
+  .st-table th{font-size:12px;color:#64748B}
+  .st-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:14px}
+  .sd-card input:not([type=checkbox]),.sd-card select{height:42px;border-radius:12px;border:1px solid #D1D5DB;padding:0 12px;font-size:14px;background:#fff}
 </style>
 
-<a class="sd-back" href="{{ route('admin.sellers.index') }}">← Approval queue</a>
+<a class="sd-back" href="{{ route('admin.sellers.index') }}">← All sellers</a>
 
+<div class="st">
+  <nav class="st-menu" aria-label="Store sections">
+    <div class="st-who"><i class="mdi mdi-account-circle"></i><b>{{ $seller->store_name ?: $seller->owner_name }}</b><br><span style="font-size:13px;color:#64748B">{{ $seller->user?->email }}</span></div>
+    @foreach(\App\Http\Controllers\Admin\SellerController::TABS as $key => $label)
+      <a href="{{ route('admin.sellers.show', [$seller, 'tab' => $key]) }}" @class(['on' => $tab === $key]) @if($tab === $key) aria-current="page" @endif>{{ $label }}</a>
+    @endforeach
+    <a href="{{ route('admin.messages', ['u' => $seller->user_id]) }}">Chat with seller</a>
+    @if($seller->isLive())<a href="{{ $seller->url() }}" target="_blank" rel="noopener">View public store ↗</a>@endif
+  </nav>
+
+  <div class="st-body">
+  @if($tab === 'info')
 <div class="sd">
   <div class="sd-main">
     <section class="sd-card">
@@ -90,6 +115,29 @@
       <section class="sd-card"><h2>Decided: {{ $app['status'] }}</h2><span style="color:#4B5563;font-size:14px">{{ $app['note'] }}</span></section>
     @endif
 
+  </div>
+</div>
+  @elseif($tab === 'stats')
+    <div class="st-stats">
+      @foreach($stats as [$label, $value, $href])<a class="sd-card" href="{{ $href }}"><span style="font-size:12px;color:#64748B">{{ $label }}</span><b style="font-size:24px">{{ $value }}</b></a>@endforeach
+    </div>
+  @elseif($tab === 'disputes')
+    @if(empty($disputes))<section class="sd-card">No disputes for this store.</section>@else @include('admin.dc.disputes') @endif
+  @elseif($tab === 'manage')
+    <form class="sd-card" method="POST" action="{{ route('admin.sellers.update', $seller) }}">
+      @csrf @method('PUT')
+      <h2>Store settings</h2>
+      @if($errors->any())<div class="sd-warnbox" role="alert">{{ $errors->first() }}</div>@endif
+      <label>Store name<input name="store_name" required maxlength="80" value="{{ old('store_name', $seller->store_name) }}"></label>
+      <label>About<textarea name="about" rows="3" maxlength="1000">{{ old('about', $seller->about) }}</textarea></label>
+      <label>Business phone<input name="business_phone" maxlength="30" value="{{ old('business_phone', $seller->business_phone) }}"></label>
+      <label>Handling time<select name="handling_days">@foreach(\App\Http\Controllers\Seller\SettingsController::HANDLING as $days => $text)<option value="{{ $days }}" @selected(old('handling_days', $seller->handling_days) == $days)>{{ $text }}</option>@endforeach</select></label>
+      <label>Return window<select name="return_window_days">@foreach(\App\Http\Controllers\Seller\SettingsController::RETURN_WINDOWS as $days)<option value="{{ $days }}" @selected(old('return_window_days', $seller->return_window_days) == $days)>{{ $days ? $days . ' days' : 'No returns' }}</option>@endforeach</select></label>
+      <label style="flex-direction:row"><input type="checkbox" name="vacation_mode" value="1" @checked(old('vacation_mode', $seller->vacation_mode))> Vacation mode (store paused)</label>
+      <label>Vacation message<input name="vacation_message" maxlength="300" value="{{ old('vacation_message', $seller->vacation_message) }}"></label>
+      <button class="sd-btn ok" type="submit">Save store</button>
+    </form>
+    @php $app = ['canSuspend' => $seller->status === 'approved', 'canReinstate' => $seller->status === 'suspended', 'postUrl' => route('admin.sellers.decide', $seller)]; @endphp
     @if($app['canSuspend'] || $app['canReinstate'])
       <section class="sd-card">
         <h2>{{ $app['canSuspend'] ? 'Suspend this store' : 'Reinstate this store' }}</h2>
@@ -99,5 +147,26 @@
         @else<button class="sd-btn ok" data-post="{{ $app['postUrl'] }}" data-field-action="reinstate">Reinstate store</button>@endif
       </section>
     @endif
+  @else
+    <section class="sd-card" style="overflow-x:auto;overflow-wrap:normal">
+      <h2>{{ \App\Http\Controllers\Admin\SellerController::TABS[$tab] }} ({{ $pager->total() }})</h2>
+      <table class="st-table">
+        <thead><tr>@foreach($cols as $c)<th>{{ $c }}</th>@endforeach</tr></thead>
+        <tbody>
+          @forelse($rows as $row)
+            <tr>
+              @foreach($row as $cell)
+                @php [$text, $href] = is_array($cell) ? $cell : [$cell, null]; @endphp
+                <td>@if($href)<a href="{{ $href }}">{{ $text }}</a>@else<span>{{ $text }}</span>@endif</td>
+              @endforeach
+            </tr>
+          @empty
+            <tr><td colspan="{{ count($cols) }}">Nothing here yet.</td></tr>
+          @endforelse
+        </tbody>
+      </table>
+      {{ $pager->links() }}
+    </section>
+  @endif
   </div>
 </div>

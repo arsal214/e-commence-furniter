@@ -27,7 +27,7 @@ class AccountController extends Controller
     {
         $data = $request->validate([
             'order' => 'required|string|max:40', 'seller' => 'required|string|max:40',
-            'reason' => 'required|in:' . implode(',', array_keys(\App\Services\DisputeService::REASONS)), 'details' => 'required|string|min:10|max:1500',
+            'reason' => 'required|in:' . implode(',', array_keys(\App\Services\DisputeService::REASONS)), 'details' => 'required|string|min:10|max:1500', 'photos' => 'nullable|array|max:5', 'photos.*' => \App\Models\DeliveryProof::PHOTO_RULE,
         ], ['details.min' => 'Tell the seller a little more (at least 10 characters).']);
 
         $order = \App\Models\Order::where('user_id', $request->user()->id)->where('tracking_number', strtoupper(trim($data['order'])))->firstOrFail();
@@ -35,7 +35,7 @@ class AccountController extends Controller
         abort_unless($id, 404);
         abort_unless($order->items()->where('seller_id', $id)->exists(), 404);
 
-        $result = $disputes->open($order, $id, $order->email, $data['reason'], trim(strip_tags($data['details'])));
+        $result = $disputes->open($order, $id, $order->email, $data['reason'], trim(strip_tags($data['details'])), $request->file('photos', []));
 
         return redirect('/my-account/returns')->with(is_string($result) ? 'error' : 'success', is_string($result) ? $result : 'Your refund request was sent to the seller. You will get an email when it is answered.');
     }

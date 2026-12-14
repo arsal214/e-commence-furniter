@@ -121,6 +121,7 @@ $paymentColors = [
         {{-- Customer & Shipping info --}}
         <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
             <h2 class="text-base font-semibold text-gray-800 mb-4">Customer & Shipping</h2>
+            @if($order->user_id)<a href="{{ route('admin.messages', ['u' => $order->user_id]) }}" class="text-sm underline">Message buyer</a>@endif
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                 <div>
                     <p class="text-gray-500 text-xs uppercase tracking-wide mb-1">Name</p>

@@ -80,7 +80,6 @@
     openLocFromMenu: function () { closeMenu(); show('locOpen', true); }, stopProp: function () {}, applyZip: applyZip,
     railPrev: function (b) { rail(b, -1); }, railNext: function (b) { rail(b, 1); }, cardsPrev: function (b) { rail(b, -1); }, cardsNext: function (b) { rail(b, 1); },
     showMore: function () { $$('[data-rec] > :nth-child(n+16)').forEach(function (e) { e.style.display = ''; }); show('canMore', false); },
-    toggleChat: function () { var o = $('[data-if="chatOpen"]'); show('chatOpen', o && o.hidden); }, openChat: function () { show('chatOpen', true); },
     openSheet: function () { show('list.sheet', true); document.body.style.overflow = 'hidden'; },
     closeSheet: function () { show('list.sheet', false); document.body.style.overflow = ''; },
     doSearch: search, wish: wish,

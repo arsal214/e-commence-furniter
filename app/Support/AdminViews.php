@@ -130,6 +130,7 @@ class AdminViews
         $docLabels = ['registration' => 'Registration certificate', 'address_proof' => 'Proof of address (bank statement or utility bill)','id_front' => 'ID, front', 'id_back' => 'ID, back', 'ein_letter' => 'EIN certificate'];
 
         return ['app' => [
+            'chat' => route('admin.messages', ['u' => $seller->user_id]),
             'name' => $seller->store_name ?: $seller->owner_name, 'status' => $label, 'bg' => $bg, 'fg' => $fg,
             'fields' => collect([
                 'Store name' => $seller->store_name, 'Legal name' => $seller->business_name, 'Business type' => $seller->business_type, 'EIN' => $seller->ein, 'Registered in' => $seller->state,
@@ -174,22 +175,28 @@ class AdminViews
         ];
     }
 
-    public static function disputes(Request $request): array
+    public static function disputes(Request $request, ?int $sellerId = null): array
     {
-        $tab = $request->query('tab', 'open');
-        $rows = Dispute::with('order', 'seller')->when($tab === 'open', fn ($q) => $q->where('status', 'open'))->when($tab === 'resolved', fn ($q) => $q->where('status', '!=', 'open'))
+        $tab = $sellerId ? 'all' : $request->query('tab', 'open');
+        $rows = Dispute::with('order', 'seller')->when($sellerId, fn ($q) => $q->where('seller_id', $sellerId))->when($tab === 'open', fn ($q) => $q->where('status', 'open'))->when($tab === 'resolved', fn ($q) => $q->where('status', '!=', 'open'))
             ->orderByRaw("status = 'open' desc")->oldest()->limit(100)->get();
         $colors = ['open' => ['Open', '#FEE2E2', '#B91C1C'], 'refunded' => ['Refunded', '#ECFDF3', '#15803D'], 'closed_seller' => ['Closed · seller', '#F3F4F6', '#374151']];
+
+        $proofs = \App\Models\DeliveryProof::whereIn('order_id', $rows->pluck('order_id'))->get()->groupBy('order_id');
 
         return [
             'riskCases' => \App\Models\RiskCase::with('order')->orderByRaw("status = 'open' desc")->latest('id')->limit(100)->get(),
             'dispTabs' => self::tabs(['open' => 'Open', 'resolved' => 'Resolved', 'all' => 'All'], $tab, route('admin.disputes.index')),
-            'disputes' => $rows->map(function (Dispute $d) use ($colors) {
+            'disputes' => $rows->map(function (Dispute $d) use ($colors, $proofs) {
                 [$label, $bg, $fg] = $colors[$d->status];
 
                 return ['reason' => DisputeLabels::reason($d->reason), 'amount' => MarketViews::money($d->amount), 'no' => $d->order->tracking_number, 'buyer' => $d->order->name, 'seller' => $d->seller->store_name,
                     'date' => $d->created_at->format('M j'), 'status' => $label, 'bg' => $bg, 'fg' => $fg, 'summary' => $d->details . ($d->seller_declined_at ? ' · Seller declined: ' . $d->seller_note : '') . ($d->resolution_note ? ' · ' . $d->resolution_note : ''),
-                    'open' => $d->status === 'open', 'canManual' => $d->order->payment_method !== 'stripe', 'postUrl' => route('admin.disputes.decide', $d)];
+                    'open' => $d->status === 'open', 'canManual' => $d->order->payment_method !== 'stripe', 'postUrl' => route('admin.disputes.decide', $d),
+                    'contact' => implode(' · ', array_filter([$d->order->email, $d->order->phone])), 'address' => str_replace("\n", ', ', $d->order->formatted_address),
+                    'proofs' => $proofs->get($d->order_id, collect())->filter(fn ($p) => ! $p->seller_id || $p->seller_id === $d->seller_id)
+                        ->map(fn ($p) => ['t' => $p->note ?: 'Staff proof', 'url' => route('admin.orders.delivery-proofs.show', [$d->order_id, $p->id])])->values()->all(),
+                    'buyerChat' => $d->order->user_id ? route('admin.messages', ['u' => $d->order->user_id]) : '', 'sellerChat' => route('admin.messages', ['u' => $d->seller->user_id])];
             })->all(),
         ];
     }

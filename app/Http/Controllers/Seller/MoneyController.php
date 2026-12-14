@@ -50,6 +50,27 @@ class MoneyController extends Controller
             : back()->with('error', 'This order was already marked as shipped.');
     }
 
+    /** Delivery proof photos from the store, seen by staff if the buyer disputes. */
+    public function addProof(Request $request, int $shipment)
+    {
+        $s = Shipment::where('seller_id', $request->user()->seller->id)->whereHas('order', fn ($o) => $o->where('payment_status', 'paid'))->findOrFail($shipment);
+        $request->validate(['photos' => 'required|array|max:5', 'photos.*' => \App\Models\DeliveryProof::PHOTO_RULE]);
+        \App\Models\DeliveryProof::attach($s->order, $request->file('photos'), ['seller_id' => $s->seller_id, 'note' => 'Seller delivery proof', 'uploaded_by' => $request->user()->id]);
+
+        return back()->with('status', 'Delivery proof saved.');
+    }
+
+    /** Only this store's files: its own proof and the buyer's claim photos, never staff's internal ones. */
+    public function showProof(Request $request, int $shipment, int $proof)
+    {
+        $s = Shipment::where('seller_id', $request->user()->seller->id)->findOrFail($shipment);
+        $p = \App\Models\DeliveryProof::where('order_id', $s->order_id)->where('seller_id', $s->seller_id)->findOrFail($proof);
+        $disk = \Illuminate\Support\Facades\Storage::disk($p::DISK);
+        abort_unless($disk->exists($p->path), 404);
+
+        return $disk->response($p->path, $p->display_name);
+    }
+
     /** The seller says the parcel arrived; the buyer then has 48 hours to report a problem. */
     public function delivered(Request $request, int $shipment, ShipmentService $shipments)
     {

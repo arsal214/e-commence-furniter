@@ -82,6 +82,8 @@ Route::prefix('seller')->name('seller.')->middleware(['auth', 'seller'])->group(
     Route::post('orders/{shipment}/refund', [$m, 'refund'])->middleware('throttle:20,1,seller-refund')->name('orders.refund');
     Route::post('orders/{shipment}/refund/partial', [$m, 'partialRefund'])->middleware('throttle:20,1,seller-partial-refund')->name('orders.refund.partial');
     Route::post('orders/{shipment}/refund/decline', [$m, 'declineRefund'])->middleware('throttle:20,1,seller-decline')->name('orders.refund.decline');
+    Route::post('orders/{shipment}/proofs', [$m, 'addProof'])->middleware('throttle:20,1,seller-proof')->name('orders.proof');
+    Route::get('orders/{shipment}/proofs/{proof}', [$m, 'showProof'])->name('orders.proof.show');
     Route::get('payouts',           [$m, 'payouts'])->name('payouts');
     Route::get('payouts/export',    [$m, 'payoutsCsv'])->name('payouts.export');
     Route::get('orders/export',     [$m, 'ordersCsv'])->name('orders.export');
@@ -216,6 +218,8 @@ Route::middleware(['auth', 'must-reset'])->group(function () {
     Route::post('/my-account/2fa/disable', [$sec, 'twoFactorDisable'])->middleware('throttle:10,1,2fa')->name('2fa.disable');
     Route::post('/my-account/sessions/others', [$sec, 'endOthers'])->middleware('throttle:20,1,sessions')->name('sessions.others');
     Route::post('/my-account/sessions/{session}', [$sec, 'end'])->middleware('throttle:20,1,sessions')->name('sessions.end');
+    Route::get('/support',  [\App\Http\Controllers\SupportController::class, 'show'])->name('support');
+    Route::post('/support', [\App\Http\Controllers\SupportController::class, 'send'])->middleware('throttle:60,1,support')->name('support.send');
     Route::post('/my-account/messages', [\App\Http\Controllers\MessageController::class, 'start'])->middleware('throttle:20,1,message-start');
     Route::post('/my-account/messages/{conversation}', [\App\Http\Controllers\MessageController::class, 'reply'])->middleware('throttle:60,1,message-reply');
     Route::post('/my-account/gift-cards/buy', [\App\Http\Controllers\GiftCardController::class, 'buy'])->middleware('throttle:10,1,giftcard-buy')->name('giftcards.buy');
@@ -251,6 +255,8 @@ Route::get('/pay/{token}', [CheckoutController::class, 'payLink'])->name('order.
 Route::prefix('admin')->middleware(['auth', 'admin'])->group(function () {
     Route::get('/', [Admin\MarketAdminController::class, 'overview'])->name('admin.overview');
     Route::get('/store', [Admin\DashboardController::class, 'index'])->name('admin.dashboard');
+    Route::get('messages',                [\App\Http\Controllers\SupportController::class, 'adminIndex'])->name('admin.messages');
+    Route::post('messages/{user}',        [\App\Http\Controllers\SupportController::class, 'adminSend'])->name('admin.messages.send');
     Route::get('disputes',                [Admin\MarketAdminController::class, 'disputes'])->name('admin.disputes.index');
     Route::post('disputes/{dispute}',     [Admin\MarketAdminController::class, 'decideDispute'])->name('admin.disputes.decide');
     Route::post('risk/{riskCase}',        [Admin\MarketAdminController::class, 'decideRisk'])->name('admin.risk.decide');
@@ -276,6 +282,7 @@ Route::prefix('admin')->middleware(['auth', 'admin'])->group(function () {
     // Marketplace approvals: seller applications and listing moderation.
     Route::get('sellers',                  [Admin\SellerController::class, 'index'])->name('admin.sellers.index');
     Route::get('sellers/{seller}',         [Admin\SellerController::class, 'show'])->name('admin.sellers.show');
+    Route::put('sellers/{seller}',          [Admin\SellerController::class, 'update'])->name('admin.sellers.update');
     Route::post('sellers/{seller}/decision', [Admin\SellerController::class, 'decide'])->name('admin.sellers.decide');
     Route::get('sellers/{seller}/documents/{type}', [Admin\SellerController::class, 'document'])->name('admin.sellers.document');
     Route::get('moderation',               [Admin\ModerationController::class, 'index'])->name('admin.moderation.index');

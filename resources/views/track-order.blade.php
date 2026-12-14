@@ -66,7 +66,7 @@
             @elseif ($order->payment_status === 'paid' && $ship->status !== 'refunded')
               @if ($ship->confirmBy())<p style="margin:0 0 6px;font-size:13px;font-weight:700;color:#065F46">Delivered. Report a problem by {{ $ship->confirmBy()->format('M j, g:i A') }} to get a refund.</p>@endif
               <details style="margin:6px 0 14px"><summary style="cursor:pointer;font-weight:700;font-size:13px;color:#C2410C">Problem with this order? Open a Buyer Protection claim</summary>
-                <form method="POST" action="{{ route('claim.store', $order->tracking_number) }}" data-once style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+                <form method="POST" action="{{ route('claim.store', $order->tracking_number) }}" enctype="multipart/form-data" data-once style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
                   @csrf
                   <input type="hidden" name="seller_id" value="{{ $lines->first()->seller?->uuid }}">
                   <x-pg.field label="Email used for the order" name="email" type="email" required />
@@ -75,6 +75,8 @@
                   </label>
                   <label class="pg-field">Details<textarea name="details" rows="3" maxlength="1500" required style="border-radius:12px;border:1px solid #D1D5DB;padding:10px 12px;font-size:16px;font-family:inherit">{{ old('details') }}</textarea>
                     @error('details')<span class="err">{{ $message }}</span>@enderror</label>
+                  <label style="display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700">Photos (optional, up to 5)<input type="file" name="photos[]" multiple accept="image/jpeg,image/png,image/webp" style="font-size:13px;font-weight:400"></label>
+                  @if($errors->has('photos') || $errors->has('photos.*'))<span class="err">{{ $errors->first('photos') ?: $errors->first('photos.*') }}</span>@endif
                   <button class="pg-btn" type="submit">Send claim</button>
                 </form>
               </details>

@@ -32,6 +32,7 @@
                 ['admin.overview', ['admin.overview'], 'view-dashboard-outline', 'Overview', 0, 'orange'],
                 ['admin.sellers.index', ['admin.sellers.*'], 'store-check-outline', 'Seller approvals', $safe(fn () => \App\Models\Seller::whereIn('status', ['in_review', 'info_requested'])->count()), 'orange'],
                 ['admin.moderation.index', ['admin.moderation.*'], 'shield-check-outline', 'Product moderation', $safe(fn () => \App\Models\Product::whereNotNull('seller_id')->whereIn('moderation_status', ['pending', 'flagged'])->count()), 'orange'],
+                ['admin.messages', ['admin.messages*'], 'message-text-outline', 'Messages', $safe(fn () => \App\Models\Message::where('from', 'buyer')->whereNull('read_at')->whereHas('conversation', fn ($c) => $c->whereNull('seller_id'))->count()), 'red'],
                 ['admin.disputes.index', ['admin.disputes.*'], 'scale-balance', 'Disputes & refunds', $safe(fn () => \App\Models\Dispute::where('status', 'open')->count()), 'orange'],
                 ['admin.payouts.index', ['admin.payouts.*'], 'bank-transfer', 'Payouts', 0, 'orange'],
                 ['admin.marketing.index', ['admin.marketing.*'], 'bullhorn-outline', 'Banners & coupons', 0, 'orange'],

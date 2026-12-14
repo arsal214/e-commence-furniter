@@ -646,6 +646,9 @@ class CheckoutController extends Controller
         ]);
     }
 
+    /** Ask the card's bank to verify the buyer (OTP or bank app). The bank has the last word on whether it prompts. */
+    public const THREE_D_SECURE = ['card' => ['request_three_d_secure' => 'challenge']];
+
     /**
      * A usable PaymentIntent for an order, reusing the existing one where we can.
      *
@@ -668,8 +671,13 @@ class CheckoutController extends Controller
                 }
 
                 if ($intent->status !== 'canceled') {
-                    if ($intent->amount !== $amount) {
-                        $intent = PaymentIntent::update($intent->id, ['amount' => $amount]);
+                    $changes = $intent->amount !== $amount ? ['amount' => $amount] : [];
+                    // Intents made before 3D Secure was asked for; only while no card has been submitted.
+                    if ($intent->status === 'requires_payment_method' && ($intent->payment_method_options?->card?->request_three_d_secure ?? null) !== 'challenge') {
+                        $changes['payment_method_options'] = self::THREE_D_SECURE;
+                    }
+                    if ($changes) {
+                        $intent = PaymentIntent::update($intent->id, $changes);
                     }
 
                     return $intent;
@@ -685,6 +693,7 @@ class CheckoutController extends Controller
             'amount'   => $amount,
             'currency' => 'usd',
             'automatic_payment_methods' => ['enabled' => true], // Apple Pay / Google Pay / Link per dashboard settings
+            'payment_method_options' => self::THREE_D_SECURE,
             'metadata' => ['order_id' => $order->id],
             'description' => 'Order ' . $order->tracking_number,
         ] + ($order->address ? ['shipping' => ['name' => $order->name, 'phone' => $order->phone, 'address' => array_filter([
