@@ -345,7 +345,8 @@ class ProductController extends Controller
             'reserve_price' => ['nullable', 'numeric', 'gte:start_price', 'max:100000'],
             'auction_days' => ['required_if:listing_type,auction', 'nullable', Rule::in(\App\Services\AuctionService::DURATIONS)],
             'sale_price' => ['nullable', 'numeric', 'min:0.5', 'lt:price'],
-            'stock' => [$request->input('listing_type') === 'auction' ? 'nullable' : 'required', 'integer', 'min:0', 'max:1000000'],
+            // With colours or sizes, stock is worked out from them.
+            'stock' => [$request->input('listing_type') === 'auction' || collect([...(array) $request->input('colors'), ...(array) $request->input('sizes')])->pluck('value')->filter()->isNotEmpty() ? 'nullable' : 'required', 'integer', 'min:0', 'max:1000000'],
             'sku' => ['nullable', 'string', 'max:60'],
             'is_active' => ['nullable', 'boolean'],
             // A draft may be saved without a photo; anything submitted for review needs one.
@@ -412,7 +413,7 @@ class ProductController extends Controller
             'brand' => $data['brand'] ?? null,
             'price' => $auction ? $data['start_price'] : $data['price'],
             'sale_price' => $auction ? null : ($data['sale_price'] ?? null),
-            'stock' => $auction ? 1 : $data['stock'], // one lot per auction
+            'stock' => $auction ? 1 : (int) ($data['stock'] ?? 0), // one lot per auction
             'shipping_cost' => $data['shipping_cost'] ?? null,
             'shipping_cost_each' => $data['shipping_cost_each'] ?? null,
             'white_glove_fee' => $data['white_glove_fee'] ?? null,
@@ -485,6 +486,7 @@ class ProductController extends Controller
                 ]);
             }
         }
+        $product->syncStockFromVariants();
     }
 
     protected function categories()

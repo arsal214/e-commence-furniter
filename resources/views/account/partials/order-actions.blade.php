@@ -43,12 +43,17 @@
       </div>
     </div>
   @endif
-  @if(!empty($o['canRate']))
+  @if(!empty($o['canRate']) && !empty($o['myRating']))
+    <div style="display:flex;gap:6px;align-items:center" role="img" aria-label="Your seller rating: {{ $o['myRating'] }} out of 5">
+      <span style="font-size:13px;font-weight:700">Your seller rating:</span>
+      <span aria-hidden="true" style="font-size:18px;color:#F59E0B">{{ str_repeat('★', $o['myRating']) }}<span style="color:#D1D5DB">{{ str_repeat('★', 5 - $o['myRating']) }}</span></span>
+    </div>
+  @elseif(!empty($o['canRate']))
     <form method="POST" action="{{ route('feedback.store') }}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">@csrf
       <input type="hidden" name="order" value="{{ $o['no'] }}"><input type="hidden" name="seller" value="{{ $o['sellerRef'] }}">
-      <span style="font-size:13px;font-weight:700">{{ $o['myRating'] ? 'Your seller rating:' : 'Rate the seller:' }}</span>
+      <span style="font-size:13px;font-weight:700">Rate the seller (cannot be changed later):</span>
       @foreach(range(1, 5) as $n)
-        <button type="submit" name="rating" value="{{ $n }}" aria-label="{{ $n }} {{ Str::plural('star', $n) }}" style="width:34px;height:34px;border-radius:50%;border:1px solid #E5E7EB;background:#FFFFFF;cursor:pointer;color:{{ ($o['myRating'] ?? 0) >= $n ? '#F59E0B' : '#D1D5DB' }};font-size:16px">★</button>
+        <button type="submit" name="rating" value="{{ $n }}" aria-label="{{ $n }} {{ Str::plural('star', $n) }}" style="width:34px;height:34px;border-radius:50%;border:1px solid #E5E7EB;background:#FFFFFF;cursor:pointer;color:#D1D5DB;font-size:16px">★</button>
       @endforeach
     </form>
   @endif

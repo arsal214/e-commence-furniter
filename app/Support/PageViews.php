@@ -196,15 +196,17 @@ class PageViews
     {
         $products = Product::with('seller:id,uuid,store_name,slug,level,city,state,pickup_city', 'category.parent')->whereIn('id', collect($items)->pluck('id')->filter())->get()->keyBy('id');
         $groups = [];
+        $lineShip = app(\App\Services\CartService::class)->lineShipping($items);
 
         foreach ($items as $key => $line) {
             $p = $products->get($line['id'] ?? 0);
             $seller = $p?->seller;
             $gk = $seller?->id ?? 'house';
             $groups[$gk] ??= ['store' => $seller?->store_name ?? 'Peyton Ghalib', 'href' => $seller?->isLive() ? $seller->url() : url('/shop'),
-                'level' => $seller ? self::LEVEL[$seller->level] : '', 'lvBg' => '#FFF1E8', 'lvFg' => '#9A3412', 'city' => $seller ? trim("{$seller->city}, {$seller->state}", ', ') : 'the US', 'items' => [], 'sum' => 0.0];
+                'level' => $seller ? self::LEVEL[$seller->level] : '', 'lvBg' => '#FFF1E8', 'lvFg' => '#9A3412', 'city' => $seller ? trim("{$seller->city}, {$seller->state}", ', ') : 'the US', 'items' => [], 'sum' => 0.0, 'ship' => 0.0];
             $lineTotal = (float) $line['price'] * (int) $line['qty'];
             $groups[$gk]['sum'] += $lineTotal;
+            $groups[$gk]['ship'] += $lineShip[$key] ?? 0;
             $groups[$gk]['items'][] = [
                 'key' => \App\Services\CartService::ref((string) ($line['key'] ?? $key)), 'qty' => (int) $line['qty'], 'name' => $line['name'], 'href' => $p ? route('product-details', $p->slug) : url('/shop'),
                 'sub' => $p?->category?->name ?? (! empty($line['bundle_id']) ? 'Set' : ''), 'tint' => MarketViews::tint(($p?->category?->parent ?? $p?->category)?->slug), 'img' => $p?->image ? Product::imageUrl($p->image) : null,
@@ -236,8 +238,8 @@ class PageViews
             'hasCoupon' => $welcomeDiscount > 0, 'coupon' => '−' . MarketViews::money($welcomeDiscount), 'giftOn' => $gift > 0, 'giftOff' => '−' . MarketViews::money($gift), 'ptsAvail' => $points['available'] > 0, 'ptsOn' => $points['discount'] > 0, 'ptsUse' => number_format($points['available'] ?: 0), 'ptsOff' => '−' . MarketViews::money($points['discount']), 'ptsWorth' => MarketViews::money($points['available'] / 100),
             'couponOn' => $coupon['discount'] > 0, 'couponCode' => $coupon['code'], 'couponOff' => '−' . MarketViews::money($coupon['discount']), 'couponMsg' => $coupon['reason'] ?? null, 'hasBundle' => false, 'hasPts' => false,
             'shipping' => $shipCost > 0 ? MarketViews::money($shipCost) : 'Free', 'total' => MarketViews::money($total), 'earn' => 0,
-            'list' => collect($groups)->map(fn ($g) => $g + ['notFree' => false, 'free' => false, 'hasBundle' => false, 'arrive' => $delivery['earliest']->format('D, M j') . ' – ' . $delivery['latest']->format('D, M j'),
-                'shipStr' => $shipping->enabled() || $shipCost > 0 ? 'see order summary' : 'Free'])->sortBy('store')->values()->all(),
+            'list' => collect($groups)->map(fn ($g, $gk) => $g + ['notFree' => false, 'free' => false, 'hasBundle' => false, 'arrive' => $delivery['earliest']->format('D, M j') . ' – ' . $delivery['latest']->format('D, M j'),
+                'shipStr' => $gk === 'house' && $shipping->enabled() ? 'see order summary' : ($g['ship'] > 0 ? MarketViews::money($g['ship']) : 'Free')])->sortBy('store')->values()->all(),
         ]];
     }
 }

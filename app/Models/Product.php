@@ -78,14 +78,31 @@ class Product extends Model
     public function bids() { return $this->hasMany(Bid::class); }
     public function isAuction(): bool { return $this->listing_type === 'auction'; }
 
-    /** Seller shipping for $qty of this item: first unit at shipping_cost, each extra at shipping_cost_each (or the same). */
+    /**
+     * [first unit, each extra] a seller charges to ship this: the listing's own price if it has one (0 = free),
+     * otherwise its shipping policy, otherwise the store's default shipping policy.
+     *
+     * @return array{0: float, 1: float}
+     */
+    public function shippingRate(): array
+    {
+        $from = $this;
+        if ($this->shipping_cost === null && $this->seller_id) {
+            $from = $this->shippingPolicy
+                ?? SellerPolicy::where('seller_id', $this->seller_id)->where('type', 'shipping')->where('is_default', true)->first()
+                ?? $this;
+        }
+        $first = (float) $from->shipping_cost;
+
+        return [$first, (float) ($from->shipping_cost_each ?? $first)];
+    }
+
+    /** Seller shipping for $qty of this item. */
     public function shippingFor(int $qty): float
     {
-        if ($qty < 1 || ! (float) $this->shipping_cost) {
-            return 0.0;
-        }
+        [$first, $each] = $this->shippingRate();
 
-        return round((float) $this->shipping_cost + ($qty - 1) * (float) ($this->shipping_cost_each ?? $this->shipping_cost), 2);
+        return $qty < 1 || ! $first ? 0.0 : round($first + ($qty - 1) * $each, 2);
     }
 
     public function shippingPolicy() { return $this->belongsTo(SellerPolicy::class, 'shipping_policy_id'); }
@@ -370,6 +387,18 @@ class Product extends Model
     public function productImages()
     {
         return $this->hasMany(ProductImage::class)->orderBy('sort_order');
+    }
+
+    /**
+     * A product with colours/sizes has no stock of its own: `stock` is what its options add up to
+     * (the smaller of the two when it has both, since a sale needs one of each).
+     */
+    public function syncStockFromVariants(): void
+    {
+        $sums = ProductVariant::where('product_id', $this->id)->selectRaw('type, SUM(stock) as total')->groupBy('type')->pluck('total', 'type');
+        if ($sums->isNotEmpty()) {
+            $this->forceFill(['stock' => (int) $sums->min()])->saveQuietly();
+        }
     }
 
     public function variants()

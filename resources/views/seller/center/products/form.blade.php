@@ -77,7 +77,7 @@
     <div class="pg-grid two" data-fmt="fixed" @if($fmt === 'auction') hidden @endif>
       <x-pg.field label="Price (USD)" name="price" type="number" step="0.01" min="0.5" inputmode="decimal" :value="$product->price" />
       <x-pg.field label="Sale price (optional)" name="sale_price" type="number" step="0.01" min="0.5" inputmode="decimal" :value="$product->sale_price" />
-      <x-pg.field label="Stock" name="stock" type="number" min="0" inputmode="numeric" :value="$product->stock ?? 0" hint="Used when the product has no colors or sizes" />
+      <x-pg.field label="Stock" name="stock" type="number" min="0" inputmode="numeric" :value="$product->stock ?? 0" hint="With colors or sizes, leave this: it is added up from their stock" />
     </div>
     <div class="pg-grid two" data-fmt="auction" @if($fmt !== 'auction') hidden @endif>
       <x-pg.field label="Starting bid (USD)" name="start_price" type="number" step="0.01" min="0.5" inputmode="decimal" :value="$product->start_price" />
@@ -103,7 +103,7 @@
   <section class="sc-box">
     <h2>Shipping and personalization</h2>
     <div class="pg-grid two">
-      <x-pg.field label="Shipping cost (USD, empty = free)" name="shipping_cost" type="number" step="0.01" min="0" inputmode="decimal" :value="$product->shipping_cost" />
+      <x-pg.field label="Shipping cost (USD, empty = use shipping policy)" name="shipping_cost" type="number" step="0.01" min="0" inputmode="decimal" :value="$product->shipping_cost" />
       <x-pg.field label="Each additional item (optional)" name="shipping_cost_each" type="number" step="0.01" min="0" inputmode="decimal" :value="$product->shipping_cost_each" hint="Defaults to the same cost" />
     </div>
     <h3 style="margin:6px 0 0;font-size:14px;font-weight:800">Furniture delivery options <small class="pg-muted" style="font-weight:500">· buyers choose these in the cart</small></h3>

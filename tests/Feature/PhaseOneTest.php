@@ -107,9 +107,9 @@ class PhaseOneTest extends TestCase
     {
         [$order] = $this->order('delivered');
         $this->actingAs($this->buyer)->post(route('feedback.store'), ['order' => $order->tracking_number, 'seller' => $this->seller->uuid, 'rating' => 5]);
-        $this->actingAs($this->buyer)->post(route('feedback.store'), ['order' => $order->tracking_number, 'seller' => $this->seller->uuid, 'rating' => 4]); // changes it
-        $this->assertSame(4, (int) SellerFeedback::sole()->rating);
-        $this->assertSame(['count' => 1, 'positive' => 100, 'avg' => 4.0], $this->seller->feedbackScore());
+        $this->actingAs($this->buyer)->post(route('feedback.store'), ['order' => $order->tracking_number, 'seller' => $this->seller->uuid, 'rating' => 4]); // ignored: a rating is final
+        $this->assertSame(5, (int) SellerFeedback::sole()->rating);
+        $this->assertSame(['count' => 1, 'positive' => 100, 'avg' => 5.0], $this->seller->feedbackScore());
 
         // Not delivered yet: no rating.
         [$pending] = $this->order('pending');

@@ -68,6 +68,7 @@ class InventoryService
                     DB::table($t['table'])->where('id', $t['id'])->update(['stock' => 0]);
                 }
             }
+            $product->syncStockFromVariants();
         }
 
         if ($problems) {

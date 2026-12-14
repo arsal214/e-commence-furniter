@@ -39,6 +39,9 @@
         <select name="handling_days">@foreach($handling as $d => $l)<option value="{{ $d }}" @selected(old('handling_days') == $d)>{{ $l }}</option>@endforeach</select>
       </label>
       <x-pg.field label="Carriers / services (optional)" name="services" placeholder="USPS Priority, UPS Ground" />
+      <x-pg.field label="Shipping cost (USD, empty = free)" name="shipping_cost" type="number" step="0.01" min="0" inputmode="decimal" />
+      <x-pg.field label="Each additional item (empty = same)" name="shipping_cost_each" type="number" step="0.01" min="0" inputmode="decimal" />
+      <span style="font-size:12px;color:#6B7280">Used by listings that have no shipping cost of their own.</span>
     </div>
     <div data-pol="return" style="display:flex;flex-direction:column;gap:12px">
       <label style="display:flex;gap:10px;align-items:center;font-weight:600;font-size:14px"><input type="checkbox" name="accepts_returns" value="1" @checked(old('accepts_returns', true)) style="width:18px;height:18px"> Accept change-of-mind returns</label>

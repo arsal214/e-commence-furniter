@@ -26,6 +26,8 @@ class PolicyController extends Controller
             'name' => ['required', 'string', 'max:80'],
             'handling_days' => ['required_if:type,shipping', 'nullable', Rule::in(array_keys(SettingsController::HANDLING))],
             'services' => ['nullable', 'string', 'max:120'],
+            'shipping_cost' => ['nullable', 'numeric', 'min:0', 'max:1000'],
+            'shipping_cost_each' => ['nullable', 'numeric', 'min:0', 'max:1000'],
             'accepts_returns' => ['nullable', 'boolean'],
             'return_window_days' => ['nullable', Rule::in(SettingsController::RETURN_WINDOWS)],
             'return_shipping_payer' => ['nullable', Rule::in(['buyer', 'seller'])],

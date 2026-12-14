@@ -521,6 +521,7 @@ class ProductController extends Controller
             }
             $v->delete();
         }
+        $product->syncStockFromVariants();
     }
 
     private function parseVariants(?string $raw): ?array

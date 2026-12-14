@@ -21,9 +21,11 @@ class FeedbackController extends Controller
         $sellerId = Seller::idFromRef($data['seller']);
         abort_unless($sellerId && Shipment::where('order_id', $order->id)->where('seller_id', $sellerId)->where('status', 'delivered')->exists(), 404);
 
-        SellerFeedback::updateOrCreate(['order_id' => $order->id, 'seller_id' => $sellerId],
+        $feedback = SellerFeedback::firstOrCreate(['order_id' => $order->id, 'seller_id' => $sellerId],
             ['user_id' => $request->user()->id, 'rating' => $data['rating'], 'comment' => filled($data['comment'] ?? null) ? trim(strip_tags($data['comment'])) : null]);
 
-        return back()->with('success', 'Thanks! Your seller rating was saved.');
+        return $feedback->wasRecentlyCreated
+            ? back()->with('success', 'Thanks! Your seller rating was saved.')
+            : back()->with('error', 'You already rated this order. A rating cannot be changed.');
     }
 }
