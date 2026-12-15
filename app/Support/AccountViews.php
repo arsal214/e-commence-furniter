@@ -58,8 +58,9 @@ class AccountViews
             'toReview' => $toReview,
             ...($tab === 'returns' ? self::claims($user, $orders) : ['claims' => [], 'claimOrders' => []]), 'addresses' => $tab === 'wallet' ? $user->addresses()->orderByDesc('is_default')->latest('id')->get() : collect(),
             'follows' => $tab === 'following' ? self::follows($user) : [], ...($tab === 'rewards' ? self::rewards($user) : []), ...($tab === 'giftcards' ? self::giftCards($user) : []), ...($tab === 'messages' ? self::messages($user) : []), 'marketingOn' => $user->marketing_opt_out_at === null,
-            'myRevs' => Review::with('product')->where('user_id', $user->id)->latest('id')->get()->map(fn ($r) => ['name' => $r->product?->name, 'href' => $r->product ? route('product-details', $r->product->slug) : '#',
-                'rating' => (int) $r->rating, 'text' => $r->comment, 'date' => $r->created_at->format('M j, Y')])->all(),
+            'myRevs' => Review::with('product.seller')->where('user_id', $user->id)->latest('id')->get()->map(fn ($r) => ['name' => $r->product?->name, 'href' => $r->product ? route('product-details', $r->product->slug) : '#',
+                'rating' => (int) $r->rating, 'text' => $r->comment, 'date' => $r->created_at->format('M j, Y'),
+                'reply' => (string) $r->seller_reply, 'replyBy' => $r->product?->seller?->store_name ?? 'the seller'])->all(),
         ];
     }
 
@@ -100,7 +101,7 @@ class AccountViews
                 'confirm' => ($by = $ship?->confirmBy()) && $by->isFuture() ? ['by' => $by->format('M j, g:i A'), 'url' => route('account.received', $ship), 'claimUrl' => route('track-order', ['tracking' => $order->tracking_number])] : null,
                 'return' => ($rt = $returns->get($order->id . '-' . $first->seller_id)) ? ['status' => $rt->return_status, 'label' => $rt->return_label_url, 'tracking' => $rt->return_tracking,
                     'url' => route('account.return.shipped', $rt)] : null,
-                'myRating' => $ratings->get($order->id . '-' . $first->seller_id)?->rating,
+                'myRating' => $ratings->get($order->id . '-' . $first->seller_id)?->rating, 'myRatingReply' => (string) $ratings->get($order->id . '-' . $first->seller_id)?->seller_reply,
                 'buyIds' => $lines->pluck('product_id')->map(fn ($id) => $buyable[$id] ?? null)->filter()->unique()->take(10)->values()->all(),
                 'carrier' => $ship?->tracking_number ? "{$ship->carrier} · {$ship->tracking_number}" : '', 'carrierUrl' => $ship?->trackingUrl(),
                 'steps' => collect(['Order placed', 'Preparing', 'Shipped', 'Delivered'])->map(fn ($t, $i) => ['t' => $t, 'bg' => $i <= $step && $state !== 'refunded' ? '#C2410C' : '#E5E7EB',

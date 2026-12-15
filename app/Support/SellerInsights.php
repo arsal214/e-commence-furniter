@@ -62,6 +62,7 @@ class SellerInsights
 
         return [
             'topViewed' => $topViewed,
+            'orderRatings' => \App\Models\SellerFeedback::with('order:id,tracking_number')->where('seller_id', $seller->id)->latest('id')->limit(30)->get(),
             'perfKpis' => [
                 ['h' => 'Seller rating', 'v' => $avg ? $avg . ' ★' : 'No reviews yet', 's' => $all->count() . ' ' . str('review')->plural($all->count())],
                 ['h' => 'On-time shipping', 'v' => $onTimePct === null ? '—' : $onTimePct . '%', 's' => 'Last ' . self::WINDOW_DAYS . ' days · target ' . self::ON_TIME_TARGET . '%+'],

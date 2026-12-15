@@ -63,5 +63,6 @@
       });
     });
   </script>
+  <script src="{{ asset('js/pw-toggle.js') }}?v={{ filemtime(public_path('js/pw-toggle.js')) }}" defer></script>
 </body>
 </html>

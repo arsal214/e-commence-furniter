@@ -98,6 +98,7 @@ Route::prefix('seller')->name('seller.')->middleware(['auth', 'seller'])->group(
     $in = \App\Http\Controllers\Seller\InsightsController::class;
     Route::get('performance', [$in, 'performance'])->name('performance');
     Route::post('reviews/{review}/reply', [$in, 'reply'])->middleware('throttle:30,1,review-reply')->name('reviews.reply');
+    Route::post('ratings/{feedback}/reply', [$in, 'replyRating'])->middleware('throttle:30,1,rating-reply')->name('ratings.reply');
     Route::get('help', [$in, 'help'])->name('help');
     $mk = \App\Http\Controllers\Seller\MarketingController::class;
     Route::get('marketing', [$mk, 'index'])->name('marketing');

@@ -48,6 +48,7 @@
       <span style="font-size:13px;font-weight:700">Your seller rating:</span>
       <span aria-hidden="true" style="font-size:18px;color:#F59E0B">{{ str_repeat('★', $o['myRating']) }}<span style="color:#D1D5DB">{{ str_repeat('★', 5 - $o['myRating']) }}</span></span>
     </div>
+    @if(!empty($o['myRatingReply']))<div style="padding:10px 12px;border-radius:12px;background:#F9FAFB;font-size:14px;line-height:1.5;color:#374151"><b>Seller's reply:</b> {{ $o['myRatingReply'] }}</div>@endif
   @elseif(!empty($o['canRate']))
     <form method="POST" action="{{ route('feedback.store') }}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">@csrf
       <input type="hidden" name="order" value="{{ $o['no'] }}"><input type="hidden" name="seller" value="{{ $o['sellerRef'] }}">

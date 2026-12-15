@@ -42,6 +42,30 @@
     if (r) r.scrollBy({ left: dir * r.clientWidth * 0.8, behavior: 'smooth' });
   }
 
+  // Mouse users can drag a rail sideways (the scrollbar is hidden); touch already scrolls natively.
+  document.querySelectorAll('[data-rail],[data-cards]').forEach(function (r) {
+    var down = null, moved = false;
+    r.addEventListener('pointerdown', function (e) {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      down = { x: e.clientX, left: r.scrollLeft }; moved = false;
+    });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - down.x;
+      if (!moved && Math.abs(dx) < 5) return;
+      if (!moved) { moved = true; r.style.scrollSnapType = 'none'; r.style.scrollBehavior = 'auto'; r.style.cursor = 'grabbing'; }
+      r.scrollLeft = down.left - dx;
+    });
+    window.addEventListener('pointerup', function () {
+      if (!down) return;
+      down = null;
+      if (moved) { r.style.scrollSnapType = ''; r.style.scrollBehavior = ''; r.style.cursor = ''; }
+    });
+    // a drag must not count as a click on the card under the pointer
+    r.addEventListener('click', function (e) { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
+    r.addEventListener('dragstart', function (e) { e.preventDefault(); });
+  });
+
   // ── wishlist heart ─────────────────────────────────────────────────────────────
   function wish(btn, ev) {
     ev.preventDefault(); ev.stopPropagation();

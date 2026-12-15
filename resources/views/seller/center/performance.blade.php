@@ -40,7 +40,7 @@
     <b style="font-size:16px">Rating breakdown</b>
     <div style="display:flex;align-items:baseline;gap:10px"><b style="font-size:36px;font-weight:800">{{ $avg ?? '—' }}</b><span style="color:#F59E0B">★★★★★</span><span style="font-size:13px;color:#4B5563">{{ $ratingCount }} {{ \Illuminate\Support\Str::plural('review', $ratingCount) }}</span></div>
     @foreach($rateBars as $b)
-      <div style="display:flex;align-items:center;gap:10px;font-size:13px"><span style="width:30px">{{ $b['s'] }} ★</span><div style="flex:1;height:8px;border-radius:4px;background:#E5E7EB"><div style="height:8px;border-radius:4px;background:#F59E0B;width:{{ $b['pct'] }}"></div></div><span style="width:36px;text-align:right;color:#4B5563">{{ $b['pct'] }}</span></div>
+      <div style="display:flex;align-items:center;gap:10px;font-size:13px"><span style="width:30px">{{ $b['s'] }} ★</span><div style="flex:1;height:8px;border-radius:4px;background:#E5E7EB"><div style="height:8px;border-radius:4px;background:#F59E0B;width:{{ $b['pct'] }}"></div></div><span style="flex:none;min-width:44px;white-space:nowrap;text-align:right;color:#4B5563">{{ $b['pct'] }}</span></div>
     @endforeach
   </div>
 </div>
@@ -67,6 +67,27 @@
     </div>
   @empty
     <div style="padding:16px;border-radius:14px;background:#F9FAFB;font-size:14px;color:#4B5563">{{ $filter ? 'No reviews here — nice work.' : 'No reviews yet. They appear here once buyers review your products.' }}</div>
+  @endforelse
+</div>
+
+<div style="{{ $card }}">
+  <b style="font-size:16px">Order ratings from buyers</b>
+  @forelse($orderRatings as $f)
+    <div style="border-top:1px solid #F3F4F6;padding-top:12px;display:flex;flex-direction:column;gap:6px">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:#4B5563"><span style="color:#F59E0B">{{ str_repeat('★', (int) $f->rating) }}{{ str_repeat('☆', 5 - (int) $f->rating) }}</span><span>Order {{ $f->order?->tracking_number }} · {{ $f->created_at->format('M j, Y') }}</span></div>
+      @if($f->comment)<p style="margin:0;font-size:14px;line-height:1.55;color:#374151">{{ $f->comment }}</p>@endif
+      @if($f->seller_reply)
+        <div style="padding:10px 12px;border-radius:12px;background:#F9FAFB;font-size:13px;color:#374151"><b>Your reply:</b> {{ $f->seller_reply }}</div>
+      @else
+        <form method="POST" action="{{ route('seller.ratings.reply', $f->id) }}" data-once style="display:flex;flex-direction:column;gap:8px">
+          @csrf
+          <textarea name="reply" rows="2" required minlength="2" maxlength="500" placeholder="Thank the buyer or explain what happened…" style="border-radius:12px;border:1px solid #D1D5DB;padding:10px 12px;font-size:15px;font-family:inherit"></textarea>
+          <button type="submit" style="align-self:flex-start;height:40px;padding:0 18px;border-radius:999px;border:1.5px solid #111827;background:#fff;font-weight:700;font-size:13px;cursor:pointer">Post reply</button>
+        </form>
+      @endif
+    </div>
+  @empty
+    <div style="padding:16px;border-radius:14px;background:#F9FAFB;font-size:14px;color:#4B5563">No order ratings yet. They appear here after buyers rate a delivered order.</div>
   @endforelse
 </div>
 

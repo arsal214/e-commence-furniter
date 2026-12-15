@@ -62,5 +62,6 @@
   <script src="{{ asset('js/market.js') }}?v={{ filemtime(public_path('js/market.js')) }}" defer></script>
   @include('includes.welcome-offer')
   @stack('scripts')
+  <script src="{{ asset('js/pw-toggle.js') }}?v={{ filemtime(public_path('js/pw-toggle.js')) }}" defer></script>
 </body>
 </html>

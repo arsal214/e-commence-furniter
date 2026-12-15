@@ -31,6 +31,7 @@
       <a href="{{ $r['href'] }}" style="font-weight:700;color:#111827">{{ $r['name'] }}</a>
       <div style="display:flex;gap:8px;align-items:center;font-size:13px"><span style="color:#F59E0B">{{ str_repeat('★', $r['rating']) }}{{ str_repeat('☆', 5 - $r['rating']) }}</span><span style="color:#6B7280">{{ $r['date'] }}</span></div>
       @if($r['text'])<p style="margin:0;font-size:14px;line-height:1.5;color:#374151">{{ $r['text'] }}</p>@endif
+      @if($r['reply'])<div style="padding:10px 12px;border-radius:12px;background:#F9FAFB;font-size:14px;line-height:1.5;color:#374151"><b>Reply from {{ $r['replyBy'] }}:</b> {{ $r['reply'] }}</div>@endif
     </div>
   @endforeach
 @endif

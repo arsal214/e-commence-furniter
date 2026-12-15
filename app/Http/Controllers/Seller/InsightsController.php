@@ -29,6 +29,20 @@ class InsightsController extends Controller
         return back()->with('status', 'Your reply is now public on the product page.');
     }
 
+    /** One public reply to a buyer's rating of this seller for an order; like the rating, it is final. */
+    public function replyRating(Request $request, int $feedback)
+    {
+        $data = $request->validate(['reply' => ['required', 'string', 'min:2', 'max:500']]);
+        $row = \App\Models\SellerFeedback::where('seller_id', $request->user()->seller->id)->findOrFail($feedback);
+
+        if ($row->seller_reply) {
+            return back()->with('error', 'You already replied to this rating. A reply cannot be changed.');
+        }
+        $row->update(['seller_reply' => trim(strip_tags($data['reply']))]);
+
+        return back()->with('status', 'Your reply is now shown to the buyer.');
+    }
+
     public function help(Request $request)
     {
         return view('seller.center.help', ['seller' => $request->user()->seller]);
