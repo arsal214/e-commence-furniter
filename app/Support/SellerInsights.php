@@ -41,6 +41,12 @@ class SellerInsights
         $list = (clone $reviews)->when($filter === 'reply', fn ($q) => $q->whereNull('seller_reply'))->when($filter === 'low', fn ($q) => $q->where('rating', '<=', 3))
             ->latest('id')->limit(30)->get();
 
+        $sold = \App\Models\OrderItem::whereHas('order', fn ($o) => $o->where('payment_status', 'paid'))->where('seller_id', $seller->id)
+            ->selectRaw('product_id, SUM(qty) q')->groupBy('product_id')->pluck('q', 'product_id');
+        $topViewed = $seller->products()->where('views_count', '>', 0)->orderByDesc('views_count')->limit(8)->get(['id', 'name', 'slug', 'views_count'])
+            ->map(fn ($p) => ['name' => $p->name, 'href' => route('seller.products.edit', $p->id), 'views' => number_format($p->views_count), 'sold' => (int) ($sold[$p->id] ?? 0),
+                'rate' => round(min(100, ($sold[$p->id] ?? 0) / max(1, $p->views_count) * 100), 1) . '%'])->all();
+
         $good = fn (?float $v, int $target, bool $higher) => $v === null ? ['No data yet', '#6B7280', 0] : (($higher ? $v >= $target : $v <= $target) ? ['On target', '#15803D', 100] : ['Needs attention', '#B91C1C', 60]);
         $health = collect([
             ['On-time shipping', $onTimePct, self::ON_TIME_TARGET . '%+', true, self::ON_TIME_TARGET],
@@ -49,19 +55,13 @@ class SellerInsights
         ])->map(function ($r) use ($good) {
             [$status, $color, $pct] = $good($r[1], $r[4], $r[3]);
 
-            $sold = \App\Models\OrderItem::whereHas('order', fn ($o) => $o->where('payment_status', 'paid'))->where('seller_id', $seller->id)
-            ->selectRaw('product_id, SUM(qty) q')->groupBy('product_id')->pluck('q', 'product_id');
-        $topViewed = $seller->products()->where('views_count', '>', 0)->orderByDesc('views_count')->limit(8)->get(['id', 'name', 'slug', 'views_count'])
-            ->map(fn ($p) => ['name' => $p->name, 'href' => route('seller.products.edit', $p->id), 'views' => number_format($p->views_count), 'sold' => (int) ($sold[$p->id] ?? 0),
-                'rate' => round(min(100, ($sold[$p->id] ?? 0) / max(1, $p->views_count) * 100), 1) . '%'])->all();
-
-        return [
-            'topViewed' => $topViewed,'t' => $r[0], 'v' => $r[1] === null ? '—' : $r[1] . '%', 'target' => $r[2], 'status' => $status, 'color' => $color, 'pct' => $pct . '%'];
+            return ['t' => $r[0], 'v' => $r[1] === null ? '—' : $r[1] . '%', 'target' => $r[2], 'status' => $status, 'color' => $color, 'pct' => $pct . '%'];
         })->all();
 
         $money = fn ($n) => '$' . number_format((float) $n, 2);
 
         return [
+            'topViewed' => $topViewed,
             'perfKpis' => [
                 ['h' => 'Seller rating', 'v' => $avg ? $avg . ' ★' : 'No reviews yet', 's' => $all->count() . ' ' . str('review')->plural($all->count())],
                 ['h' => 'On-time shipping', 'v' => $onTimePct === null ? '—' : $onTimePct . '%', 's' => 'Last ' . self::WINDOW_DAYS . ' days · target ' . self::ON_TIME_TARGET . '%+'],

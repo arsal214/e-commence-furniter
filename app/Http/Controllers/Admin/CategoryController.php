@@ -15,7 +15,7 @@ class CategoryController extends Controller
             ->when($request->filled('parent'), fn ($q) => $request->parent === 'top' ? $q->whereNull('parent_id') : $q->where('parent_id', $request->parent))
             ->when($request->filled('q'), fn ($q) => $q->where('name', 'like', '%' . $request->q . '%'))
             ->orderByRaw('COALESCE(parent_id, id), parent_id IS NOT NULL, name')
-            ->paginate(50)->withQueryString();
+            ->get();
 
         return view('admin.categories.index', ['categories' => $categories, 'parents' => $this->parents()]);
     }

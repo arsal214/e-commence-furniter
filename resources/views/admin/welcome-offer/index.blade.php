@@ -84,11 +84,11 @@
 
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 overflow-x-auto">
         <h3 class="text-sm font-semibold text-gray-500 uppercase tracking-wider pb-2 mb-3 border-b border-gray-100">Recent claims</h3>
-        <table class="w-full text-sm text-left">
+        <table data-datatable class="w-full text-sm text-left">
             <thead class="text-xs text-gray-400"><tr><th class="py-1 pr-4">Email</th><th class="pr-4">Claimed</th><th class="pr-4">Expires</th><th class="pr-4">SMS</th><th>Status</th></tr></thead>
             <tbody>
             @forelse($recent as $c)
-                <tr class="border-t border-gray-100"><td class="py-1.5 pr-4">{{ $c->email }}</td><td class="pr-4">{{ $c->claimed_at->format('M j, g:i A') }}</td><td class="pr-4">{{ $c->expires_at->format('M j, g:i A') }}</td><td class="pr-4">{{ $c->sms_opt_in ? 'Yes' : '' }}</td>
+                <tr class="border-t border-gray-100"><td class="py-1.5 pr-4">{{ $c->email }}</td><td class="pr-4" data-order="{{ $c->claimed_at->timestamp }}">{{ $c->claimed_at->format('M j, g:i A') }}</td><td class="pr-4" data-order="{{ $c->expires_at->timestamp }}">{{ $c->expires_at->format('M j, g:i A') }}</td><td class="pr-4">{{ $c->sms_opt_in ? 'Yes' : '' }}</td>
                     <td>{{ $c->used_at ? 'Used (order #' . $c->used_order_id . ', -$' . number_format((float) $c->discount_given, 2) . ')' : ($c->expires_at->isPast() ? 'Expired' : 'Active') }}</td></tr>
             @empty
                 <tr><td colspan="5" class="py-3 text-gray-400">No claims yet.</td></tr>

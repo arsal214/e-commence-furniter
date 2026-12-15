@@ -56,7 +56,7 @@ class CustomerController extends Controller
             'type' => $type,
             'types' => \App\Models\AdminAction::distinct()->pluck('action')->map(fn ($a) => strtok($a, '.'))->unique()->sort()->values(),
             'actions' => \App\Models\AdminAction::with('admin:id,name')->when($type !== '', fn ($q) => $q->where('action', 'like', addcslashes($type, '%_') . '.%'))
-                ->latest('id')->paginate(50)->withQueryString(),
+                ->latest('id')->limit(2000)->get(), // shortcut: newest 2000; server-side DataTables if older are needed
         ]);
     }
 
@@ -98,9 +98,8 @@ class CustomerController extends Controller
             ->when($request->input('sort') === 'spend', fn ($q) => $q->orderByDesc('orders_total'))
             ->when($request->input('sort') === 'orders', fn ($q) => $q->orderByDesc('orders_count'))
             ->when(! in_array($request->input('sort'), ['spend', 'orders'], true), fn ($q) => $q->latest('id'))
-            ->paginate(25)
-            ->withQueryString()
-            ->through(function (User $user) {
+            ->get()
+            ->map(function (User $user) {
                 // One query for the whole page rather than a lookup per row.
                 $user->setAttribute('last_offer_at', $this->lastOfferSentAt()[strtolower($user->email)] ?? null);
 
@@ -114,9 +113,8 @@ class CustomerController extends Controller
             ->when($request->filled('q'), fn ($q) => $q->where('email', 'like', '%' . $request->string('q')->trim() . '%'))
             ->when($request->input('filter') === 'opted-out', fn ($q) => $q->whereNotNull('unsubscribed_at'))
             ->latest('id')
-            ->paginate(25)
-            ->withQueryString()
-            ->through(function (NewsletterSubscriber $subscriber) {
+            ->get()
+            ->map(function (NewsletterSubscriber $subscriber) {
                 $subscriber->setAttribute('last_offer_at', $this->lastOfferSentAt()[strtolower($subscriber->email)] ?? null);
 
                 return $subscriber;

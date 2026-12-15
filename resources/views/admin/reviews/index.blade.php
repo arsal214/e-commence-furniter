@@ -5,7 +5,7 @@
 
 @section('content')
 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-    <p class="text-sm text-gray-500">{{ $reviews->total() }} {{ Str::plural('review', $reviews->total()) }} total</p>
+    <p class="text-sm text-gray-500">{{ $reviews->count() }} {{ Str::plural('review', $reviews->count()) }} total</p>
     <a href="{{ route('admin.reviews.create', ['product_id' => $productId]) }}"
        class="inline-flex items-center gap-2 px-4 py-2 bg-[#EA580C] text-white text-sm font-medium rounded-lg hover:bg-[#a8845a] transition-colors">
         <i class="mdi mdi-plus"></i> Add Review
@@ -36,7 +36,7 @@
 
 <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
     <div class="overflow-x-auto">
-    <table class="w-full text-sm min-w-[880px]">
+    <table data-datatable="nosearch" class="w-full text-sm min-w-[880px]">
         <thead class="bg-gray-50 border-b border-gray-100">
             <tr>
                 <th class="text-left px-5 py-3 font-medium text-gray-600">Product</th>
@@ -63,7 +63,7 @@
                         <span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 text-gray-500">Admin</span>
                     @endif
                 </td>
-                <td class="px-5 py-3 whitespace-nowrap text-amber-500">
+                <td class="px-5 py-3 whitespace-nowrap text-amber-500" data-order="{{ $review->rating }}">
                     @for ($s = 1; $s <= 5; $s++)
                         <i class="mdi {{ $s <= $review->rating ? 'mdi-star' : 'mdi-star-outline text-gray-300' }}"></i>
                     @endfor
@@ -71,7 +71,7 @@
                 <td class="px-5 py-3 text-gray-500 max-w-[280px]">
                     <span class="line-clamp-2">{{ $review->comment ?: '—' }}</span>
                 </td>
-                <td class="px-5 py-3 text-gray-400 whitespace-nowrap text-xs">{{ $review->created_at->format('M j, Y') }}</td>
+                <td class="px-5 py-3 text-gray-400 whitespace-nowrap text-xs" data-order="{{ $review->created_at->timestamp }}">{{ $review->created_at->format('M j, Y') }}</td>
                 <td class="px-5 py-3 text-right">
                     <div class="flex items-center justify-end gap-2">
                         <a href="{{ route('admin.reviews.edit', $review) }}"
@@ -100,8 +100,4 @@
     </table>
     </div>
 </div>
-
-@if ($reviews->hasPages())
-    <div class="mt-4">{{ $reviews->links() }}</div>
-@endif
 @endsection

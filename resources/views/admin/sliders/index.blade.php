@@ -15,7 +15,7 @@
 
 <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
     <div class="overflow-x-auto">
-    <table class="w-full text-sm min-w-[820px]">
+    <table data-datatable class="w-full text-sm min-w-[820px]">
         <thead class="bg-gray-50 border-b border-gray-100">
             <tr>
                 <th class="text-left px-5 py-3 font-medium text-gray-600 w-10">#</th>

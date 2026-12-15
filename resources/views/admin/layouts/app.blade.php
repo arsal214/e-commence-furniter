@@ -206,6 +206,7 @@
 })();
 </script>
 
+@include('admin.layouts.datatables')
 @stack('scripts')
 </body>
 </html>

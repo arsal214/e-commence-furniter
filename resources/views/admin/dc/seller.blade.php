@@ -35,16 +35,21 @@
   .sd-btn.ok{border:0;background:linear-gradient(135deg,#16A34A,#15803D);color:#fff;font-weight:800;box-shadow:0 8px 18px rgba(21,128,61,.25)}
   .sd-btn.no{border-color:#B91C1C;color:#B91C1C}
   .st{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
-  .st-menu{flex:0 0 240px;max-width:100%;background:#fff;border:1px solid #E7E9EE;border-radius:16px;overflow:hidden;text-align:center}
+  .st-menu{flex:0 0 200px;max-width:100%;background:#fff;border:1px solid #E7E9EE;border-radius:16px;overflow:hidden;text-align:center}
   .st-who{padding:22px 14px;overflow-wrap:anywhere}
   .st-who i{display:block;font-size:80px;line-height:1;color:#0F172A}
   .st-menu a{display:flex;gap:10px;align-items:center;padding:13px 18px;font-size:14px;font-weight:600;color:#1F2937;text-align:left;border-top:1px solid #F1F3F6}
   .st-menu a.on{background:#FFF1E8;color:#C2410C}
   .st-body{flex:1 1 460px;min-width:0;display:flex;flex-direction:column;gap:18px}
-  .st-table{width:100%;border-collapse:collapse;font-size:13.5px}
-  .st-table th,.st-table td{padding:10px;border-bottom:1px solid #F1F3F6;text-align:left;vertical-align:top}
-  .st-table td a,.st-table td span{white-space:pre-line}
-  .st-table th{font-size:12px;color:#64748B}
+  .st-table{width:100%;border-collapse:collapse;font-size:13px}
+  .st-table th,.st-table td,table.st-table.dataTable th,table.st-table.dataTable td{padding:10px 8px;border-bottom:1px solid #F1F3F6;text-align:left;vertical-align:top}
+  .st-table th{font-size:12px;color:#64748B;white-space:nowrap}
+  .st-table td{white-space:nowrap;line-height:1.5}
+  .st-table td.wrap{white-space:pre-line;min-width:150px;max-width:260px}
+  .st-table td.lines{white-space:pre-line}
+  .st-table td.code{white-space:pre-line;word-break:break-all;min-width:120px;max-width:170px}
+  .st-table td a{color:#C2410C;font-weight:700}
+  .st-pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:3px 11px;background:#F1F5F9;color:#334155}
   .st-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:14px}
   .sd-card input:not([type=checkbox]),.sd-card select{height:42px;border-radius:12px;border:1px solid #D1D5DB;padding:0 12px;font-size:14px;background:#fff}
 </style>
@@ -148,16 +153,16 @@
       </section>
     @endif
   @else
-    <section class="sd-card" style="overflow-x:auto;overflow-wrap:normal">
-      <h2>{{ \App\Http\Controllers\Admin\SellerController::TABS[$tab] }} ({{ $pager->total() }})</h2>
-      <table class="st-table">
+    <section class="sd-card" style="overflow-wrap:normal">
+      <h2>{{ \App\Http\Controllers\Admin\SellerController::TABS[$tab] }} ({{ count($rows) }})</h2>
+      <table class="st-table" data-datatable>
         <thead><tr>@foreach($cols as $c)<th>{{ $c }}</th>@endforeach</tr></thead>
         <tbody>
           @forelse($rows as $row)
             <tr>
-              @foreach($row as $cell)
-                @php [$text, $href] = is_array($cell) ? $cell : [$cell, null]; @endphp
-                <td>@if($href)<a href="{{ $href }}">{{ $text }}</a>@else<span>{{ $text }}</span>@endif</td>
+              @foreach($row as $i => $cell)
+                @php [$text, $href, $sort] = (is_array($cell) ? $cell : [$cell]) + [1 => null, 2 => null]; $col = $cols[$i]; @endphp
+                <td @class(['wrap' => in_array($col, ['Product', 'Items', 'Buyer and address', 'Problem']), 'lines' => $col === 'Amount', 'code' => $col === 'Tracking']) @if($sort !== null) data-order="{{ $sort }}" @endif>@if($href)<a href="{{ $href }}">{{ $text }}</a>@elseif(in_array($col, ['Status', 'Review', 'Listed']))<span class="st-pill">{{ $text }}</span>@else{{ $text }}@endif</td>
               @endforeach
             </tr>
           @empty
@@ -165,7 +170,6 @@
           @endforelse
         </tbody>
       </table>
-      {{ $pager->links() }}
     </section>
   @endif
   </div>

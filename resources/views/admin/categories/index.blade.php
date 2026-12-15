@@ -16,7 +16,7 @@
             @endforeach
         </select>
         <button class="px-3 py-2 text-sm border border-gray-300 rounded-lg hover:bg-gray-50">Filter</button>
-        <span class="text-sm text-gray-500">{{ $categories->total() }} categories</span>
+        <span class="text-sm text-gray-500">{{ $categories->count() }} categories</span>
     </form>
     <a href="{{ route('admin.categories.create') }}"
        class="inline-flex items-center gap-2 px-4 py-2 bg-[#EA580C] text-white text-sm font-medium rounded-lg hover:bg-[#a8845a] transition-colors">
@@ -28,7 +28,7 @@
      squashing eight columns into 360px. --}}
 <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
     <div class="overflow-x-auto">
-    <table class="w-full text-sm min-w-[720px]">
+    <table data-datatable="nosearch" class="w-full text-sm min-w-[720px]">
         <thead class="bg-gray-50 border-b border-gray-100">
             <tr>
                 <th class="text-left px-5 py-3 font-medium text-gray-600">Image</th>
@@ -46,9 +46,9 @@
                 <td class="px-5 py-3">
                     @if ($category->image)
                         @if (str_starts_with($category->image, 'assets/'))
-                            <img src="{{ asset($category->image) }}" class="w-10 h-10 rounded-lg object-cover" alt="">
+                            <img src="{{ asset($category->image) }}" class="w-10 h-10 rounded-lg object-cover" alt="" loading="lazy">
                         @else
-                            <img src="{{ Storage::url($category->image) }}" class="w-10 h-10 rounded-lg object-cover" alt="">
+                            <img src="{{ Storage::url($category->image) }}" class="w-10 h-10 rounded-lg object-cover" alt="" loading="lazy">
                         @endif
                     @else
                         <div class="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center">
@@ -108,8 +108,4 @@
     </table>
     </div>
 </div>
-
-@if ($categories->hasPages())
-    <div class="mt-4">{{ $categories->links() }}</div>
-@endif
 @endsection

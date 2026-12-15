@@ -144,7 +144,7 @@ class PageViews
                 : ($seller ? $seller->return_window_days . '-day returns' : '30-day returns'),
             'returnsNote' => $p->returnPolicy ? ($p->returnPolicy->accepts_returns ? ($p->returnPolicy->return_shipping_payer === 'seller' ? 'seller pays return shipping' : 'buyer pays return shipping') : 'damaged or wrong items are always covered')
                 : ($seller ? ($seller->return_shipping_payer === 'seller' ? 'seller pays return shipping' : 'buyer pays return shipping') : 'See our return policy'),
-            'desc' => (string) $p->description,
+            'desc' => self::plainText($p->description),
             'specs' => collect($p->condition && $p->condition !== 'new' || $p->seller_id ? [['label' => 'Condition', 'value' => Product::CONDITIONS[$p->condition] ?? 'New']] : [])
                 ->merge($p->shippingPolicy ? [['label' => 'Shipping', 'value' => $p->shippingPolicy->summary()]] : [])
                 ->merge(($opts = collect([$p->white_glove_fee !== null ? 'White-glove delivery +' . MarketViews::money($p->white_glove_fee) : null, $p->assembly_fee !== null ? 'Assembly +' . MarketViews::money($p->assembly_fee) : null,
@@ -241,5 +241,15 @@ class PageViews
             'list' => collect($groups)->map(fn ($g, $gk) => $g + ['notFree' => false, 'free' => false, 'hasBundle' => false, 'arrive' => $delivery['earliest']->format('D, M j') . ' – ' . $delivery['latest']->format('D, M j'),
                 'shipStr' => $gk === 'house' && $shipping->enabled() ? 'see order summary' : ($g['ship'] > 0 ? MarketViews::money($g['ship']) : 'Free')])->sortBy('store')->values()->all(),
         ]];
+    }
+
+    /** Descriptions can arrive as HTML (admin editor, imports). Shown as plain text with the line breaks kept, so no tag or script reaches the page. */
+    public static function plainText(?string $html): string
+    {
+        $html = preg_replace('~<(script|style)\b.*?</\1>~is', '', (string) $html);
+        $text = preg_replace(['~<\s*li[^>]*>~i', '~<\s*br\s*/?>|</\s*(p|div|li|ul|ol|h[1-6]|tr)\s*>~i'], ['• ', "\n"], $html);
+        $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5);
+
+        return trim(preg_replace(["~[ \t]+\n~", "~\n{3,}~"], ["\n", "\n\n"], $text));
     }
 }

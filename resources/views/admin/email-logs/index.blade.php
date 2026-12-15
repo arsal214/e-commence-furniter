@@ -50,7 +50,7 @@
 </form>
 
 <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-x-auto">
-    <table class="w-full text-sm min-w-[860px]">
+    <table data-datatable="nosearch" class="w-full text-sm min-w-[860px]">
         <thead class="bg-gray-50 border-b border-gray-100">
             <tr>
                 <th class="text-left px-5 py-3 font-medium text-gray-600">Sent</th>
@@ -64,7 +64,7 @@
         <tbody class="divide-y divide-gray-100">
             @forelse($logs as $log)
             <tr class="hover:bg-gray-50 transition-colors">
-                <td class="px-5 py-3 text-gray-600 whitespace-nowrap">
+                <td class="px-5 py-3 text-gray-600 whitespace-nowrap" data-order="{{ optional($log->sent_at ?? $log->created_at)->timestamp ?? 0 }}">
                     {{ optional($log->sent_at ?? $log->created_at)->format('d M Y, H:i') }}
                     <span class="block text-xs text-gray-400">UTC</span>
                 </td>
@@ -108,10 +108,6 @@
         </tbody>
     </table>
 </div>
-
-@if($logs->hasPages())
-<div class="mt-5">{{ $logs->links() }}</div>
-@endif
 
 <p class="text-xs text-gray-400 mt-4">
     "Delivered" means the message was accepted by the mail server, which is not the same as it reaching the inbox.

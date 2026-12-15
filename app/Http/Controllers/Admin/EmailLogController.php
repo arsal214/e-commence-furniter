@@ -10,6 +10,7 @@ class EmailLogController extends Controller
 {
     public function index(Request $request)
     {
+        // shortcut: newest 2000 go to the page; server-side DataTables if older are needed.
         $logs = EmailLog::query()
             ->when($request->filled('q'), function ($query) use ($request) {
                 $term = '%' . $request->string('q')->trim() . '%';
@@ -23,8 +24,7 @@ class EmailLogController extends Controller
             ->when($request->filled('type'), fn ($q) => $q->where('mailable', $request->input('type')))
             ->latest('sent_at')
             ->latest('id')
-            ->paginate(30)
-            ->withQueryString();
+            ->limit(2000)->get();
 
         return view('admin.email-logs.index', [
             'logs'     => $logs,

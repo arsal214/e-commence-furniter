@@ -26,8 +26,7 @@ class ReviewController extends Controller
                 });
             })
             ->latest()
-            ->paginate(15)
-            ->withQueryString();
+            ->get();
 
         // Products dropdown for the filter (and quick reference of review counts).
         $products = Product::orderBy('name')->get(['id', 'name']);

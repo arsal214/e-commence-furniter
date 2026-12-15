@@ -62,7 +62,7 @@ class AdminViews
         }
         return [
             'kpis' => [
-                ['h' => 'Seller applications waiting', 'v' => (string) $review, 's' => 'Target: review within 2 business days', 'c' => '#92400E', 'href' => route('admin.sellers.index')],
+                ['h' => 'Seller applications waiting', 'v' => (string) $review, 's' => 'Target: review within 2 business days', 'c' => '#92400E', 'href' => route('admin.sellers.index', ['tab' => 'review'])],
                 ['h' => 'Listings to moderate', 'v' => (string) $mod, 's' => "{$flagged} flagged by the automatic check", 'c' => '#B91C1C', 'href' => route('admin.moderation.index')],
                 ['h' => 'Open disputes', 'v' => (string) $disputes, 's' => $oldest ? 'Oldest: ' . \Illuminate\Support\Carbon::parse($oldest)->diffForHumans(null, true) : 'None open', 'c' => '#B91C1C', 'href' => route('admin.disputes.index')],
                 ['h' => 'Active sellers', 'v' => number_format($active), 's' => MarketViews::money($commission) . ' commission in 30 days', 'c' => '#15803D', 'href' => route('admin.sellers.index', ['tab' => 'Approved'])],
@@ -75,13 +75,13 @@ class AdminViews
 
     public static function sellers(Request $request): array
     {
-        $tab = $request->query('tab', 'review');
+        $tab = $request->query('tab', 'all');
         $groups = ['review' => ['in_review', 'info_requested'], 'Approved' => ['approved'], 'Rejected' => ['rejected'], 'suspended' => ['suspended'], 'draft' => ['draft']];
         // The review queue is oldest first; the other tabs are newest first so a fresh sign-up is never cut off by the limit.
         $rows = Seller::with('user')->withCount('documents')->when(isset($groups[$tab]), fn ($q) => $q->whereIn('status', $groups[$tab]))
             ->when($tab === 'review', fn ($q) => $q->orderBy('submitted_at'), fn ($q) => $q->latest('id'))->limit(100)->get();
         $counts = Seller::selectRaw('status, count(*) c')->groupBy('status')->pluck('c', 'status');
-        $tabs = ['review' => ['Needs review', 'clock-outline'], 'Approved' => ['Approved', 'check-decagram-outline'], 'Rejected' => ['Rejected', 'close-circle-outline'], 'suspended' => ['Suspended', 'cancel'], 'draft' => ['Not finished', 'progress-pencil'], 'all' => ['All sellers', 'store-outline']];
+        $tabs = ['all' => ['All sellers', 'store-outline'], 'review' => ['Needs review', 'clock-outline'], 'Approved' => ['Approved', 'check-decagram-outline'], 'Rejected' => ['Rejected', 'close-circle-outline'], 'suspended' => ['Suspended', 'cancel'], 'draft' => ['Not finished', 'progress-pencil']];
         $steps = ['verify' => 'Identity check', 'business' => 'Business details', 'owner' => 'Owner details', 'bank' => 'Bank account', 'done' => 'Submit'];
 
         return [

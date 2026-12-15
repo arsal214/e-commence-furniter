@@ -80,7 +80,7 @@
 
 @if($tab === 'customers')
 <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-x-auto">
-    <table class="w-full text-sm min-w-[880px]">
+    <table data-datatable="nosearch" class="w-full text-sm min-w-[880px]">
         <thead class="bg-gray-50 border-b border-gray-100">
             <tr>
                 <th class="text-left px-5 py-3 font-medium text-gray-600">Customer</th>
@@ -121,10 +121,10 @@
                 </td>
                 <td class="px-5 py-3 text-gray-700">{{ $customer->orders_count }}</td>
                 <td class="px-5 py-3 text-gray-700">${{ number_format((float) $customer->orders_total, 2) }}</td>
-                <td class="px-5 py-3 text-gray-600 whitespace-nowrap">
+                <td class="px-5 py-3 text-gray-600 whitespace-nowrap" data-order="{{ $customer->last_order_at ? strtotime($customer->last_order_at) : 0 }}">
                     {{ $customer->last_order_at ? \Carbon\Carbon::parse($customer->last_order_at)->format('d M Y') : '—' }}
                 </td>
-                <td class="px-5 py-3 text-gray-600 whitespace-nowrap">
+                <td class="px-5 py-3 text-gray-600 whitespace-nowrap" data-order="{{ $customer->last_offer_at ? strtotime($customer->last_offer_at) : 0 }}">
                     {{ $customer->last_offer_at ? \Carbon\Carbon::parse($customer->last_offer_at)->format('d M Y') : '—' }}
                 </td>
                 <td class="px-5 py-3 text-right">
@@ -144,11 +144,10 @@
         </tbody>
     </table>
 </div>
-<div class="mt-4">{{ $customers->links() }}</div>
 
 @else
 <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-x-auto">
-    <table class="w-full text-sm min-w-[640px]">
+    <table data-datatable="nosearch" class="w-full text-sm min-w-[640px]">
         <thead class="bg-gray-50 border-b border-gray-100">
             <tr>
                 <th class="text-left px-5 py-3 font-medium text-gray-600">Email</th>
@@ -166,8 +165,8 @@
                         <span class="inline-block mt-1 text-[11px] font-medium px-1.5 py-0.5 rounded bg-red-50 text-red-600 border border-red-100">Unsubscribed</span>
                     @endif
                 </td>
-                <td class="px-5 py-3 text-gray-600 whitespace-nowrap">{{ $subscriber->created_at?->format('d M Y') ?? '—' }}</td>
-                <td class="px-5 py-3 text-gray-600 whitespace-nowrap">
+                <td class="px-5 py-3 text-gray-600 whitespace-nowrap" data-order="{{ $subscriber->created_at?->timestamp ?? 0 }}">{{ $subscriber->created_at?->format('d M Y') ?? '—' }}</td>
+                <td class="px-5 py-3 text-gray-600 whitespace-nowrap" data-order="{{ $subscriber->last_offer_at ? strtotime($subscriber->last_offer_at) : 0 }}">
                     {{ $subscriber->last_offer_at ? \Carbon\Carbon::parse($subscriber->last_offer_at)->format('d M Y') : '—' }}
                 </td>
                 <td class="px-5 py-3 text-right">
@@ -187,7 +186,6 @@
         </tbody>
     </table>
 </div>
-<div class="mt-4">{{ $subscribers->links() }}</div>
 @endif
 
 @endsection

@@ -7,7 +7,7 @@
 {{-- Top bar --}}
 <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
     <p class="text-sm text-gray-500">
-        {{ $products->total() }} product{{ $products->total() !== 1 ? 's' : '' }}
+        {{ $products->count() }} product{{ $products->count() !== 1 ? 's' : '' }}
         @if($search) &nbsp;matching <span class="font-medium text-gray-700">"{{ $search }}"</span> @endif
     </p>
     <div class="flex flex-wrap items-center gap-2">
@@ -88,7 +88,7 @@
 {{-- Scrolls sideways on phones rather than crushing eight columns. --}}
 <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
     <div class="overflow-x-auto">
-    <table class="w-full text-sm min-w-[880px]">
+    <table data-datatable="nosearch" class="w-full text-sm min-w-[880px]">
         <thead class="bg-gray-50 border-b border-gray-100">
             <tr>
                 <th class="text-left px-5 py-3 font-medium text-gray-600">Image</th>
@@ -107,9 +107,9 @@
                 <td class="px-5 py-3">
                     @if ($product->image)
                         @if (str_starts_with($product->image, 'assets/'))
-                            <img src="{{ asset($product->image) }}" class="w-12 h-12 rounded-lg object-cover" alt="">
+                            <img src="{{ asset($product->image) }}" class="w-12 h-12 rounded-lg object-cover" alt="" loading="lazy">
                         @else
-                            <img src="{{ Storage::url($product->image) }}" class="w-12 h-12 rounded-lg object-cover" alt="">
+                            <img src="{{ Storage::url($product->image) }}" class="w-12 h-12 rounded-lg object-cover" alt="" loading="lazy">
                         @endif
                     @else
                         <div class="w-12 h-12 rounded-lg bg-gray-100 flex items-center justify-center">
@@ -122,7 +122,7 @@
                     @if ($product->sku)<p class="text-xs text-gray-400">SKU: {{ $product->sku }}</p>@endif
                 </td>
                 <td class="px-5 py-3 text-gray-600">{{ $product->category->name ?? '—' }}</td>
-                <td class="px-5 py-3 text-gray-800 font-medium">
+                <td class="px-5 py-3 text-gray-800 font-medium" data-order="{{ $product->price }}">
                     ${{ number_format($product->price, 2) }}
                     @if ($product->sale_price)
                         <span class="text-xs text-gray-400 block">sale: ${{ number_format($product->sale_price, 2) }}</span>
@@ -188,8 +188,4 @@
     </table>
     </div>
 </div>
-
-@if ($products->hasPages())
-    <div class="mt-4">{{ $products->links() }}</div>
-@endif
 @endsection

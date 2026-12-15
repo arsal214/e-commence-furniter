@@ -38,7 +38,7 @@ $currentStatus = request('status');
 {{-- Scrolls sideways on phones rather than crushing eight columns. --}}
 <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
     <div class="overflow-x-auto">
-    <table class="w-full text-sm min-w-[860px]">
+    <table data-datatable class="w-full text-sm min-w-[860px]">
         <thead class="bg-gray-50 border-b border-gray-100">
             <tr>
                 <th class="text-left px-5 py-3 font-medium text-gray-600">#</th>
@@ -54,7 +54,7 @@ $currentStatus = request('status');
         <tbody class="divide-y divide-gray-100">
             @forelse ($orders as $order)
             <tr class="hover:bg-gray-50 transition-colors">
-                <td class="px-5 py-3 font-medium text-gray-800">
+                <td class="px-5 py-3 font-medium text-gray-800" data-order="{{ $order->id }}">
                     #{{ $order->id }}
                     @if($order->isTestOrder())
                         <span class="ml-1 inline-flex px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-700 align-middle">TEST</span>
@@ -64,7 +64,7 @@ $currentStatus = request('status');
                     <p class="font-medium text-gray-800">{{ $order->name }}</p>
                     <p class="text-xs text-gray-400">{{ $order->email }}</p>
                 </td>
-                <td class="px-5 py-3 text-gray-600">{{ $order->items->count() }} item(s)</td>
+                <td class="px-5 py-3 text-gray-600" data-order="{{ $order->items->count() }}">{{ $order->items->count() }} item(s)</td>
                 <td class="px-5 py-3 font-semibold text-gray-800">${{ number_format($order->total, 2) }}</td>
                 <td class="px-5 py-3">
                     <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium {{ $paymentColors[$order->payment_status] ?? 'bg-gray-100 text-gray-600' }}">
@@ -76,7 +76,7 @@ $currentStatus = request('status');
                         {{ $order->statusLabel() }}
                     </span>
                 </td>
-                <td class="px-5 py-3 text-gray-500 text-xs">
+                <td class="px-5 py-3 text-gray-500 text-xs" data-order="{{ $order->created_at->timestamp }}">
                     {{ $order->created_at->format('d M Y') }}<br>
                     <span class="text-gray-400">{{ $order->created_at->format('H:i') }}</span>
                 </td>
@@ -98,9 +98,5 @@ $currentStatus = request('status');
     </table>
     </div>
 </div>
-
-@if ($orders->hasPages())
-    <div class="mt-4">{{ $orders->links() }}</div>
-@endif
 
 @endsection

@@ -30,7 +30,7 @@ class OrderController extends Controller
             $query->where('email', $request->string('search')->trim());
         }
 
-        $orders = $query->paginate(20)->withQueryString();
+        $orders = $query->get();
 
         $counts = [
             'all'        => Order::count(),

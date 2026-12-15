@@ -23,7 +23,7 @@ class AdminSellerListTest extends TestCase
             $this->assertStringNotContainsString('·  ·', $rows[0]['meta']);
             $this->assertStringStartsWith('Stopped at: ', $rows[0]['note']);
         }
-        $this->assertSame([], AdminViews::sellers(Request::create('/admin/sellers'))['appRows']);
+        $this->assertCount(1, AdminViews::sellers(Request::create('/admin/sellers'))['appRows']); // no tab = all sellers
     }
 
     public function test_stripe_codes_are_readable(): void

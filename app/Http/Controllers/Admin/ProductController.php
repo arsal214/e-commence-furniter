@@ -38,8 +38,7 @@ class ProductController extends Controller
             ->when($status === 'active',   fn($q) => $q->where('is_active', true))
             ->when($status === 'inactive', fn($q) => $q->where('is_active', false))
             ->latest()
-            ->paginate(15)
-            ->withQueryString();
+            ->get();
 
         return view('admin.products.index', compact('products', 'search', 'status', 'counts'));
     }
