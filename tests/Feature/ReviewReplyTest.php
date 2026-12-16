@@ -47,4 +47,16 @@ class ReviewReplyTest extends TestCase
         Seller::create(['user_id' => $other->id, 'store_name' => 'Other', 'slug' => 'other', 'owner_name' => 'O', 'onboarding_step' => 'done', 'status' => 'approved']);
         $this->actingAs($other)->post(route('seller.ratings.reply', $f->id), ['reply' => 'Not mine'])->assertNotFound();
     }
+
+    public function test_admin_opening_a_seller_document_is_audited_in_the_database(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $seller = Seller::create(['user_id' => User::factory()->create(['role' => 'seller'])->id, 'store_name' => 'Oak Co', 'slug' => 'oak', 'owner_name' => 'O', 'onboarding_step' => 'done', 'status' => 'approved']);
+        \Illuminate\Support\Facades\Storage::disk('local')->put('docs/a.pdf', 'x');
+        $seller->documents()->create(['type' => 'address_proof', 'path' => 'docs/a.pdf', 'original_name' => 'a.pdf', 'mime' => 'application/pdf', 'size' => 1]);
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)->get("/admin/sellers/{$seller->id}/documents/address_proof")->assertOk();
+        $this->assertDatabaseHas('admin_actions', ['action' => 'seller.document_view', 'subject_id' => $seller->id]);
+    }
 }

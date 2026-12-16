@@ -181,7 +181,7 @@ class ProductImportController extends Controller
         return array_map(function ($value) {
             if ($value === null) return null;
             // Already valid UTF-8 — return as-is
-            if (mb_check_encoding($value, 'UTF-8')) return $value;
+            if (mb_check_encoding($value, 'UTF-8')) return \App\Support\Mojibake::fix($value);
             // Convert from Windows-1252 (common Excel encoding on Windows)
             return mb_convert_encoding($value, 'UTF-8', 'Windows-1252');
         }, $row);

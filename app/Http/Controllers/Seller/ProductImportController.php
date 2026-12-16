@@ -178,7 +178,7 @@ class ProductImportController extends Controller
     protected function read(string $file): array
     {
         $h = fopen($file, 'r');
-        $utf8 = fn (array $r) => array_map(fn ($c) => mb_check_encoding((string) $c, 'UTF-8') ? (string) $c : mb_convert_encoding((string) $c, 'UTF-8', 'Windows-1252'), $r);
+        $utf8 = fn (array $r) => array_map(fn ($c) => \App\Support\Mojibake::fix(mb_check_encoding((string) $c, 'UTF-8') ? (string) $c : mb_convert_encoding((string) $c, 'UTF-8', 'Windows-1252')), $r);
         // Amazon's listing reports are tab-separated; everything else is comma-separated.
         $first = (string) fgets($h);
         $sep = substr_count($first, "\t") > substr_count($first, ',') ? "\t" : ',';

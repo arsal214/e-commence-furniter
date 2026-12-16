@@ -29,7 +29,8 @@ class SellerInsights
         $onTimePct = $due->count() ? round($onTime->count() / $due->count() * 100, 1) : null;
 
         $disputes = Dispute::where('seller_id', $seller->id)->where('created_at', '>=', $since)->count();
-        $disputePct = $shipments->count() ? round($disputes / $shipments->count() * 100, 1) : null;
+        // A claim can belong to an order outside the window, so the ratio can pass 100%.
+        $disputePct = $shipments->count() ? min(100, round($disputes / $shipments->count() * 100, 1)) : null;
         $refunded = $shipments->where('status', 'refunded')->count();
         $refundPct = $shipments->count() ? round($refunded / $shipments->count() * 100, 1) : null;
 

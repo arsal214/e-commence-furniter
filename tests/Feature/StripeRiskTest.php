@@ -149,9 +149,9 @@ class StripeRiskTest extends TestCase
         [$seller] = $this->parcel();
         $text = implode(' | ', SellerController::blockers($seller->load('documents')));
         $this->assertStringContainsString('Stripe has not verified', $text);
-        $this->assertStringContainsString('Stripe Identity', $text);
+        $this->assertStringNotContainsString('Stripe Identity', $text); // optional: never blocks approval
 
-        $seller->update(['stripe_payouts_enabled' => true, 'identity_status' => 'verified']);
+        $seller->update(['stripe_payouts_enabled' => true]);
         $this->assertStringNotContainsString('Stripe', implode(' | ', SellerController::blockers($seller)));
     }
 

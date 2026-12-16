@@ -59,6 +59,26 @@ class SupportAndProofTest extends TestCase
         $this->actingAs($seller->user)->put("/admin/sellers/{$seller->id}", [])->assertStatus(302);
     }
 
+    public function test_admin_can_read_a_buyer_seller_chat_from_messages_and_disputes(): void
+    {
+        Mail::fake();
+        $seller = $this->seller('oak');
+        $buyer = User::factory()->create();
+        $chat = Conversation::create(['buyer_id' => $buyer->id, 'seller_id' => $seller->id, 'last_message_at' => now()]);
+        $chat->messages()->create(['from' => 'buyer', 'body' => 'Is the oak solid?']);
+        $order = Order::create(['user_id' => $buyer->id, 'name' => 'B', 'email' => $buyer->email, 'phone' => '1', 'city' => 'x', 'address' => 'a', 'payment_method' => 'stripe',
+            'payment_status' => 'paid', 'subtotal' => 100, 'shipping_cost' => 0, 'total' => 100, 'status' => 'processing', 'shipping' => 'free', 'tracking_number' => 'FRN-3']);
+        \App\Models\Dispute::create(['order_id' => $order->id, 'seller_id' => $seller->id, 'email' => $order->email, 'reason' => 'damaged', 'details' => 'Broken', 'amount' => 100, 'status' => 'open']);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $url = route('admin.messages', ['u' => $buyer->id, 'c' => $chat->id]);
+
+        $this->actingAs($admin)->get("/admin/messages?u={$buyer->id}")->assertOk()->assertSee(route('admin.sellers.show', $seller->id))->assertSee($url);
+        $this->actingAs($admin)->get($url)->assertOk()->assertSee('Is the oak solid?')->assertSee('Read only');
+        $this->assertNull($chat->messages()->first()->read_at);
+        $this->actingAs($admin)->get('/admin/messages?u=' . User::factory()->create()->id . "&c={$chat->id}")->assertNotFound();
+        $this->actingAs($admin)->get('/admin/disputes')->assertOk()->assertSee(route('admin.sellers.show', $seller->id))->assertSee($url);
+    }
+
     public function test_claim_photos_and_seller_proof(): void
     {
         Mail::fake();

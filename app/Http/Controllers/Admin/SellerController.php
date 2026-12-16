@@ -121,7 +121,7 @@ class SellerController extends Controller
         $doc = $seller->documents()->where('type', $type)->firstOrFail();
         abort_unless(Storage::disk('local')->exists($doc->path), 404);
 
-        Log::info("Admin " . auth()->id() . " viewed seller {$seller->id} document {$type}");
+        \App\Models\AdminAction::log('seller.document_view', $seller, ($seller->store_name ?: $seller->owner_name) . ": opened {$type}");
 
         return Storage::disk('local')->response($doc->path, null, [
             'Content-Disposition' => 'inline',

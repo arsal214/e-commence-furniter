@@ -184,13 +184,18 @@ class AdminViews
 
         $proofs = \App\Models\DeliveryProof::whereIn('order_id', $rows->pluck('order_id'))->get()->groupBy('order_id');
 
+        $chats = \App\Models\Conversation::whereHas('messages')->whereIn('seller_id', $rows->pluck('seller_id'))->whereIn('buyer_id', $rows->pluck('order.user_id')->filter())
+            ->get()->keyBy(fn ($c) => $c->buyer_id . '-' . $c->seller_id);
+
         return [
             'riskCases' => \App\Models\RiskCase::with('order')->orderByRaw("status = 'open' desc")->latest('id')->limit(100)->get(),
             'dispTabs' => self::tabs(['open' => 'Open', 'resolved' => 'Resolved', 'all' => 'All'], $tab, route('admin.disputes.index')),
-            'disputes' => $rows->map(function (Dispute $d) use ($colors, $proofs) {
+            'disputes' => $rows->map(function (Dispute $d) use ($colors, $proofs, $chats) {
+                $chat = $chats->get($d->order->user_id . '-' . $d->seller_id);
                 [$label, $bg, $fg] = $colors[$d->status];
 
-                return ['reason' => DisputeLabels::reason($d->reason), 'amount' => MarketViews::money($d->amount), 'no' => $d->order->tracking_number, 'buyer' => $d->order->name, 'seller' => $d->seller->store_name,
+                return ['reason' => DisputeLabels::reason($d->reason), 'amount' => MarketViews::money($d->amount), 'no' => $d->order->tracking_number, 'buyer' => $d->order->name, 'seller' => $d->seller->store_name, 'sellerUrl' => route('admin.sellers.show', $d->seller_id),
+                    'chatUrl' => $chat ? route('admin.messages', ['u' => $chat->buyer_id, 'c' => $chat->id]) : '',
                     'date' => $d->created_at->format('M j'), 'status' => $label, 'bg' => $bg, 'fg' => $fg, 'summary' => $d->details . ($d->seller_declined_at ? ' · Seller declined: ' . $d->seller_note : '') . ($d->resolution_note ? ' · ' . $d->resolution_note : ''),
                     'open' => $d->status === 'open', 'canManual' => $d->order->payment_method !== 'stripe', 'postUrl' => route('admin.disputes.decide', $d),
                     'contact' => implode(' · ', array_filter([$d->order->email, $d->order->phone])), 'address' => str_replace("\n", ', ', $d->order->formatted_address),
