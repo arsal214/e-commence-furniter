@@ -264,8 +264,6 @@
                     <h2 class="co-panel__title" id="co-pay-title">4. Payment</h2>
                     <p class="co-panel__hint">All transactions are secure and encrypted. Your card details are entered on the next step.</p>
 
-                    {{-- Stripe is pre-selected: it's the lower-friction default for a
-                         first-time buyer who hasn't decided to use PayPal specifically. --}}
                     <label class="co-choice">
                         <input class="co-choice__input" type="radio" name="payment_method" value="stripe"
                                @checked(old('payment_method', 'stripe') === 'stripe')>
@@ -273,16 +271,6 @@
                         <span>
                             <span class="co-choice__label">Debit / Credit card</span>
                             <span class="co-choice__note">Processed securely</span>
-                        </span>
-                    </label>
-
-                    <label class="co-choice">
-                        <input class="co-choice__input" type="radio" name="payment_method" value="paypal"
-                               @checked(old('payment_method') === 'paypal')>
-                        <span class="co-choice__mark" aria-hidden="true"></span>
-                        <span>
-                            <span class="co-choice__label">PayPal</span>
-                            <span class="co-choice__note">Pay with your PayPal balance, card, or Pay Later</span>
                         </span>
                     </label>
 

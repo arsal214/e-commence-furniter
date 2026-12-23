@@ -34,6 +34,8 @@ class StoreSettings
 
             'commission_percent' => ['Marketplace fees', 'Commission on each sale (%)', 'Taken from the seller\'s item price on every new order. Orders already placed keep the rate they were placed at.', 'money', 'marketplace.commission_percent', 0, 30],
             'promoted_percent' => ['Marketplace fees', 'Extra commission for promoted listings (%)', 'Added on top for sellers who promote their listings.', 'money', 'marketplace.promoted_percent', 0, 30],
+            'payouts_auto' => ['Marketplace fees', 'Pay sellers automatically', 'Off: money waits until staff press Pay in Admin > Finance.', 'bool', 'marketplace.payouts_auto'],
+            'commission_auto_withdraw' => ['Marketplace fees', 'Send commission to our bank automatically', 'Needs the Stripe payout schedule set to Manual.', 'bool', 'marketplace.commission_auto_withdraw'],
             'pay_later' => ['Payments & tracking', 'Advertise "pay in 4" (Klarna / Afterpay)', 'Turn on only after Klarna or Afterpay is enabled in the Stripe dashboard. Shows "Or 4 interest-free payments of…" on product pages.', 'bool', 'marketplace.pay_later'],
             'apple_pay' => ['Payments & tracking', 'Mention Apple Pay / Google Pay', 'Turn on only after the wallets work in Stripe and Apple Pay domain verification is done. This controls the icon and FAQ wording, not Stripe itself.', 'bool', 'checkout.apple_pay'],
             'meta_capi_enabled' => ['Payments & tracking', 'Send Meta server-side events', 'Conversions API. Also needs META_CAPI_TOKEN in .env; with no token nothing is sent.', 'bool', 'services.meta.capi_enabled'],

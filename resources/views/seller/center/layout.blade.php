@@ -32,10 +32,11 @@
   @endif
   {{-- Save results show as a toast in the corner; it closes by itself, or with ✕. --}}
   <div class="pg-toasts" aria-live="polite">
-    @foreach(array_filter(['ok' => session('status'), 'err' => session('error') ?: ($errors->any() ? ($errors->count() > 1 ? $errors->first() . ' (and ' . ($errors->count() - 1) . ' more, marked below)' : $errors->first()) : null)]) as $kind => $msg)
+    {{-- Every problem is named, so the seller can fix them all in one go. --}}
+    @foreach(array_filter(['ok' => session('status'), 'err' => session('error') ?: ($errors->any() ? implode("\n", array_slice($errors->all(), 0, 8)) . ($errors->count() > 8 ? "\n…and " . ($errors->count() - 8) . ' more' : '') : null)]) as $kind => $msg)
       <div class="pg-toast {{ $kind }}" role="{{ $kind === 'err' ? 'alert' : 'status' }}">
         <span class="pg-toast__icon" aria-hidden="true">{{ $kind === 'err' ? '!' : '✓' }}</span>
-        <span class="pg-toast__msg">{{ $msg }}</span>
+        <span class="pg-toast__msg" style="white-space:pre-line">{{ $msg }}</span>
         <button type="button" class="pg-toast__x" aria-label="Close">✕</button>
       </div>
     @endforeach
@@ -49,7 +50,7 @@
     // Toasts: success goes after 5s, an error after 9s; hovering keeps it open.
     document.querySelectorAll('.pg-toast').forEach(function (t) {
       var timer, close = function () { t.classList.add('out'); setTimeout(function () { t.remove(); }, 250); };
-      var start = function () { timer = setTimeout(close, t.classList.contains('err') ? 9000 : 5000); };
+      var start = function () { timer = setTimeout(close, t.classList.contains('err') ? Math.max(9000, t.textContent.length * 80) : 5000); };
       t.querySelector('.pg-toast__x').addEventListener('click', close);
       t.addEventListener('mouseenter', function () { clearTimeout(timer); });
       t.addEventListener('mouseleave', start);

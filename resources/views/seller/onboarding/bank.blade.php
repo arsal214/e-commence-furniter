@@ -3,7 +3,7 @@
 
 @section('content')
 <h1>{{ empty($manage) ? 'Where should we send payouts?' : 'Your payout bank' }}</h1>
-<p class="pg-muted">A US bank account in your business's name. We pay out daily for delivered orders. Bank and ID details are handled by our payments partner. Peyton Ghalib never sees or stores your full account number.</p>
+<p class="pg-muted">A US bank account in your business's name. We pay out for delivered orders daily, weekly or monthly. Bank and ID details are handled by our payments partner. Peyton Ghalib never sees or stores your full account number.</p>
 
 @isset($clientSecret)
   <div id="onboarding" class="pg-embed"><p class="pg-muted" id="onboarding-msg">Loading secure bank setup…</p></div>

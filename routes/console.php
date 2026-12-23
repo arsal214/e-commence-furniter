@@ -18,6 +18,12 @@ Artisan::command('stripe:sync-documents', function () {
 Schedule::command('stripe:sync-documents')->dailyAt('05:00')->withoutOverlapping();
 Schedule::call(fn () => app(\App\Services\ShipmentService::class)->autoDeliverDue())->hourly()->name('shipments-auto-deliver')->withoutOverlapping();
 Schedule::call(fn () => app(\App\Services\PayoutService::class)->releaseDue())->dailyAt('06:00')->name('payouts-release')->withoutOverlapping();
+Schedule::call(function () {
+    \App\Support\StoreSettings::apply();
+    if (config('marketplace.commission_auto_withdraw')) {
+        app(\App\Services\FinanceService::class)->withdrawCommission();
+    }
+})->dailyAt('06:30')->name('commission-withdraw')->withoutOverlapping();
 Schedule::call(fn () => app(\App\Services\RewardsService::class)->expireInactive())->dailyAt('04:00')->name('rewards-expire')->withoutOverlapping();
 Schedule::call(fn () => app(\App\Services\LowStockAlerts::class)->run())->dailyAt('08:00')->name('low-stock-alerts')->withoutOverlapping();
 Schedule::call(fn () => app(\App\Services\ShopperAlerts::class)->run())->dailyAt('09:00')->name('shopper-alerts')->withoutOverlapping();

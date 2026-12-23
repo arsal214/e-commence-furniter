@@ -32,6 +32,28 @@ class StripeTransfers
         return $this->stripe()->transfers->all(['transfer_group' => "payout-{$payout->id}", 'limit' => 1])->data[0]->id ?? null;
     }
 
+    /** Our own Stripe balance in dollars. */
+    public function balance(): array
+    {
+        $b = $this->stripe()->balance->retrieve();
+        $usd = fn ($list) => collect($list)->where('currency', 'usd')->sum('amount') / 100;
+
+        return ['available' => $usd($b->available), 'pending' => $usd($b->pending)];
+    }
+
+    /** Sends part of our balance to our own bank. */
+    public function withdraw(float $amount, string $key): string
+    {
+        return $this->stripe()->payouts->create(['amount' => (int) round($amount * 100), 'currency' => 'usd', 'description' => 'Peyton Ghalib commission'], ['idempotency_key' => $key])->id;
+    }
+
+    /** The latest transfers to our own bank. */
+    public function withdrawals(): array
+    {
+        return collect($this->stripe()->payouts->all(['limit' => 10])->data)
+            ->map(fn ($p) => ['date' => date('M j, Y', $p->created), 'amount' => $p->amount / 100, 'status' => $p->status])->all();
+    }
+
     /** Takes money back from a seller's connected account. */
     public function reverse(string $transferId, float $amount, string $key): string
     {

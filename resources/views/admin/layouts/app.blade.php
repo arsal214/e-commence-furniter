@@ -34,7 +34,7 @@
                 ['admin.moderation.index', ['admin.moderation.*'], 'shield-check-outline', 'Product moderation', $safe(fn () => \App\Models\Product::whereNotNull('seller_id')->whereIn('moderation_status', ['pending', 'flagged'])->count()), 'orange'],
                 ['admin.messages', ['admin.messages*'], 'message-text-outline', 'Messages', $safe(fn () => \App\Models\Message::where('from', 'buyer')->whereNull('read_at')->whereHas('conversation', fn ($c) => $c->whereNull('seller_id'))->count()), 'red'],
                 ['admin.disputes.index', ['admin.disputes.*'], 'scale-balance', 'Disputes & refunds', $safe(fn () => \App\Models\Dispute::where('status', 'open')->count()), 'orange'],
-                ['admin.payouts.index', ['admin.payouts.*'], 'bank-transfer', 'Payouts', 0, 'orange'],
+                ['admin.finance.index', ['admin.finance.*', 'admin.payouts.*'], 'bank-transfer', 'Finance', 0, 'orange'],
                 ['admin.marketing.index', ['admin.marketing.*'], 'bullhorn-outline', 'Banners & coupons', 0, 'orange'],
                 ['admin.reports.index', ['admin.reports.*'], 'chart-line', 'Reports', 0, 'orange'],
             ],

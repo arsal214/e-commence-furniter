@@ -10,7 +10,7 @@ use App\Models\Shipment;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
-/** Pays sellers for delivered parcels once the hold for their level has passed. Run daily. */
+/** Pays sellers for delivered parcels once the hold has passed, on the days they chose. Run daily. */
 class PayoutService
 {
     public function __construct(protected StripeTransfers $stripe) {}
@@ -18,16 +18,29 @@ class PayoutService
     /** @return int number of payouts that reached the bank (sent to Stripe) */
     public function releaseDue(): int
     {
+        \App\Support\StoreSettings::apply(); // the admin's auto / manual switch, also when this runs from cron
         $sent = $this->retryUnconfirmed();
+        if (! config('marketplace.payouts_auto')) {
+            return $sent; // manual mode: staff press Pay in Admin > Finance
+        }
         $sellers = Shipment::where('status', 'delivered')->whereNull('payout_id')->where('release_at', '<=', now())->distinct()->pluck('seller_id');
 
         foreach (Seller::whereIn('id', $sellers)->where('status', '!=', 'suspended')->get() as $seller) { // suspended stores are held
-            if ($this->releaseFor($seller)) {
+            // A failed transfer is retried the next day, not at the next weekly or monthly date.
+            // shortcut: a missed cron run on a Monday / 1st waits for the next one; store a next-payout date if that happens.
+            $due = $seller->payoutsOn(now()) || Payout::where('seller_id', $seller->id)->latest('id')->value('status') === 'failed';
+            if ($due && $this->releaseFor($seller)) {
                 $sent++;
             }
         }
 
         return $sent;
+    }
+
+    /** Confirms transfers Stripe never answered. */
+    public function sync(): int
+    {
+        return $this->retryUnconfirmed();
     }
 
     public function releaseFor(Seller $seller): bool

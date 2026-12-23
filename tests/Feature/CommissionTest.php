@@ -19,7 +19,7 @@ class CommissionTest extends TestCase
         return Seller::create($extra + ['user_id' => User::factory()->create()->id, 'store_name' => $slug, 'slug' => $slug, 'owner_name' => 'O', 'onboarding_step' => 'done', 'status' => 'approved']);
     }
 
-    public function test_a_sale_carries_five_percent_and_a_promoted_seller_six(): void
+    public function test_a_sale_carries_ten_percent_and_a_promoted_seller_eleven(): void
     {
         $plain = $this->seller('plain');
         $promoted = $this->seller('promoted', ['ads_active' => true]);
@@ -31,8 +31,8 @@ class CommissionTest extends TestCase
 
         app(ShipmentService::class)->createForOrder($order);
 
-        $this->assertSame(['5.00', '95.00'], [Shipment::where('seller_id', $plain->id)->value('fee'), Shipment::where('seller_id', $plain->id)->value('net')]);
-        $this->assertSame(['6.00', '94.00'], [Shipment::where('seller_id', $promoted->id)->value('fee'), Shipment::where('seller_id', $promoted->id)->value('net')]);
+        $this->assertSame(['10.00', '90.00'], [Shipment::where('seller_id', $plain->id)->value('fee'), Shipment::where('seller_id', $plain->id)->value('net')]);
+        $this->assertSame(['11.00', '89.00'], [Shipment::where('seller_id', $promoted->id)->value('fee'), Shipment::where('seller_id', $promoted->id)->value('net')]);
     }
 
     public function test_an_order_marked_paid_by_hand_still_takes_commission_once(): void
@@ -46,7 +46,7 @@ class CommissionTest extends TestCase
         $this->actingAs($admin)->put("/admin/orders/{$order->id}", ['payment_status' => 'paid']);
         $this->actingAs($admin)->put("/admin/orders/{$order->id}", ['payment_status' => 'paid']);
 
-        $this->assertSame('2.00', Shipment::sole()->fee);
+        $this->assertSame('4.00', Shipment::sole()->fee);
     }
 
     public function test_the_cancel_command_stops_every_subscription_of_a_seller(): void
@@ -97,7 +97,7 @@ class CommissionTest extends TestCase
         $this->assertTrue($seller->isLive());
         $this->assertSame(1, Seller::live()->count());
 
-        $this->get('/sell')->assertOk()->assertSee('5% commission')->assertDontSee('19.99');
+        $this->get('/sell')->assertOk()->assertSee('10% commission')->assertSee('11%')->assertDontSee('19.99');
         $this->get('/sell/pricing')->assertOk()->assertDontSee('19.99');
         $this->get('/seller-agreement')->assertOk()->assertDontSee('19.99');
 

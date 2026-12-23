@@ -155,7 +155,7 @@ class MarketViews
             ],
             'legalLinks' => [['t' => 'Terms of Service', 'href' => url('/terms-and-conditions')], ['t' => 'Privacy Policy', 'href' => route('privacy-policy')], ['t' => 'Cookie Policy', 'href' => url('/cookies')], ['t' => 'Do Not Sell or Share', 'href' => url('/do-not-sell')]],
             'socials' => [['t' => 'Instagram', 'href' => 'https://www.instagram.com/peytonghalibexpress/'], ['t' => 'Facebook', 'href' => 'https://www.facebook.com/profile.php?id=61590448962752'], ['t' => 'TikTok', 'href' => 'https://www.tiktok.com/@peytonghalib'], ['t' => 'Pinterest', 'href' => 'https://www.pinterest.com/peytonexpress/']],
-            'payments' => ['VISA', 'Mastercard', 'AMEX', 'Discover', 'PayPal', 'Apple Pay', 'Google Pay'],
+            'payments' => ['VISA', 'Mastercard', 'AMEX', 'Discover', 'Apple Pay', 'Google Pay'],
             'subscribed' => false, 'notSubscribed' => true, 'hasToast' => false, 'toast' => '', 'toastBottom' => '84px',
             'chatOpen' => false, 'chatLabel' => 'Chat with us', 'chatBottom' => '16px', 'chatPanelBottom' => '80px',
             'supportMsgs' => [['t' => 'Hi! How can we help? Pick a topic or email info@peytonghalib.com.', 'align' => 'flex-start', 'bg' => '#FFFFFF', 'fg' => '#111827']],

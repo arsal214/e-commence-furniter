@@ -101,16 +101,24 @@ class SellerViews
         ];
     }
 
+    /** Unpaid delivered parcels split into money still held and money ready for the next payout. */
+    public static function unpaid(Seller $seller): array
+    {
+        $claimed = Dispute::where('seller_id', $seller->id)->where('status', 'open')->pluck('order_id')->merge(\App\Models\RiskCase::heldOrderIds())->all();
+
+        return Shipment::with('order')->where('seller_id', $seller->id)->where('status', 'delivered')->whereNull('payout_id')->orderBy('release_at')->get()
+            ->partition(fn ($s) => in_array($s->order_id, $claimed) || $s->release_at?->isFuture())->all();
+    }
+
     /** @return array{amount: float, when: string} */
     private static function nextPayout(Seller $seller): array
     {
-        $due = Shipment::where('seller_id', $seller->id)->where('status', 'delivered')->whereNull('payout_id');
-        $amount = (float) (clone $due)->sum('net');
-        $at = (clone $due)->min('release_at');
+        [, $ready] = self::unpaid($seller);
+        $amount = (float) $ready->sum('net');
         $last4 = app(\App\Services\SellerBilling::class)->bankLast4($seller);
         $to = $last4 === '' ? 'add your bank to get paid' : rtrim('to your bank ' . ($last4 ? "••{$last4}" : ''));
 
-        return ['amount' => $amount, 'when' => $amount > 0 ? ($at && Carbon::parse($at)->isFuture() ? 'From ' . Carbon::parse($at)->format('M j') . ' ' . $to : 'Today ' . $to) : 'Nothing waiting' . ($last4 === '' ? ' · ' : ' ') . $to];
+        return ['amount' => $amount, 'when' => $amount > 0 ? $seller->payoutDate(now())->format('D, M j') . ' ' . $to : 'Nothing ready yet' . ($last4 === '' ? ' · ' : ' ') . $to];
     }
 
     private static function levelBlock(Seller $seller): array
@@ -120,7 +128,7 @@ class SellerViews
         $current = Seller::LEVELS[$seller->level];
         $nextKey = $levels->search(fn ($l) => $l['min'] > $sales);
         $next = $nextKey ? $levels[$nextKey] : null;
-        $hold = $current['hold'] === 0 ? 'the same day' : $current['hold'] . ' ' . str('day')->plural($current['hold']) . ' after delivery';
+        $hold = Seller::HOLD_DAYS . ' days after delivery';
 
         return [
             'name' => ucfirst($seller->level) . ' Seller', 'next' => $next ? ucfirst($nextKey) . ' Seller' : '', 'have' => self::money($sales), 'hold' => $hold,
@@ -205,20 +213,24 @@ class SellerViews
     public static function payouts(Seller $seller): array
     {
         $next = self::nextPayout($seller);
-        $level = Seller::LEVELS[$seller->level];
-        $due = Shipment::where('seller_id', $seller->id)->where('status', 'delivered')->whereNull('payout_id')->orderBy('release_at')->get()->groupBy(fn ($s) => $s->release_at->toDateString());
-        $afterDelivery = Shipment::where('seller_id', $seller->id)->where('status', 'shipped');
-        $upcoming = $due->map(fn ($g, $d) => ['d' => Carbon::parse($d)->isPast() || Carbon::parse($d)->isToday() ? 'Next payout run' : Carbon::parse($d)->format('D, M j'), 't' => $g->count() . ' ' . str('parcel')->plural($g->count()) . ' delivered', 'v' => self::money($g->sum('net'))])->values();
-        if ($afterDelivery->exists()) {
-            $upcoming->push(['d' => 'After delivery', 't' => (clone $afterDelivery)->count() . ' shipped, not delivered yet', 'v' => self::money((clone $afterDelivery)->sum('net'))]);
+        [$holding, $ready] = self::unpaid($seller);
+        $upcoming = $ready->isEmpty() ? [] : [['d' => $seller->payoutDate(now())->format('D, M j'), 't' => $ready->count() . ' ' . str('parcel')->plural($ready->count()) . ' ready to be paid', 'v' => self::money($ready->sum('net'))]];
+
+        $held = $holding->map(fn (Shipment $s) => ['d' => 'Order ' . $s->order->tracking_number, 'v' => self::money($s->net),
+            't' => $s->release_at?->isFuture() ? 'Delivered ' . $s->delivered_at?->format('M j') . ' · upcoming from ' . $s->release_at->format('M j') . ', paid ' . $seller->payoutDate($s->release_at)->format('M j') : 'On hold: open claim or payment check'])->values();
+        $coming = Shipment::with('order')->where('seller_id', $seller->id)->whereIn('status', ['pending', 'shipped'])->whereHas('order', fn ($o) => $o->where('payment_status', 'paid'))->oldest('id')->get();
+        foreach ($coming as $s) {
+            $held->push(['d' => 'Order ' . $s->order->tracking_number, 't' => ($s->status === 'shipped' ? 'Shipped' : 'To ship') . ' · ' . Seller::HOLD_DAYS . '-day hold starts at delivery', 'v' => self::money($s->net)]);
         }
-        $held = Dispute::where('seller_id', $seller->id)->where('status', 'open')->count();
+        $heldTotal = self::money($holding->sum('net') + $coming->sum('net'));
+        $schedule = $seller->payout_schedule ?? 'daily';
 
         return [
             'nextLabel' => $next['amount'] > 0 ? 'NEXT PAYOUT' : 'NO PAYOUT WAITING', 'nextAmount' => self::money($next['amount']), 'nextTo' => $next['when'],
-            'holdLine' => 'Daily payouts · ' . ucfirst($seller->level) . ' Seller hold: ' . ($level['hold'] === 0 ? 'same day as delivery' : $level['hold'] . ' ' . str('day')->plural($level['hold']) . ' after delivery') . ($held ? " · {$held} open " . str('claim')->plural($held) . ' on hold' : ''),
+            'holdLine' => Seller::PAYOUT_SCHEDULES[$schedule] . ' payouts · On hold: ' . $heldTotal . ' · released ' . Seller::HOLD_DAYS . ' days after delivery',
+            'heldTotal' => $heldTotal, 'payoutsHeld' => $held->all(), 'schedule' => $schedule,
             'bankLine' => ($seller->business_name ?: $seller->store_name) . match ($last4 = app(\App\Services\SellerBilling::class)->bankLast4($seller)) { '' => ' · no bank connected', null => ' · bank on file', default => " · Account ••{$last4}" }, 'bankReady' => (bool) $seller->stripe_account_id,
-            'payoutsUpcoming' => $upcoming->all(),
+            'payoutsUpcoming' => $upcoming,
             'payoutsHist' => Payout::where('seller_id', $seller->id)->latest('id')->limit(30)->get()->map(fn (Payout $p) => ['d' => $p->created_at->format('M j'), 'v' => self::money($p->amount),
                 's' => $p->status === 'paid' ? 'Paid' : ($p->status === 'failed' ? 'Failed: ' . $p->failure_reason : ucfirst($p->status)), 'c' => $p->status === 'paid' ? '#15803D' : '#92400E'])->all(),
         ];
@@ -227,9 +239,9 @@ class SellerViews
     public static function levels(Seller $seller): array
     {
         $lv = self::levelBlock($seller);
-        $cards = collect([['new', 'New Seller', '3 days', 'Standard', 'Standard', '#F3F4F6', '#374151'], ['rising', 'Rising Seller', '2 days', 'Higher', 'Standard', '#DBEAFE', '#1E40AF'],
-            ['top', 'Top Seller', '1 day', 'Even higher', 'Priority', '#EDE9FE', '#5B21B6'], ['elite', 'Elite Seller', 'Same day', 'Top', 'Priority, fastest', '#FEF3C7', '#92400E']])
-            ->map(fn ($l) => ['name' => $l[1], 'min' => '$' . number_format(Seller::LEVELS[$l[0]]['min']), 'hold' => $l[2], 'search' => $l[3], 'support' => $l[4], 'bg' => $l[5], 'fg' => $l[6],
+        $cards = collect([['new', 'New Seller', 'Standard', 'Standard', '#F3F4F6', '#374151'], ['rising', 'Rising Seller', 'Higher', 'Standard', '#DBEAFE', '#1E40AF'],
+            ['top', 'Top Seller', 'Even higher', 'Priority', '#EDE9FE', '#5B21B6'], ['elite', 'Elite Seller', 'Top', 'Priority, fastest', '#FEF3C7', '#92400E']])
+            ->map(fn ($l) => ['name' => $l[1], 'min' => '$' . number_format(Seller::LEVELS[$l[0]]['min']), 'search' => $l[2], 'support' => $l[3], 'bg' => $l[4], 'fg' => $l[5],
                 'current' => $seller->level === $l[0], 'bd' => $seller->level === $l[0] ? '#111827' : '#E5E7EB'])->all();
 
         return [

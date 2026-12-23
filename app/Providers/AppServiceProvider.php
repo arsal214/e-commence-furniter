@@ -31,7 +31,7 @@ class AppServiceProvider extends ServiceProvider
             }
         });
         // The design's page frame (header, menu, footer) needs the same data on every page that uses it.
-        \Illuminate\Support\Facades\View::composer(['layouts.pg', 'market.*', 'cart', 'checkout', 'checkout-stripe', 'checkout-paypal', 'thank-you', 'track-order'], fn ($view) => $view->with(\App\Support\MarketViews::shell(request())));
+        \Illuminate\Support\Facades\View::composer(['layouts.pg', 'market.*', 'cart', 'checkout', 'checkout-stripe', 'thank-you', 'track-order'], fn ($view) => $view->with(\App\Support\MarketViews::shell(request())));
         $this->registerVersionedAssetDirective();
 
         // Registered explicitly rather than relying on listener auto-discovery,

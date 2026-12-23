@@ -31,7 +31,7 @@
         <ul>
           <li>No monthly fee</li>
           <li>{{ config('marketplace.commission_percent') }}% commission, only when you sell</li>
-          <li>Daily payouts for delivered orders</li>
+          <li>Daily, weekly or monthly payouts</li>
         </ul>
       </aside>
     @endif

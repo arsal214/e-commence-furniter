@@ -8,19 +8,24 @@ use Illuminate\Support\Str;
 class Seller extends Model
 {
 
-    /** Delivered-sales thresholds (checked top-down) and the payout hold in days each level earns. */
+    /** Days a delivered parcel's money is held before it can be paid out, the same for every seller. */
+    public const HOLD_DAYS = 3;
+
+    public const PAYOUT_SCHEDULES = ['daily' => 'Daily', 'weekly' => 'Weekly (every Monday)', 'monthly' => 'Monthly (on the 1st)'];
+
+    /** Delivered-sales thresholds (checked top-down). */
     public const LEVELS = [
-        'elite'  => ['min' => 50000, 'hold' => 0],
-        'top'    => ['min' => 10000, 'hold' => 1],
-        'rising' => ['min' => 1000,  'hold' => 2],
-        'new'    => ['min' => 0,     'hold' => 3],
+        'elite'  => ['min' => 50000],
+        'top'    => ['min' => 10000],
+        'rising' => ['min' => 1000],
+        'new'    => ['min' => 0],
     ];
 
     protected $fillable = [
         'user_id', 'store_name', 'slug', 'business_name', 'business_type', 'ein', 'state', 'business_phone', 'address', 'city', 'zip',
         'main_category', 'owner_name', 'owner_title', 'owner_email', 'owner_phone', 'owner_dob', 'owner_ssn_last4', 'owner_address',
         'onboarding_step', 'submitted_at', 'logo', 'about', 'status', 'admin_note', 'approved_at', 'saved_replies', 'email_prefs', 'pickup_city',
-        'level', 'delivered_sales', 'points', 'subscription_status', 'stripe_customer_id', 'stripe_subscription_id', 'subscription_event_at',
+        'payout_schedule', 'level', 'delivered_sales', 'points', 'subscription_status', 'stripe_customer_id', 'stripe_subscription_id', 'subscription_event_at',
         'referral_code', 'referred_by', 'referral_credited_at', 'sale_percent', 'sale_active', 'ads_active', 'ads_daily_budget',
         'stripe_account_id', 'stripe_payouts_enabled', 'stripe_requirements', 'identity_session_id', 'identity_status', 'identity_error', 'handling_days', 'return_window_days', 'return_shipping_payer', 'free_shipping_over',
         'vacation_mode', 'vacation_message', 'vacation_until', 'low_stock_at', 'low_stock_mailed_at',
@@ -99,9 +104,24 @@ class Seller extends Model
         return 'new';
     }
 
-    public function holdDays(): int
+    public function payoutsOn(\Illuminate\Support\Carbon $day): bool
     {
-        return self::LEVELS[$this->level]['hold'] ?? 3;
+        return match ($this->payout_schedule) {
+            'weekly' => $day->isMonday(),
+            'monthly' => $day->day === 1,
+            default => true,
+        };
+    }
+
+    /** The first 06:00 payout run at or after $from that falls on this seller's schedule. */
+    public function payoutDate(\Illuminate\Support\Carbon $from): \Illuminate\Support\Carbon
+    {
+        $day = $from->copy()->setTime(6, 0);
+        while ($day->lt($from) || ! $this->payoutsOn($day)) {
+            $day->addDay();
+        }
+
+        return $day;
     }
 
     /** Buyers see a store only when it is approved. */

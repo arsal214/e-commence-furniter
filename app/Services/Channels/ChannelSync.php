@@ -72,13 +72,15 @@ class ChannelSync
 
             DB::transaction(function () use ($c, $row, $main, $images, $products, &$made) {
                 $name = mb_substr(trim($row['name']), 0, 150);
+                // Only a complete listing goes on sale; anything missing waits as a draft for the seller.
+                $ready = $main && ! \App\Support\ListingRequirements::missing(\App\Models\Category::with('parent')->find($c->default_category_id), [], (string) $row['description']);
                 $product = Product::create([
                     'name' => $name, 'category_id' => $c->default_category_id, 'description' => mb_substr(trim((string) $row['description']), 0, 5000) ?: null,
                     'price' => round($row['price'], 2), 'stock' => (int) $row['qty'], 'sku' => mb_substr((string) $row['sku'], 0, 60) ?: null,
                     'condition' => ProductImportController::condition((string) $row['condition_id']) ?? 'new', 'seller_id' => $c->seller_id,
                     'slug' => $products->uniqueSlug($name), 'image' => $main,
-                    // A photo is required to go live; without one the seller finishes it as a draft. Everything still passes review.
-                ] + ($main ? ['is_active' => true] + $products->reviewState(['name' => $name]) : ['is_active' => false, 'moderation_status' => 'draft']));
+                    // A photo and the category's details are required to go live. Everything still passes review.
+                ] + ($ready ? ['is_active' => true] + $products->reviewState(['name' => $name, 'category_id' => $c->default_category_id]) : ['is_active' => false, 'moderation_status' => 'draft']));
                 foreach (array_slice($images, 1, ProductController::MAX_GALLERY) as $i => $url) {
                     if ($path = ProductImportController::fetchImage($url)[0]) {
                         ProductImage::create(['product_id' => $product->id, 'image' => $path, 'type' => 'image', 'sort_order' => $i]);

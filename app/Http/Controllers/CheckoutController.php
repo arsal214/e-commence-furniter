@@ -10,7 +10,6 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\CartService;
 use App\Services\OrderSettlement;
-use App\Services\PayPalService;
 use App\Services\WelcomeOfferService;
 use App\Services\TikTokEventsService;
 use Illuminate\Http\Request;
@@ -30,7 +29,6 @@ class CheckoutController extends Controller
     public function __construct(
         protected CartService $cart,
         protected TikTokEventsService $tiktok,
-        protected PayPalService $paypal,
         protected OrderSettlement $settlement,
         protected WelcomeOfferService $welcome,
         protected \App\Services\ShippingService $shipping,
@@ -290,7 +288,7 @@ class CheckoutController extends Controller
             'notes'          => 'nullable|string',
             'is_gift'        => 'nullable|boolean',
             'gift_message'   => 'nullable|string|max:300',
-            'payment_method' => 'required|in:stripe,paypal',
+            'payment_method' => 'required|in:stripe',
             'shipping'       => 'required|in:free,fast,local',
             'agree'          => 'accepted',
             'order_bump'     => 'nullable|array',
@@ -490,7 +488,7 @@ class CheckoutController extends Controller
 
         // A freshly auto-created account: sign the buyer in for this session and
         // email their temporary credentials. Done here (not per payment branch) so
-        // both the PayPal and Stripe hand-offs get the same treatment.
+        // every payment hand-off gets the same treatment.
         if ($newUser) {
             Auth::login($newUser);
             try {
@@ -511,23 +509,6 @@ class CheckoutController extends Controller
             session()->put('recent_order', $order->tracking_number);
 
             return redirect()->route('thank-you');
-        }
-
-        if ($data['payment_method'] === 'paypal') {
-            // A reused order (double-click) keeps its existing PayPal order.
-            if (! $order->paypal_order_id) {
-                $paypalOrder = $this->paypal->createOrder($total, (string) $order->id);
-                $order->update([
-                    'paypal_order_id' => $paypalOrder['id'],
-                    'paypal_livemode' => $this->paypal->livemode(),
-                ]);
-            }
-
-            return view('checkout-paypal', [
-                'order'          => $order,
-                'paypalOrderId'  => $order->paypal_order_id,
-                'paypalClientId' => config('services.paypal.client_id'),
-            ]);
         }
 
         // Stripe payment
@@ -773,52 +754,5 @@ class CheckoutController extends Controller
         }
 
         return redirect()->route('checkout')->with('error', 'Payment was not completed. Please try again.');
-    }
-
-    /**
-     * Captures the buyer's approved PayPal order and settles it server-side.
-     *
-     * Called by the checkout-paypal page's onApprove handler rather than via a
-     * redirect, because the PayPal JS SDK approves in-page — there is no return
-     * URL to hang a GET success route off, unlike Stripe's redirect flow above.
-     */
-    public function paypalCapture(Request $request, Order $order)
-    {
-        if ($order->payment_method !== 'paypal' || ! $order->paypal_order_id) {
-            return response()->json(['error' => 'Invalid order.'], 422);
-        }
-
-        if ($order->payment_status === 'paid') {
-            return response()->json(['redirect' => route('thank-you')]);
-        }
-
-        try {
-            $capture = $this->paypal->captureOrder($order->paypal_order_id);
-        } catch (\Exception $e) {
-            \Log::warning('PayPal capture failed for order #' . $order->id . ': ' . $e->getMessage());
-
-            return response()->json(['error' => 'Payment could not be confirmed. Please try again or contact us.'], 422);
-        }
-
-        if (($capture['status'] ?? null) !== 'COMPLETED') {
-            return response()->json(['error' => 'Payment was not completed. Please try again.'], 422);
-        }
-
-        $order->load('items');
-        $this->settlement->markPaid($order, 'paypal');
-        $order->refresh();
-        if ($this->settlement->claimPurchaseTracking($order)) {
-            $this->trackCompletePayment($order, $request);
-        }
-        $this->settlement->sendConfirmation($order);
-        $this->settlement->reportPurchase($order);
-
-        $this->cart->clear();
-        session()->put('recent_order', $order->tracking_number);
-        // No redirect() here to flash through, so it's set by hand — the JS
-        // client follows the JSON 'redirect' with its own window.location.
-        session()->flash('order_total', $order->total);
-
-        return response()->json(['redirect' => route('thank-you')]);
     }
 }

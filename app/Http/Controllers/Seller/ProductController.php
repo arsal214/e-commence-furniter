@@ -9,6 +9,7 @@ use App\Models\ProductImage;
 use App\Rules\ImageSpec;
 use App\Services\ListingScreen;
 use App\Services\StoreSale;
+use App\Support\ListingRequirements;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -117,7 +118,9 @@ class ProductController extends Controller
     {
         return match ($p->moderation_status) {
             'draft' => 'Draft saved. Finish it any time and publish it.',
-            'flagged' => 'Saved. Our team checks this listing before it goes live (usually within 1 business day), because its wording matched our prohibited-items list.',
+            'flagged' => str_starts_with((string) $p->moderation_note, 'Category check:')
+                ? $p->moderation_note . ' Change the category to publish now, or leave it and our team will check it first.'
+                : 'Saved. Our team checks this listing before it goes live (usually within 1 business day), because its wording matched our prohibited-items list.',
             'pending' => 'Saved. Our team checks it again before it goes live, because we had removed it.',
             default => ! $p->is_active ? 'Saved. It is not on sale right now.'
                 : ($p->starts_at?->isFuture() ? 'Published. It goes on sale ' . $p->starts_at->format('M j, g:i A') . '.'
@@ -146,6 +149,9 @@ class ProductController extends Controller
             });
 
             return back()->with('status', "\"{$product->name}\" is up for auction again for 7 days.");
+        }
+        if ($missing = ListingRequirements::missingFor($product)) {
+            return redirect()->route('seller.products.edit', $product)->with('error', 'Complete this listing before relisting it: ' . implode(' ', $missing));
         }
         $soldOut = $product->variants->isEmpty() && (int) $product->stock <= 0;
         $data = $request->validate(['stock' => [$soldOut ? 'required' : 'nullable', 'integer', 'min:1', 'max:1000000']], ['stock.required' => 'Enter how many you have to relist.']);
@@ -206,7 +212,7 @@ class ProductController extends Controller
                     // Stock of a product with colours/sizes lives on each option.
                     'stock_set' => $p->variants->isEmpty() ? $p->update(['stock' => (int) $v]) : false,
                     'end' => $p->update(['is_active' => false]),
-                    'relist' => ! in_array($p->moderation_status, ['draft', 'removed'], true) ? $p->update(['is_active' => true]) : false,
+                    'relist' => ! in_array($p->moderation_status, ['draft', 'removed'], true) && ! ListingRequirements::missingFor($p) ? $p->update(['is_active' => true]) : false,
                 };
                 $ok ? $done++ : $skipped++;
                 if ($ok && str_starts_with($data['action'], 'price')) {
@@ -215,7 +221,7 @@ class ProductController extends Controller
             }
         });
 
-        return back()->with('status', "Updated {$done} " . Str::plural('listing', $done) . '.' . ($skipped ? " Skipped {$skipped} (options have their own stock, or drafts/rejected listings)." : ''));
+        return back()->with('status', "Updated {$done} " . Str::plural('listing', $done) . '.' . ($skipped ? " Skipped {$skipped} (options have their own stock, drafts, rejected or incomplete listings)." : ''));
     }
 
     /** Sends a time-limited discount to every shopper who saved this listing. */
@@ -252,15 +258,19 @@ class ProductController extends Controller
             $wasStorewide = $product->storewide_sale;
             $oldSale = (float) $product->sale_price;
 
-            // Words and photos are what the team reviews; price and stock changes go live at once.
-            $changedContent = $product->name !== $data['name'] || $product->description !== ($data['description'] ?? null)
+            // A listing our team already approved is not questioned again unless its title or category changes.
+            $moved = (int) $product->category_id !== (int) $data['category_id'];
+            $checkCategory = $moved || $product->name !== $data['name'] || $product->moderation_status !== 'approved';
+
+            // Words, photos and category are what the team reviews; price and stock changes go live at once.
+            $changedContent = $moved || $product->name !== $data['name'] || $product->description !== ($data['description'] ?? null)
                 || $request->hasFile('image') || $request->hasFile('gallery');
             // New wording or photos go back to a reviewer, including a removed listing the seller fixed.
             // A draft goes to review the first time it is submitted; saving it as a draft again keeps it private.
             if ($request->boolean('draft')) {
                 $attrs['is_active'] = false;
             } elseif ($changedContent || $product->moderation_status === 'draft') {
-                $attrs += $this->reviewState($data, $product->moderation_status);
+                $attrs += $this->reviewState($data, $product->moderation_status, $checkCategory);
             }
             if ($request->hasFile('image')) {
                 $old = $product->image;
@@ -326,7 +336,7 @@ class ProductController extends Controller
             "{$type}.*.image" => ['nullable', new ImageSpec('product')],
         ];
 
-        $data = $request->validate([
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
             'name' => ['required', 'string', 'min:3', 'max:150'],
             'category_id' => ['required', $leaf],
             'description' => ['nullable', 'string', 'max:5000'],
@@ -377,6 +387,22 @@ class ProductController extends Controller
             'sizes.*.stock.required_with' => 'Enter the stock for every size you added.',
         ]);
 
+        // Checked together with the rules above, so the seller sees everything that is missing at once.
+        if (! $request->boolean('draft')) {
+            $validator->after(function ($v) use ($request) {
+                $rows = fn (string $key) => collect((array) $request->input($key))->filter(fn ($r) => is_array($r) && filled($r['value'] ?? null));
+                $specs = self::specifications(['specifics' => array_filter((array) $request->input('specifics'), 'is_string'),
+                    'custom_specs' => array_filter((array) $request->input('custom_specs'), 'is_array')]);
+                $text = fn (string $key) => is_string($request->input($key)) ? $request->input($key) : null;
+
+                foreach (ListingRequirements::missing(Category::with('parent')->find((int) $request->input('category_id')), $specs, $text('description'),
+                    $text('brand'), $rows('colors')->isNotEmpty(), $rows('sizes')->isNotEmpty(), $request->input('listing_type') === 'auction') as $field => $message) {
+                    $v->errors()->add($field, $message);
+                }
+            });
+        }
+        $data = $validator->validate();
+
         foreach (['colors', 'sizes'] as $type) {
             $values = collect($data[$type] ?? [])->pluck('value')->filter()->map(fn ($v) => Str::lower(trim($v)));
             if ($values->count() !== $values->unique()->count()) {
@@ -391,13 +417,17 @@ class ProductController extends Controller
      * Listings publish at once. Two exceptions wait for our team: wording that matches the prohibited-items screen,
      * and a listing we removed (editing it must not undo our decision).
      */
-    public function reviewState(array $data, ?string $current = null): array
+    public function reviewState(array $data, ?string $current = null, bool $checkCategory = true): array
     {
-        $hit = app(ListingScreen::class)->match($data['name'], $data['description'] ?? '', $data['brand'] ?? '');
+        $screen = app(ListingScreen::class);
+        $hit = $screen->match($data['name'], $data['description'] ?? '', $data['brand'] ?? '');
+        $better = $checkCategory && ! empty($data['category_id']) ? $screen->betterCategory($data['name'], Category::with('parent')->find($data['category_id'])) : null;
 
         return match (true) {
             (bool) $hit => ['moderation_status' => 'flagged', 'moderation_note' => "Auto-check: possible prohibited item (\"{$hit}\")"],
-            $current === 'removed' => ['moderation_status' => 'pending'],
+            (bool) $better => ['moderation_status' => 'flagged', 'moderation_note' => "Category check: this looks like it belongs in {$better}."],
+            // Still waiting for our team after a removal: another edit must not put it live.
+            in_array($current, ['removed', 'pending'], true) => ['moderation_status' => 'pending'],
             default => ['moderation_status' => 'approved', 'moderation_note' => null],
         };
     }

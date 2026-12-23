@@ -27,13 +27,13 @@ class SellerToolsTest extends TestCase
         parent::setUp();
         $this->seller = Seller::create(['user_id' => User::factory()->create()->id, 'store_name' => 'Oak', 'slug' => 'oak', 'owner_name' => 'O',
             'onboarding_step' => 'done', 'status' => 'approved', 'address' => '1 Main St', 'city' => 'Austin', 'state' => 'TX', 'zip' => '73301']);
-        $top = Category::create(['name' => 'Furniture', 'is_active' => true, 'specifics' => ['Material', 'Room']]);
+        $top = Category::create(['name' => 'Workshop', 'is_active' => true, 'specifics' => ['Material', 'Room']]);
         $this->leaf = Category::create(['name' => 'Tables', 'parent_id' => $top->id, 'is_active' => true]);
     }
 
     private function product(array $extra = []): Product
     {
-        return Product::create($extra + ['name' => 'Oak table', 'slug' => 'oak-table-' . uniqid(), 'category_id' => $this->leaf->id, 'seller_id' => $this->seller->id,
+        return Product::create($extra + ['name' => 'Oak table', 'slug' => 'oak-table-' . uniqid(), 'description' => 'A solid oak table for six people.', 'category_id' => $this->leaf->id, 'seller_id' => $this->seller->id,
             'price' => 100, 'stock' => 5, 'is_active' => true, 'moderation_status' => 'approved', 'accepts_offers' => true]);
     }
 
@@ -91,7 +91,7 @@ class SellerToolsTest extends TestCase
     public function test_draft_without_photo_then_specifics_condition_and_policy(): void
     {
         $policy = $this->seller->policies()->create(['type' => 'return', 'name' => '60 days', 'accepts_returns' => true, 'return_window_days' => 60, 'return_shipping_payer' => 'seller']);
-        $form = ['name' => 'Walnut desk', 'category_id' => $this->leaf->id, 'price' => 300, 'stock' => 2, 'condition' => 'used',
+        $form = ['name' => 'Walnut desk', 'description' => 'A walnut desk with two drawers.', 'category_id' => $this->leaf->id, 'price' => 300, 'stock' => 2, 'condition' => 'used',
             'specifics' => ['Material' => 'Walnut', 'Room' => ''], 'custom_specs' => [['label' => 'Assembly', 'value' => 'No']], 'return_policy_id' => $policy->id];
 
         $this->actingAs($this->seller->user)->post(route('seller.products.store'), $form + ['draft' => 1])->assertSessionHasNoErrors();
@@ -133,7 +133,7 @@ class SellerToolsTest extends TestCase
     public function test_csv_import_with_the_sellers_own_columns(): void
     {
         $csv = "Item Name,Cost,Qty,Kind,Wood,Picture\n"
-            . "Pine bench,120,3,Furniture > Tables,Pine,\n"
+            . "Pine bench,120,3,Workshop > Tables,Pine,\n"
             . "Bad row,abc,1,Tables,Oak,\n"
             . "Lamp,40,2,Nowhere,Brass,http://127.0.0.1/x.jpg\n";
         $file = UploadedFile::fake()->createWithContent('mine.csv', $csv);

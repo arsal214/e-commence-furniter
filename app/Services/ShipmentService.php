@@ -69,8 +69,8 @@ class ShipmentService
             $sales = round((float) $seller->delivered_sales + (float) $s->gross, 2);
             $seller->update(['delivered_sales' => $sales, 'level' => Seller::levelFor($sales)]);
 
-            // The hold is the level the seller has when the parcel arrives, but never ends before the buyer's 48-hour window.
-            $s->update(['release_at' => max(now()->addDays($seller->fresh()->holdDays()), now()->addHours(Shipment::CONFIRM_HOURS))]);
+            // Held a few days, which also covers the buyer's 48-hour window; then it shows as upcoming.
+            $s->update(['release_at' => now()->addDays(Seller::HOLD_DAYS)]);
 
             $this->refreshOrder($s->order);
             app(RewardsService::class)->earnForDelivery($s->fresh());

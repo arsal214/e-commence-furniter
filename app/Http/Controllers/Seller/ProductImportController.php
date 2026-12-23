@@ -145,18 +145,26 @@ class ProductImportController extends Controller
             $specs = collect($data['specific_cols'] ?? [])->mapWithKeys(fn ($i) => [trim($headers[$i]) => trim((string) ($row[$i] ?? ''))])->all();
             $pics = preg_split('/\s*\|\s*/', $cell('image'), -1, PREG_SPLIT_NO_EMPTY);
             [$image, $imgError] = $this->fetchImage($pics[0] ?? '');
-            $draft = $data['mode'] === 'draft' || ! $image;
+            $missing = \App\Support\ListingRequirements::missing($category, ProductController::specifications(['specifics' => $specs]), $attrs['description'], $attrs['brand']);
+            $draft = $data['mode'] === 'draft' || ! $image || $missing;
+            if ($missing && $data['mode'] === 'review') {
+                $errors[] = "Row {$line}: saved as a draft. " . implode(' ', $missing);
+            }
             if (! $image && $data['mode'] === 'review') {
                 $errors[] = "Row {$line}: saved as a draft, " . ($imgError ? "main image not added ({$imgError})." : 'no image URL. Add a photo to submit it.');
             }
 
-            DB::transaction(function () use ($attrs, $category, $condition, $specs, $image, $draft, $seller, $products, $cell, $pics, &$made) {
+            DB::transaction(function () use ($attrs, $category, $condition, $specs, $image, $draft, $seller, $products, $cell, $pics, $line, &$made, &$errors) {
                 $product = Product::create([
                     'name' => $attrs['name'], 'category_id' => $category->id, 'description' => $attrs['description'], 'brand' => $attrs['brand'],
                     'price' => $attrs['price'], 'sale_price' => $attrs['sale_price'], 'stock' => (int) $attrs['stock'], 'sku' => $attrs['sku'],
                     'condition' => $condition, 'specifications' => ProductController::specifications(['specifics' => $specs]) ?: null,
                     'seller_id' => $seller->id, 'slug' => $products->uniqueSlug($attrs['name']), 'image' => $image,
-                ] + ($draft ? ['is_active' => false, 'moderation_status' => 'draft'] : ['is_active' => true] + $products->reviewState($attrs)));
+                ] + ($draft ? ['is_active' => false, 'moderation_status' => 'draft'] : ['is_active' => true] + $products->reviewState($attrs + ['category_id' => $category->id])));
+
+                if (str_starts_with((string) $product->moderation_note, 'Category check:')) {
+                    $errors[] = "Row {$line}: waiting for our team. {$product->moderation_note}";
+                }
 
                 $more = array_merge(array_slice($pics, 1), preg_split('/[\s|,;]+/', $cell('gallery'), -1, PREG_SPLIT_NO_EMPTY));
                 foreach (array_slice($more, 0, ProductController::MAX_GALLERY) as $i => $url) {

@@ -85,6 +85,7 @@ Route::prefix('seller')->name('seller.')->middleware(['auth', 'seller'])->group(
     Route::post('orders/{shipment}/proofs', [$m, 'addProof'])->middleware('throttle:20,1,seller-proof')->name('orders.proof');
     Route::get('orders/{shipment}/proofs/{proof}', [$m, 'showProof'])->name('orders.proof.show');
     Route::get('payouts',           [$m, 'payouts'])->name('payouts');
+    Route::post('payouts/schedule', [$m, 'payoutSchedule'])->middleware('throttle:20,1,payout-schedule')->name('payouts.schedule');
     Route::get('payouts/export',    [$m, 'payoutsCsv'])->name('payouts.export');
     Route::get('orders/export',     [$m, 'ordersCsv'])->name('orders.export');
     Route::post('payouts/bank',     [$m, 'bank'])->middleware('throttle:10,1,bank-link')->name('payouts.bank');
@@ -245,7 +246,6 @@ Route::middleware(['auth', 'must-reset'])->group(function () {
 Route::get('/checkout',         [CheckoutController::class, 'index'])->name('checkout');
 Route::post('/checkout',        [CheckoutController::class, 'store'])->name('checkout.store');
 Route::get('/checkout/success', [CheckoutController::class, 'stripeSuccess'])->name('checkout.stripe-success');
-Route::post('/checkout/paypal/{order}/capture', [CheckoutController::class, 'paypalCapture'])->name('checkout.paypal-capture');
 
 // Pay-by-link for an unpaid order, emailed from the admin. The token is the credential.
 Route::get('/pay/{token}', [CheckoutController::class, 'payLink'])->name('order.pay');
@@ -262,6 +262,15 @@ Route::prefix('admin')->middleware(['auth', 'admin'])->group(function () {
     Route::post('disputes/{dispute}',     [Admin\MarketAdminController::class, 'decideDispute'])->name('admin.disputes.decide');
     Route::post('risk/{riskCase}',        [Admin\MarketAdminController::class, 'decideRisk'])->name('admin.risk.decide');
     Route::get('payouts',                 [Admin\MarketAdminController::class, 'payouts'])->name('admin.payouts.index');
+    $f = Admin\FinanceController::class;
+    Route::get('finance',                         [$f, 'index'])->name('admin.finance.index');
+    Route::get('finance/sellers/{seller}',        [$f, 'seller'])->name('admin.finance.seller');
+    Route::post('finance/sellers/{seller}/pay',   [$f, 'pay'])->middleware('throttle:30,1,finance-pay')->name('admin.finance.pay');
+    Route::post('finance/sellers/{seller}/sync',  [$f, 'syncSeller'])->name('admin.finance.sync-seller');
+    Route::post('finance/pay-all',                [$f, 'payAll'])->middleware('throttle:5,1,finance-pay-all')->name('admin.finance.pay-all');
+    Route::post('finance/sync',                   [$f, 'sync'])->name('admin.finance.sync');
+    Route::post('finance/withdraw',               [$f, 'withdraw'])->middleware('throttle:5,1,finance-withdraw')->name('admin.finance.withdraw');
+    Route::post('finance/settings',               [$f, 'settings'])->name('admin.finance.settings');
     Route::get('marketing',               [Admin\MarketAdminController::class, 'marketing'])->name('admin.marketing.index');
     Route::post('marketing/banners/{slider}', [Admin\MarketAdminController::class, 'toggleBanner'])->name('admin.marketing.banner');
     Route::get('reports',                 [Admin\MarketAdminController::class, 'reports'])->name('admin.reports.index');

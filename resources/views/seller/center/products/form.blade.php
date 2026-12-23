@@ -28,12 +28,14 @@
       $catNow = old('category_id', $product->category_id);
       $catMain = $categories->first(fn ($c) => $c->id == $catNow || $c->children->contains('id', $catNow));
       // Childless top categories are their own leaf, so the second list offers the category itself.
+      $leafInfo = fn ($s) => ['id' => $s->id, 'name' => $s->name, 'specifics' => \App\Support\ListingRequirements::fields($s),
+          'required' => \App\Support\ListingRequirements::for($s)['specifics'], 'sizes' => \App\Support\ListingRequirements::for($s)['sizes']];
       $catTree = $categories->map(fn ($c) => ['id' => $c->id, 'name' => $c->name,
-          'subs' => $c->children->isEmpty() ? [['id' => $c->id, 'name' => $c->name, 'specifics' => $c->specificFields()]]
-              : $c->children->map(fn ($s) => ['id' => $s->id, 'name' => $s->name, 'specifics' => $s->specificFields()])->values()])->values();
+          'subs' => $c->children->isEmpty() ? [$leafInfo($c)] : $c->children->map($leafInfo)->values()])->values();
       // Saved specifics by label; the ones the category does not ask for show as the seller's own rows.
       $specNow = old('specifics', collect($product->specifications ?? [])->pluck('value', 'label')->all());
-      $catSpecs = collect($catTree->firstWhere('id', $catMain?->id)['subs'] ?? [])->firstWhere('id', $catNow)['specifics'] ?? [];
+      $catLeaf = collect($catTree->firstWhere('id', $catMain?->id)['subs'] ?? [])->firstWhere('id', $catNow);
+      $catSpecs = $catLeaf['specifics'] ?? [];
       $customNow = old('custom_specs', collect($product->specifications ?? [])->reject(fn ($r) => in_array($r['label'] ?? '', $catSpecs, true))->values()->all());
     @endphp
     <div class="sc-row" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
@@ -59,7 +61,7 @@
       </select>
       @error('condition')<span class="err">{{ $message }}</span>@enderror
     </label>
-    <label class="pg-field {{ $errors->has('description') ? 'has-err' : '' }}">Description
+    <label class="pg-field {{ $errors->has('description') ? 'has-err' : '' }}">Description * <small class="pg-muted">(at least {{ \App\Support\ListingRequirements::MIN_DESCRIPTION }} characters)</small>
       <textarea name="description" rows="5" maxlength="5000">{{ old('description', $product->description) }}</textarea>
       @error('description')<span class="err">{{ $message }}</span>@enderror
     </label>
@@ -140,10 +142,14 @@
     <h2>Item specifics <small class="pg-muted">· buyers filter and compare by these</small></h2>
     <div id="specifics" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">
       @foreach($catSpecs as $label)
-        <label class="pg-field">{{ $label }}<input name="specifics[{{ $label }}]" value="{{ $specNow[$label] ?? '' }}" maxlength="120"></label>
+        <label class="pg-field {{ $errors->has('specifics.' . $label) ? 'has-err' : '' }}">{{ $label }}{{ in_array($label, $catLeaf['required'], true) ? ' *' : '' }}
+          <input name="specifics[{{ $label }}]" value="{{ $specNow[$label] ?? '' }}" maxlength="120">
+          @if($errors->has('specifics.' . $label))<span class="err">{{ $errors->first('specifics.' . $label) }}</span>@endif
+        </label>
       @endforeach
     </div>
     <span id="specifics-empty" class="pg-muted" style="font-size:13px;{{ $catSpecs ? 'display:none' : '' }}">Choose a subcategory to see its fields.</span>
+    <span class="pg-muted" style="font-size:13px">Fields marked * are needed to publish. A brand, color or size you give elsewhere on this page counts.</span>
     <b style="font-size:13px">Your own details <small class="pg-muted">(optional, e.g. Assembly required · Yes)</small></b>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
       @foreach(array_pad(array_values($customNow), max(2, count($customNow) + 1), []) as $i => $row)
@@ -204,7 +210,7 @@
 
   @foreach(['color' => ['colors', 'Colors', 'Cognac'], 'size' => ['sizes', 'Sizes', 'Large']] as $type => [$field, $title, $ph])
     <section class="sc-box" data-repeat>
-      <h2>{{ $title }} <small class="pg-muted">· each with its own price, stock and photo</small></h2>
+      <h2>{{ $title }} @if($type === 'size')<span data-size-req @if(! ($catLeaf['sizes'] ?? false)) hidden @endif>*</span>@endif <small class="pg-muted">· each with its own price, stock and photo</small></h2>
       @error($field)<span class="pg-err">{{ $message }}</span>@enderror
       <div class="sc-opts" data-rows>
         @foreach($rowsFor($type) as $i => $row)
@@ -278,11 +284,12 @@
       specBox.innerHTML = '';
       (s ? s.specifics : []).forEach(function (label) {
         var l = document.createElement('label'), i = document.createElement('input');
-        l.className = 'pg-field'; l.textContent = label;
+        l.className = 'pg-field'; l.textContent = label + (s.required.indexOf(label) > -1 ? ' *' : '');
         i.name = 'specifics[' + label + ']'; i.maxLength = 120; i.value = kept[i.name] || '';
         l.appendChild(i); specBox.appendChild(l);
       });
       specEmpty.style.display = s ? 'none' : '';
+      document.querySelectorAll('[data-size-req]').forEach(function (m) { m.hidden = !(s && s.sizes); });
     }
     sub.addEventListener('change', specs);
     // Both lists search inside their own panel. Searching "headphones" finds Electronics, and picking it also picks the Headphones subcategory.

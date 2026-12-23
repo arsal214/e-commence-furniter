@@ -129,6 +129,14 @@ class MoneyController extends Controller
         return view('seller.center.page', ['seller' => $seller, 'page' => 'payouts'] + SellerViews::payouts($seller));
     }
 
+    public function payoutSchedule(Request $request)
+    {
+        $data = $request->validate(['payout_schedule' => ['required', \Illuminate\Validation\Rule::in(array_keys(\App\Models\Seller::PAYOUT_SCHEDULES))]]);
+        $request->user()->seller->update($data);
+
+        return back()->with('status', 'Payout schedule saved.');
+    }
+
     /** The orders tab being viewed (same search) as a spreadsheet. */
     public function ordersCsv(Request $request)
     {
