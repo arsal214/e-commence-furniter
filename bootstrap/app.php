@@ -7,6 +7,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
@@ -19,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin'       => \App\Http\Middleware\AdminMiddleware::class,
             'seller'      => \App\Http\Middleware\SellerMiddleware::class,
             'must-reset'  => \App\Http\Middleware\EnsurePasswordSet::class,
+            'not-banned'  => \App\Http\Middleware\BlockBannedToken::class,
         ]);
         // Gmail/Outlook one-click unsubscribe POSTs the List-Unsubscribe URL with
         // no session and no token. The signature on the URL is the credential.

@@ -166,6 +166,34 @@ class AccountController extends Controller
         return response()->streamDownload(fn () => print(json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)), 'my-peyton-ghalib-data.json', ['Content-Type' => 'application/json']);
     }
 
+    /** Why this account cannot be deleted right now, or null. Shared with the mobile app. */
+    public function deleteBlocker(\App\Models\User $user): ?string
+    {
+        if ($user->seller || $user->isAdmin()) {
+            return 'This account runs a store. Contact info@peytonghalib.com to close it.';
+        }
+        $open = \App\Models\Shipment::whereIn('status', ['pending', 'shipped'])->whereHas('order', fn ($o) => $o->where('user_id', $user->id)->where('payment_status', 'paid'))->exists();
+
+        return $open ? 'You have an order on its way. You can delete your account once it is delivered.' : null;
+    }
+
+    /** Erases personal details and stops sign-in; orders stay (tax and seller records) but point to no person. */
+    public function eraseAccount(\App\Models\User $user): void
+    {
+        \Illuminate\Support\Facades\DB::transaction(function () use ($user) {
+            $user->addresses()->delete();
+            $user->savedSearches()->delete();
+            $user->shoppingLists()->delete();
+            \App\Models\Wishlist::where('user_id', $user->id)->delete();
+            \Illuminate\Support\Facades\DB::table('push_tokens')->where('user_id', $user->id)->delete();
+            $user->tokens()->delete();
+            \App\Models\Review::where('user_id', $user->id)->update(['reviewer_name' => 'Former customer']);
+            $user->forceFill(['name' => 'Deleted user', 'email' => 'deleted-' . $user->id . '-' . \Illuminate\Support\Str::random(8) . '@deleted.invalid',
+                'password' => \Illuminate\Support\Str::random(40), 'google_id' => null, 'two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'remember_token' => null, 'email_code_hash' => null, 'banned_at' => now(), 'ban_reason' => 'Deleted by the user'])->save();
+        });
+    }
+
+
     /**
      * Deletes the account: personal details are erased and sign-in stops working. Orders stay (tax and seller records)
      * but no longer point to a person. Not while an order is still on its way, and not for a seller account.
@@ -178,23 +206,10 @@ class AccountController extends Controller
         if (! $user->google_id && ! Hash::check((string) $request->input('current_password'), $user->password)) {
             return back()->withErrors(['current_password' => 'Your password is not right.']);
         }
-        if ($user->seller || $user->isAdmin()) {
-            return back()->withErrors(['confirm' => 'This account runs a store. Contact info@peytonghalib.com to close it.']);
+        if ($why = $this->deleteBlocker($user)) {
+            return back()->withErrors(['confirm' => $why]);
         }
-        $open = \App\Models\Shipment::whereIn('status', ['pending', 'shipped'])->whereHas('order', fn ($o) => $o->where('user_id', $user->id)->where('payment_status', 'paid'))->exists();
-        if ($open) {
-            return back()->withErrors(['confirm' => 'You have an order on its way. You can delete your account once it is delivered.']);
-        }
-
-        \Illuminate\Support\Facades\DB::transaction(function () use ($user) {
-            $user->addresses()->delete();
-            $user->savedSearches()->delete();
-            $user->shoppingLists()->delete();
-            \App\Models\Wishlist::where('user_id', $user->id)->delete();
-            \App\Models\Review::where('user_id', $user->id)->update(['reviewer_name' => 'Former customer']);
-            $user->forceFill(['name' => 'Deleted user', 'email' => 'deleted-' . $user->id . '-' . \Illuminate\Support\Str::random(8) . '@deleted.invalid',
-                'password' => \Illuminate\Support\Str::random(40), 'google_id' => null, 'two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'remember_token' => null, 'email_code_hash' => null, 'banned_at' => now(), 'ban_reason' => 'Deleted by the user'])->save();
-        });
+        $this->eraseAccount($user);
         \Illuminate\Support\Facades\Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
