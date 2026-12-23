@@ -21,3 +21,6 @@ export const noteSearch = (term) => term.trim().length >= 3 && note('terms', ter
 
 /** Query-string part for /products. */
 export const interestQuery = () => Object.entries(data).filter(([, v]) => v.length).map(([k, v]) => `${k}=${encodeURIComponent(v.join(','))}`).join('&');
+
+/** On sign-out the next person on this phone starts fresh. */
+export const clearInterest = () => { data = { viewed: [], cats: [], terms: [] }; SecureStore.deleteItemAsync(KEY).catch(() => {}); };

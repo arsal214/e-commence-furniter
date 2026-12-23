@@ -61,6 +61,27 @@ class MobileController extends Controller
             ->sortBy(fn ($c) => $c['image'] ? 0 : 1)->values(); // tiles with a photo first
     }
 
+    /** One category with its sub-categories (each with a photo: its own, else its newest product's). */
+    public function category(string $slug)
+    {
+        $cat = Category::where('is_active', true)->where('slug', $slug)->firstOrFail();
+
+        return Cache::remember("mobile.category.{$slug}", 600, function () use ($cat) {
+            $all = Category::where('is_active', true)->get(['id', 'parent_id', 'name', 'slug', 'image']);
+            $kids = $all->groupBy('parent_id');
+            $family = function (int $id) use (&$family, $kids) { // a category and everything below it
+                return $kids->get($id, collect())->flatMap(fn ($k) => $family($k->id))->prepend($id)->all();
+            };
+            $photo = fn (Category $c) => $c->image
+                ? (str_starts_with($c->image, 'assets/') ? '/' . $c->image : Storage::url($c->image))
+                : (($img = Product::visible()->whereIn('products.category_id', $family($c->id))->where('products.image', '!=', '')->latest('products.id')->value('products.image')) ? Product::imageUrl($img) : null);
+
+            return ['name' => $cat->name, 'slug' => $cat->slug, 'parent' => $cat->parent_id ? $all->firstWhere('id', $cat->parent_id)?->only(['name', 'slug']) : null,
+                'children' => $kids->get($cat->id, collect())->sortBy('name')->map(fn ($k) => ['id' => $k->id, 'name' => $k->name, 'slug' => $k->slug, 'image' => $photo($k)])
+                    ->sortBy(fn ($k) => $k['image'] ? 0 : 1)->values()];
+        });
+    }
+
     public function products(Request $request)
     {
         $q = Product::visible()->with(['category:id,name', 'variants']);
@@ -79,7 +100,7 @@ class MobileController extends Controller
     /**
      * Orders the browse feed. Each product scores points for matching the shopper's interest, plus a random 0-4
      * that depends on `seed` (so pages of one feed stay consistent, and a new seed reshuffles it).
-     * Interest: categories of past orders (3) and wishlist (2) for a signed-in user, and what the app sends from
+     * Interest: categories of past orders (3), wishlist (2) and recently viewed products (2) for a signed-in user, and what the app sends from
      * the phone: `viewed` product slugs (2), tapped `cats` slugs (2), recent search `terms` (3 on a name match).
      * shortcut: matches the exact category only (not its siblings), widen to the parent if feeds look too narrow.
      */
@@ -99,6 +120,8 @@ class MobileController extends Controller
             $bought = \App\Models\OrderItem::whereHas('order', fn ($o) => $o->where('user_id', $user->id))->latest('id')->limit(30)->pluck('product_id');
             $add(Product::whereIn('id', $bought)->pluck('category_id'), 3);
             $add(Product::whereIn('id', Wishlist::where('user_id', $user->id)->pluck('product_id'))->pluck('category_id'), 2);
+            $seen = DB::table('product_views')->where('user_id', $user->id)->orderByDesc('viewed_at')->limit(30)->pluck('product_id');
+            $add(Product::whereIn('id', $seen)->pluck('category_id'), 2);
         }
         arsort($weights);
 
@@ -123,13 +146,29 @@ class MobileController extends Controller
     {
         $p = Product::visible()->with(['category:id,name', 'productImages', 'variants', 'seller:id,slug,store_name'])->where('slug', $slug)->firstOrFail();
         $me = auth('sanctum')->user(); // the product page is public; a signed-in token adds the personal bits
+        if ($me) {
+            DB::table('product_views')->upsert([['user_id' => $me->id, 'product_id' => $p->id, 'viewed_at' => now()]], ['user_id', 'product_id'], ['viewed_at']);
+        }
 
         return $this->card($p) + [
             'images' => $p->productImages->where('type', '!=', 'variant')->map(fn ($i) => Product::imageUrl($i->image))->values(),
             'description' => strip_tags((string) $p->description),
             'colors' => array_values(array_filter($p->colors ?? [])), 'sizes' => array_values(array_filter($p->sizes ?? [])),
             'stock' => (int) $p->stock,
-            'seller' => $p->seller ? ['slug' => $p->seller->slug, 'name' => $p->seller->store_name] : null,
+            'seller' => $p->seller ? ['slug' => $p->seller->slug, 'name' => $p->seller->store_name,
+                'joined' => $p->seller->approved_at?->format('M Y'), 'handling_days' => $p->seller->handling_days, 'return_days' => $p->seller->return_window_days,
+                'items' => Product::visible()->where('products.seller_id', $p->seller_id)->count()] : null,
+            'url' => url('/product-details/' . $p->slug),
+            'condition' => Product::CONDITIONS[$p->condition] ?? null, 'brand' => $p->brand, 'sku' => $p->sku,
+            'specs' => collect($p->specifications ?? [])->filter(fn ($r) => ! empty($r['label']) && ! empty($r['value']))->map(fn ($r) => ['label' => $r['label'], 'value' => $r['value']])->values(),
+            'shipping_cost' => $p->shipping_cost === null ? null : (float) $p->shipping_cost, 'warranty' => $p->warranty,
+            'auction' => $p->isAuction(), 'auction_ends_at' => $p->isAuction() ? $p->auction_ends_at?->toIso8601String() : null,
+            'bid' => $p->isAuction() ? $this->auctionState($p, $me) : null,
+            'accepts_offers' => (bool) $p->accepts_offers && $p->seller_id && ! $p->isAuction() && $p->stock > 0,
+            'my_offer' => $me ? $this->myOffer($p, $me) : null,
+            'watching' => Wishlist::where('product_id', $p->id)->count(),
+            'related' => Product::visible()->with(['category:id,name', 'variants'])->where('products.category_id', $p->category_id)->where('products.id', '!=', $p->id)
+                ->inRandomOrder()->limit(8)->get()->map(fn ($r) => $this->card($r)),
             'rating' => $p->avgRating(), 'review_count' => $p->reviewCount(),
             'reviews' => $p->reviews()->with('user:id,name')->limit(20)->get()->map(fn ($r) => ['name' => $r->author_name, 'rating' => (int) $r->rating,
                 'comment' => $r->comment, 'verified' => (bool) $r->is_verified, 'date' => $r->created_at->toDateString(), 'reply' => $r->seller_reply,
@@ -279,6 +318,7 @@ class MobileController extends Controller
             'items.*.slug' => ['required', 'string'],
             'items.*.qty' => ['required', 'integer', 'min:1', 'max:99'],
             'items.*.color' => ['nullable', 'string', 'max:60'], 'items.*.size' => ['nullable', 'string', 'max:60'],
+            'items.*.offer_id' => ['nullable', 'integer'],
             'coupon' => ['nullable', 'string', 'max:40'],
             'name' => ['required', 'string', 'max:255'], 'phone' => ['required', 'string', 'max:30'],
             'address' => ['required', 'string', 'max:255'], 'city' => ['required', 'string', 'max:100'],
@@ -302,7 +342,16 @@ class MobileController extends Controller
         $lines = [];
         foreach ($d['items'] as $i) {
             $p = $products[$i['slug']] ?? null;
-            if (! $p || $p->isAuction()) {
+            // A line bought through an accepted offer (or a won auction) keeps the agreed price and quantity.
+            $offer = null;
+            if (! empty($i['offer_id'])) {
+                $offer = \App\Models\Offer::find($i['offer_id']);
+                if (! $p || ! $offer || ! $offer->canBuy($user) || $offer->product_id !== $p->id || in_array($offer->id, array_column($lines, 'offer'), true)) {
+                    return response()->json(['message' => 'That offer is no longer available to buy.'], 422);
+                }
+                $i['qty'] = (int) $offer->qty;
+            }
+            if (! $p || ($p->isAuction() && ! $offer)) {
                 return response()->json(['message' => 'An item in your cart is no longer available.'], 422);
             }
             [$color, $size] = [$i['color'] ?? null, $i['size'] ?? null];
@@ -320,7 +369,7 @@ class MobileController extends Controller
                 return response()->json(['message' => $left > 0 ? "Only {$left} left of {$p->name}." : "{$p->name} is out of stock."], 422);
             }
             $variant = $p->variantFor('size', $size) ?? $p->variantFor('color', $color);
-            $lines[] = ['p' => $p, 'qty' => (int) $i['qty'], 'price' => (float) $p->effectivePriceFor($color, $size), 'color' => $color, 'size' => $size, 'sku' => $variant?->sku ?? $p->sku];
+            $lines[] = ['p' => $p, 'qty' => (int) $i['qty'], 'price' => $offer ? $offer->agreedPrice() : (float) $p->effectivePriceFor($color, $size), 'color' => $color, 'size' => $size, 'sku' => $variant?->sku ?? $p->sku, 'offer' => $offer?->id];
         }
         $subtotal = round(array_sum(array_map(fn ($l) => $l['qty'] * $l['price'], $lines)), 2);
         $shipping = round(array_sum(array_map(fn ($l) => $l['p']->shippingFor($l['qty']), $lines)), 2);
@@ -351,7 +400,11 @@ class MobileController extends Controller
             foreach ($lines as $k => $l) {
                 OrderItem::create(['order_id' => $o->id, 'product_id' => $l['p']->id, 'seller_id' => $l['p']->seller_id, 'name' => $l['p']->name, 'sku' => $l['sku'],
                     'color' => $l['color'], 'size' => $l['size'], 'price' => $l['price'], 'qty' => $l['qty'], 'total' => $l['price'] * $l['qty'],
-                    'coupon_discount' => $perLine[$k] ?? 0, 'shipping' => $l['p']->shippingFor($l['qty'])]);
+                    'coupon_discount' => $perLine[$k] ?? 0, 'shipping' => $l['p']->shippingFor($l['qty']), 'offer_id' => $l['offer']]);
+                // An offer is bought once: the order now holds the agreed price.
+                if ($l['offer']) {
+                    \App\Models\Offer::whereKey($l['offer'])->update(['status' => 'purchased', 'order_id' => $o->id]);
+                }
             }
 
             return $o;
@@ -417,6 +470,64 @@ class MobileController extends Controller
             'items' => $o->items->map(fn ($i) => ['name' => $i->name . ($i->color || $i->size ? ' (' . collect([$i->color, $i->size])->filter()->implode(', ') . ')' : ''),
                 'qty' => (int) $i->qty, 'price' => (float) $i->price]),
         ];
+    }
+
+    private function auctionState(Product $p, ?User $me): array
+    {
+        [$price, $leader, $count] = \App\Services\AuctionService::state($p);
+        $mine = $me ? \App\Models\Bid::where('product_id', $p->id)->where('user_id', $me->id)->max('max_amount') : null;
+
+        return ['price' => $price, 'bids' => $count, 'min' => \App\Services\AuctionService::minimumBid($p), 'live' => \App\Services\AuctionService::live($p),
+            'leading' => $me && $leader === $me->id, 'my_max' => $mine === null ? null : (float) $mine];
+    }
+
+    /** The shopper's latest offer on this item, while it still matters (open, answered, or won at auction). */
+    private function myOffer(Product $p, User $me): ?array
+    {
+        $o = \App\Models\Offer::where('product_id', $p->id)->where('buyer_id', $me->id)->latest('id')->first();
+        if (! $o || ! in_array($o->state(), ['pending', 'countered', 'accepted', 'declined'], true)) {
+            return null;
+        }
+
+        return ['id' => $o->id, 'status' => $o->state(), 'amount' => (float) $o->amount, 'counter' => $o->counter_amount === null ? null : (float) $o->counter_amount,
+            'price' => $o->agreedPrice(), 'qty' => (int) $o->qty, 'note' => $o->seller_note, 'from_seller' => (bool) $o->from_seller, 'expires_at' => $o->expires_at?->toIso8601String()];
+    }
+
+    public function bid(Request $request, string $slug, \App\Services\AuctionService $auctions)
+    {
+        $p = Product::visible()->where('slug', $slug)->firstOrFail();
+        $d = $request->validate(['max_amount' => ['required', 'numeric', 'min:0.5']]);
+        $r = $auctions->bid($p, $request->user(), (float) $d['max_amount']);
+
+        return response()->json(['message' => $r === true ? 'You are the highest bidder.' : $r], $r === true ? 200 : 422);
+    }
+
+    public function makeOffer(Request $request, string $slug, \App\Services\OfferService $offers)
+    {
+        $p = Product::visible()->where('slug', $slug)->firstOrFail();
+        $d = $request->validate(['amount' => ['required', 'numeric', 'min:0.5', 'max:100000'], 'qty' => ['nullable', 'integer', 'min:1', 'max:1000'], 'message' => ['nullable', 'string', 'max:500']]);
+        $o = $offers->make($request->user(), $p, (float) $d['amount'], (int) ($d['qty'] ?? 1), $d['message'] ?? null);
+        if ($o->status === 'declined') {
+            return response()->json(['message' => 'Sorry, that offer is below what this seller accepts. Try a higher amount.'], 422);
+        }
+
+        return response()->json(['message' => 'Offer sent. The seller has ' . \App\Models\Offer::REPLY_HOURS . ' hours to reply.']);
+    }
+
+    /** Buyer's answer to a counteroffer ('accept' | 'decline') or 'withdraw' of a pending offer. */
+    public function answerOffer(Request $request, \App\Models\Offer $offer, \App\Services\OfferService $offers)
+    {
+        abort_unless($offer->buyer_id === $request->user()->id, 404);
+        $action = $request->validate(['action' => ['required', 'in:accept,decline,withdraw']])['action'];
+        if ($action === 'withdraw') {
+            abort_unless($offer->state() === 'pending', 404);
+            $offer->update(['status' => 'withdrawn']);
+
+            return response()->json(['message' => 'Offer withdrawn.']);
+        }
+        $offers->answerCounter($offer, $action === 'accept');
+
+        return response()->json(['message' => $action === 'accept' ? 'Counteroffer accepted. Buy it now to lock in the price.' : 'Counteroffer declined.']);
     }
 
     public function wishlist(Request $request)

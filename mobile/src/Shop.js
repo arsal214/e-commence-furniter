@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Linking, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, FlatList, Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Share, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { interestQuery, loadInterest, noteCategory, noteSearch, noteView } from './interest';
-import { SafeAreaView, Back, BG, Btn, Err, GOLD, INK, MAXW, MUTED, NAVY, card, Stars, Title, call, inputStyle, money, payOrder, usePaged } from './common';
+import { SafeAreaView, Back, BG, Btn, Err, GOLD, INK, MAXW, MUTED, NAVY, WEB, card, Stars, Title, call, inputStyle, money, payOrder, usePaged } from './common';
 
 const Screen = ({ children, pad = 16 }) => <SafeAreaView style={{ flex: 1, backgroundColor: BG, padding: pad }}>{children}</SafeAreaView>;
 const priceText = (p) => `${p.from ? 'From ' : ''}${money(p.price)}`;
@@ -11,19 +13,26 @@ const Price = ({ p, style }) => (
   <Text style={style}>{priceText(p)}{p.was_price && !p.from ? <Text style={{ color: MUTED, fontWeight: '400', textDecorationLine: 'line-through' }}>  {p.was_price}</Text> : null}</Text>
 );
 
-const Empty = ({ icon, text, label, onPress }) => (
-  <View style={{ alignItems: 'center', paddingVertical: 48, paddingHorizontal: 24 }}>
-    <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: '#FFF1E8', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={icon} size={38} color={GOLD} /></View>
-    <Text style={{ color: MUTED, fontSize: 15, marginTop: 14, textAlign: 'center' }}>{text}</Text>
-    {label ? <View style={{ alignSelf: 'stretch', marginTop: 8 }}><Btn label={label} onPress={onPress} /></View> : null}
+export const Empty = ({ icon, title, text, label, onPress }) => (
+  <View style={{ alignItems: 'center', paddingVertical: 40, paddingHorizontal: 24 }}>
+    <View style={{ width: 150, height: 150, borderRadius: 75, backgroundColor: '#FFF7ED', alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 104, height: 104, borderRadius: 52, backgroundColor: '#FFE4D2', alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={icon} size={46} color={GOLD} />
+      </View>
+      <View style={{ position: 'absolute', top: 12, right: 14, width: 14, height: 14, borderRadius: 7, backgroundColor: GOLD, opacity: 0.35 }} />
+      <View style={{ position: 'absolute', bottom: 18, left: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: GOLD, opacity: 0.25 }} />
+    </View>
+    {title ? <Text style={{ color: INK, fontSize: 20, fontWeight: '800', marginTop: 20, textAlign: 'center' }}>{title}</Text> : null}
+    <Text style={{ color: MUTED, fontSize: 15, marginTop: title ? 6 : 18, textAlign: 'center', lineHeight: 22 }}>{text}</Text>
+    {label ? <View style={{ alignSelf: 'stretch', marginTop: 14 }}><Btn label={label} onPress={onPress} /></View> : null}
   </View>
 );
 const TONES = { delivered: ['#DCFCE7', '#15803D'], shipped: ['#DBEAFE', '#1D4ED8'], processing: ['#FFEDD5', '#C2410C'], pending: ['#F3F4F6', '#4B5563'], cancelled: ['#FEE2E2', '#B91C1C'] };
-const Pill = ({ text }) => {
+export const Pill = ({ text }) => {
   const [bg, fg] = TONES[text] || TONES.pending;
   return <View style={{ backgroundColor: bg, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4, alignSelf: 'flex-start' }}><Text style={{ color: fg, fontWeight: '700', fontSize: 12, textTransform: 'capitalize' }}>{text}</Text></View>;
 };
-const Thumb = ({ uri, size = 72 }) => (uri ? <Image source={{ uri }} style={{ width: size, height: size, borderRadius: 10, backgroundColor: '#F3F4F6' }} /> : <View style={{ width: size, height: size, borderRadius: 10, backgroundColor: '#F3F4F6' }} />);
+export const Thumb = ({ uri, size = 72 }) => (uri ? <Image source={{ uri }} style={{ width: size, height: size, borderRadius: 10, backgroundColor: '#F3F4F6' }} /> : <View style={{ width: size, height: size, borderRadius: 10, backgroundColor: '#F3F4F6' }} />);
 const Sum = ({ label, value, bold, color }) => (
   <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
     <Text style={{ color: bold ? INK : MUTED, fontWeight: bold ? '800' : '400', fontSize: bold ? 17 : 14 }}>{label}</Text>
@@ -75,10 +84,20 @@ function Banners({ banners, width, onOpen }) {
   );
 }
 
+const ProductCard = ({ item, cols, nav }) => (
+  <Pressable onPress={() => nav.go('detail', { slug: item.slug })} style={{ ...card, flex: 1 / cols, margin: 6, overflow: 'hidden' }}>
+    {item.image ? <Image source={{ uri: item.image }} style={{ aspectRatio: 1, backgroundColor: '#F3F4F6' }} resizeMode="cover" /> : <View style={{ aspectRatio: 1, backgroundColor: '#F3F4F6' }} />}
+    <View style={{ padding: 10 }}>
+      {item.category ? <Text numberOfLines={1} style={{ color: GOLD, fontSize: 11, fontWeight: '700' }}>{item.category}</Text> : null}
+      <Text numberOfLines={2} style={{ color: INK, minHeight: 36, fontSize: 13, lineHeight: 18, marginTop: 2 }}>{item.name}</Text>
+      <Price p={item} style={{ color: INK, fontWeight: '800', fontSize: 16, marginTop: 4 }} />
+    </View>
+  </Pressable>
+);
+
 export function Home({ nav, auth, cart = [] }) {
   const [cats, setCats] = useState([]);
   const [banners, setBanners] = useState([]);
-  const [cat, setCat] = useState(null);
   const [q, setQ] = useState('');
   const [dq, setDq] = useState('');
   const count = cart.reduce((t, i) => t + i.qty, 0);
@@ -90,26 +109,25 @@ export function Home({ nav, auth, cart = [] }) {
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e6)); // a new seed reshuffles the feed
   useEffect(() => { loadInterest().then(() => setReady(true)); }, []);
   useEffect(() => { noteSearch(dq); }, [dq]);
-  const pick = (slug) => { setCat(slug); if (slug) noteCategory(slug); };
-  const { items, err, more } = usePaged(ready ? `/products?${cat ? `category=${cat}&` : ''}q=${encodeURIComponent(dq)}&seed=${seed}&${interestQuery()}` : '');
+  const openCat = (c) => { noteCategory(c.slug); nav.go('category', { slug: c.slug, name: c.name }); };
+  const { items, err, more } = usePaged(ready ? `/products?q=${encodeURIComponent(dq)}&seed=${seed}&${interestQuery()}` : '', auth?.token); // the token lets the server add this user's orders, wishlist and history
   const openBanner = (b) => {
     if (b.target_type === 'product' && b.target) nav.go('detail', { slug: b.target });
-    else if (b.target_type === 'category' && b.target) pick(b.target);
+    else if (b.target_type === 'category' && b.target) nav.go('category', { slug: b.target, name: cats.find((c) => c.slug === b.target)?.name });
   };
-  const catName = cat ? cats.find((c) => c.slug === cat)?.name : null;
 
   const header = (
     <View>
       <Banners banners={banners} width={winW - 24} onOpen={openBanner} />
-      <SectionHead title="Popular categories" onAll={cat ? () => setCat(null) : null} />
+      <SectionHead title="Popular categories" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingVertical: 4, paddingHorizontal: 2 }}>
-        {[{ slug: null, name: 'All' }, ...cats].map((c, n) => {
-          const on = cat === c.slug;
+        {cats.map((c, n) => {
+          const on = false;
           return (
-            <Pressable key={c.slug ?? 'all'} onPress={() => pick(c.slug)} style={{ width: 88, alignItems: 'center' }}>
+            <Pressable key={c.slug} onPress={() => openCat(c)} style={{ width: 88, alignItems: 'center' }}>
               <View style={{ width: 80, height: 80, borderRadius: 22, padding: 3, borderWidth: 2.5, borderColor: on ? GOLD : 'transparent', backgroundColor: '#fff', elevation: on ? 4 : 2, shadowColor: '#111827', shadowOpacity: 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } }}>
                 <View style={{ flex: 1, borderRadius: 17, overflow: 'hidden', backgroundColor: on ? GOLD : TINTS[n % TINTS.length], alignItems: 'center', justifyContent: 'center' }}>
-                  {c.image ? <Image source={{ uri: c.image }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <Ionicons name={`${c.slug ? catIcon(c.slug) : 'apps'}-outline`} size={30} color={on ? '#fff' : GOLD} />}
+                  {c.image ? <Image source={{ uri: c.image }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <Ionicons name={`${catIcon(c.slug)}-outline`} size={30} color={on ? '#fff' : GOLD} />}
                 </View>
               </View>
               <Text numberOfLines={2} style={{ color: on ? GOLD : INK, fontSize: 12, fontWeight: on ? '800' : '600', textAlign: 'center', marginTop: 7, lineHeight: 15 }}>{c.name}</Text>
@@ -123,7 +141,7 @@ export function Home({ nav, auth, cart = [] }) {
           <Pressable onPress={() => nav.go('auth', { mode: 'login' })} style={{ backgroundColor: GOLD, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 8 }}><Text style={{ color: '#fff', fontWeight: '800' }}>Sign in</Text></Pressable>
         </View>
       ) : null}
-      <SectionHead title={dq ? `Results for "${dq}"` : catName || 'Latest products'} />
+      <SectionHead title={dq ? `Results for "${dq}"` : 'Latest products'} />
       <Err>{err}</Err>
     </View>
   );
@@ -154,16 +172,63 @@ export function Home({ nav, auth, cart = [] }) {
       <FlatList key={cols} contentContainerStyle={{ padding: 12 }} data={items || []} numColumns={cols} keyExtractor={(p) => String(p.id)} ListHeaderComponent={header}
         onEndReached={more} onEndReachedThreshold={0.5} refreshing={false} onRefresh={() => setSeed(Math.floor(Math.random() * 1e6))}
         ListEmptyComponent={items ? <Text style={{ textAlign: 'center', marginTop: 40, color: MUTED }}>No products found</Text> : <ActivityIndicator color={GOLD} style={{ marginTop: 30 }} />}
-        renderItem={({ item }) => (
-          <Pressable onPress={() => nav.go('detail', { slug: item.slug })} style={{ ...card, flex: 1 / cols, margin: 6, overflow: 'hidden' }}>
-            {item.image ? <Image source={{ uri: item.image }} style={{ aspectRatio: 1, backgroundColor: '#F3F4F6' }} resizeMode="cover" /> : <View style={{ aspectRatio: 1, backgroundColor: '#F3F4F6' }} />}
-            <View style={{ padding: 10 }}>
-              {item.category ? <Text numberOfLines={1} style={{ color: GOLD, fontSize: 11, fontWeight: '700' }}>{item.category}</Text> : null}
-              <Text numberOfLines={2} style={{ color: INK, minHeight: 36, fontSize: 13, lineHeight: 18, marginTop: 2 }}>{item.name}</Text>
-              <Price p={item} style={{ color: INK, fontWeight: '800', fontSize: 16, marginTop: 4 }} />
-            </View>
-          </Pressable>
-        )} />
+        renderItem={({ item }) => <ProductCard item={item} cols={cols} nav={nav} />} />
+    </SafeAreaView>
+  );
+}
+
+/** A category: its sub-categories as photo cards (like eBay's "Shop by Category"), then products from it. */
+export function CategoryPage({ nav, params, cart = [] }) {
+  const { slug } = params;
+  const [info, setInfo] = useState(null);
+  const [err2, setErr2] = useState('');
+  const [seed] = useState(() => Math.floor(Math.random() * 1e6));
+  const [ready, setReady] = useState(false);
+  const winW = Math.min(useWindowDimensions().width, MAXW);
+  const cols = Math.max(2, Math.floor(winW / 190));
+  const cardW = Math.min(190, (winW - 36) / 2);
+  const count = cart.reduce((t, i) => t + i.qty, 0);
+  useEffect(() => { loadInterest().then(() => setReady(true)); noteCategory(slug); }, [slug]);
+  useEffect(() => { call(`/categories/${slug}`).then(setInfo).catch((e) => setErr2(e.message)); }, [slug]);
+  const { items, err, more } = usePaged(ready ? `/products?category=${slug}&seed=${seed}&${interestQuery()}` : '');
+  const title = info?.name || params.name || 'Category';
+
+  const header = (
+    <View>
+      {info?.children.length ? (
+        <>
+          <SectionHead title="Shop by category" />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingBottom: 4 }}>
+            {info.children.map((c) => (
+              <Pressable key={c.slug} onPress={() => nav.go('category', { slug: c.slug, name: c.name })} style={{ width: cardW }}>
+                <View style={{ ...card, width: cardW, height: cardW, borderRadius: 20, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }}>
+                  {c.image ? <Image source={{ uri: c.image }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <Ionicons name="grid-outline" size={40} color={GOLD} />}
+                </View>
+                <Text numberOfLines={2} style={{ color: INK, fontWeight: '600', textAlign: 'center', marginTop: 8, lineHeight: 18 }}>{c.name}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </>
+      ) : null}
+      <SectionHead title={`Popular in ${title}`} />
+      <Err>{err || err2}</Err>
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={{ flex: 1 }}>
+      <View style={{ backgroundColor: NAVY, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingTop: 4, paddingBottom: 12 }}>
+        <Pressable onPress={nav.back} accessibilityLabel="Back" hitSlop={8} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="chevron-back" size={24} color="#fff" /></Pressable>
+        <Text numberOfLines={1} style={{ flex: 1, color: '#fff', fontWeight: '800', fontSize: 18, marginHorizontal: 12 }}>{title}</Text>
+        <Pressable onPress={() => nav.go('cart')} accessibilityLabel="Cart" hitSlop={8} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="cart-outline" size={22} color="#fff" />
+          {count ? <View style={{ position: 'absolute', top: 2, right: 2, minWidth: 17, height: 17, borderRadius: 9, backgroundColor: GOLD, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{count}</Text></View> : null}
+        </Pressable>
+      </View>
+      <FlatList key={cols} contentContainerStyle={{ padding: 12 }} data={items || []} numColumns={cols} keyExtractor={(p) => String(p.id)} ListHeaderComponent={header}
+        onEndReached={more} onEndReachedThreshold={0.5}
+        ListEmptyComponent={items ? <Empty icon="search-outline" title="No products yet" text="Nothing has been listed here yet. Check back soon." /> : <ActivityIndicator color={GOLD} style={{ marginTop: 30 }} />}
+        renderItem={({ item }) => <ProductCard item={item} cols={cols} nav={nav} />} />
     </SafeAreaView>
   );
 }
@@ -181,10 +246,57 @@ const Chips = ({ label, options, value, onPick }) => (
   </View>
 );
 
-export function Detail({ nav, auth, params, cartApi }) {
+const timeLeft = (iso) => {
+  const m = Math.floor((new Date(iso) - Date.now()) / 60000);
+  if (m <= 0) return 'Ended';
+  const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
+  return d ? `${d}d ${h}h left` : h ? `${h}h ${m % 60}m left` : `${m % 60}m left`;
+};
+/** A light bottom sheet for short forms (bid, offer). */
+function Sheet({ visible, title, onClose, children }) {
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, backgroundColor: 'rgba(17,24,39,0.45)' }}>
+        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" />
+        <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 28, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={{ fontSize: 20, fontWeight: '800', color: INK }}>{title}</Text>
+            <Pressable onPress={onClose} hitSlop={8} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={20} color={INK} /></Pressable>
+          </View>
+          <ScrollView keyboardShouldPersistTaps="handled" bounces={false}>{children}</ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+const Sec = ({ title, children, action }) => (
+  <View style={{ ...card, padding: 16, marginTop: 12 }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      <Text style={{ fontSize: 17, fontWeight: '800', color: INK }}>{title}</Text>{action}
+    </View>
+    {children}
+  </View>
+);
+const KV = ({ k, v }) => (
+  <View style={{ flexDirection: 'row', marginTop: 10 }}>
+    <Text style={{ width: 120, color: MUTED }}>{k}</Text><Text style={{ flex: 1, color: INK, fontWeight: '600' }}>{v}</Text>
+  </View>
+);
+const Avatar = ({ name, size = 44 }) => (
+  <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#FFE4D2', alignItems: 'center', justifyContent: 'center' }}>
+    <Text style={{ color: GOLD, fontWeight: '900', fontSize: size * 0.42 }}>{(name || '?').trim().charAt(0).toUpperCase()}</Text>
+  </View>
+);
+
+export function Detail({ nav, auth, params, cart = [], cartApi, askLogin }) {
   const { slug } = params;
-  const W = Math.min(useWindowDimensions().width, 720);
+  const win = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const W = Math.min(win.width, 720);
+  const gal = useRef(null);
   const [pic, setPic] = useState(0);
+  const [preview, setPreview] = useState(false); // full-screen image viewer
+  const [more, setMore] = useState(false); // description expanded
   const [p, setP] = useState(null);
   const [qty, setQty] = useState(1);
   const [color, setColor] = useState(null);
@@ -194,6 +306,11 @@ export function Detail({ nav, auth, params, cartApi }) {
   const [rate, setRate] = useState({ rating: 0, comment: '' });
   const [photos, setPhotos] = useState([]);
   const [msg, setMsg] = useState('');
+  const [sheet, setSheet] = useState(null); // 'bid' | 'offer'
+  const [form, setForm] = useState({ amount: '', qty: '1', message: '' });
+  const [sErr, setSErr] = useState('');
+  const [sBusy, setSBusy] = useState(false);
+  const [banner, setBanner] = useState(''); // result of the last bid / offer
 
   const load = () => call(`/products/${slug}`, {}, auth?.token).then((r) => {
     setP(r); noteView(slug);
@@ -207,18 +324,40 @@ export function Detail({ nav, auth, params, cartApi }) {
     call(`/products/${slug}/quote?color=${encodeURIComponent(color || '')}&size=${encodeURIComponent(size || '')}`).then(setLive).catch(() => {});
   }, [p, color, size]);
 
+  // Anything that needs an account opens the sign-up / sign-in popup instead of leaving the product.
   const heart = async () => {
-    if (!auth) return nav.go('auth', { mode: 'login' });
+    if (!auth) return askLogin();
     const r = await call(`/wishlist/${slug}`, { method: 'POST' }, auth.token).catch((e) => setErr(e.message));
     if (r) setP({ ...p, wishlisted: r.wishlisted });
   };
+  const messageSeller = () => (auth ? nav.go('thread', { seller: p.seller.slug, name: p.seller.name }) : askLogin());
+  const openSheet = (kind) => {
+    if (!auth) return askLogin();
+    setSErr(''); setForm({ amount: kind === 'bid' ? String(p.bid.min.toFixed(2)) : '', qty: '1', message: '' });
+    setSheet(kind);
+  };
+  const submitSheet = async () => {
+    setSBusy(true); setSErr('');
+    try {
+      const r = sheet === 'bid'
+        ? await call(`/products/${slug}/bid`, { method: 'POST', body: { max_amount: form.amount } }, auth.token)
+        : await call(`/products/${slug}/offer`, { method: 'POST', body: { amount: form.amount, qty: Number(form.qty) || 1, message: form.message } }, auth.token);
+      setSheet(null); setBanner(r.message); load();
+    } catch (e) { setSErr(e.message); load(); } finally { setSBusy(false); }
+  };
+  const answer = async (action) => {
+    try { const r = await call(`/offers/${p.my_offer.id}`, { method: 'POST', body: { action } }, auth.token); setBanner(r.message); } catch (e) { setBanner(e.message); }
+    load();
+  };
+  const buyOffer = () => { const o = p.my_offer; cartApi.add(p, o.qty, null, null, o.price, o.id); nav.go('cart'); };
+  const share = () => Share.share({ message: `${p.name}\n${p.url}`, url: p.url }).catch(() => {});
 
   const pickPhotos = async () => {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: 3, quality: 0.8 });
     if (!r.canceled) setPhotos(r.assets.slice(0, 3));
   };
   const submitReview = async () => {
-    if (!auth) return nav.go('auth', { mode: 'login' });
+    if (!auth) return askLogin();
     if (!rate.rating) return setMsg('Pick a star rating first.');
     try {
       const body = new FormData();
@@ -229,78 +368,276 @@ export function Detail({ nav, auth, params, cartApi }) {
       setMsg('Thanks! Your review is saved.'); setPhotos([]); load();
     } catch (e) { setMsg(e.message); }
   };
-  const messageSeller = () => (auth ? nav.go('thread', { seller: p.seller.slug, name: p.seller.name }) : nav.go('auth', { mode: 'login' }));
+  const goPic = (i) => { setPic(i); gal.current?.scrollTo({ x: i * W, animated: true }); };
 
   if (!p) return <Screen>{err ? <Err>{err}</Err> : <ActivityIndicator color={GOLD} />}<Back onPress={nav.back} /></Screen>;
   const pics = p.images?.length ? p.images : p.image ? [p.image] : [];
   const price = live ? live.price : p.price;
   const soldOut = live && live.stock < 1;
+  const missing = [p.colors.length && !color && 'colour', p.sizes.length && !size && 'size'].filter(Boolean);
+  const cartCount = cart.reduce((t, i) => t + i.qty, 0);
+  const facts = [['Condition', p.condition], ['Brand', p.brand], ...p.specs.slice(0, 1).map((s) => [s.label, s.value])].filter(([, v]) => v);
+  const round = { width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', elevation: 3 };
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: BG }}>
       <ScrollView contentContainerStyle={{ alignItems: 'center' }}>
         <View style={{ width: W }}>
           <View>
-            <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(e) => setPic(Math.round(e.nativeEvent.contentOffset.x / W))}>
-              {pics.map((u) => <Image key={u} source={{ uri: u }} style={{ width: W, height: W * 0.9, backgroundColor: '#F3F4F6' }} resizeMode="cover" />)}
+            <ScrollView ref={gal} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(e) => setPic(Math.round(e.nativeEvent.contentOffset.x / W))}>
+              {pics.map((u) => (
+                <Pressable key={u} onPress={() => setPreview(true)} accessibilityLabel="View image full screen">
+                  <Image source={{ uri: u }} style={{ width: W, height: W * 0.95, backgroundColor: '#fff' }} resizeMode="contain" />
+                </Pressable>
+              ))}
             </ScrollView>
-            <Pressable onPress={nav.back} accessibilityLabel="Back" style={{ position: 'absolute', top: 12, left: 12, width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', elevation: 3 }}>
-              <Ionicons name="chevron-back" size={24} color={INK} />
-            </Pressable>
-            <Pressable onPress={heart} accessibilityLabel="Save" style={{ position: 'absolute', top: 12, right: 12, width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', elevation: 3 }}>
-              <Ionicons name={p.wishlisted ? 'heart' : 'heart-outline'} size={22} color={GOLD} />
-            </Pressable>
-            {pics.length > 1 ? (
-              <View style={{ position: 'absolute', bottom: 34, alignSelf: 'center', flexDirection: 'row', gap: 6 }}>
-                {pics.map((u, i) => <View key={u} style={{ width: i === pic ? 18 : 7, height: 7, borderRadius: 4, backgroundColor: i === pic ? GOLD : 'rgba(255,255,255,0.8)' }} />)}
+            <View style={{ position: 'absolute', top: 12, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Pressable onPress={nav.back} accessibilityLabel="Back" style={round}><Ionicons name="chevron-back" size={24} color={INK} /></Pressable>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <Pressable onPress={share} accessibilityLabel="Share" style={round}><Ionicons name="share-outline" size={22} color={INK} /></Pressable>
+                <Pressable onPress={() => nav.go('cart')} accessibilityLabel="Cart" style={round}>
+                  <Ionicons name="cart-outline" size={22} color={INK} />
+                  {cartCount ? <View style={{ position: 'absolute', top: -2, right: -2, minWidth: 17, height: 17, borderRadius: 9, backgroundColor: GOLD, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{cartCount}</Text></View> : null}
+                </Pressable>
+              </View>
+            </View>
+            {pics.length > 1 ? <View style={{ position: 'absolute', bottom: 10, right: 12, backgroundColor: 'rgba(17,24,39,0.7)', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}><Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{pic + 1} / {pics.length}</Text></View> : null}
+          </View>
+          {pics.length > 1 ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, padding: 12 }}>
+              {pics.map((u, i) => (
+                <Pressable key={u} onPress={() => goPic(i)} style={{ width: 62, height: 62, borderRadius: 10, borderWidth: 2, borderColor: i === pic ? GOLD : '#E5E7EB', backgroundColor: '#fff', overflow: 'hidden' }}>
+                  <Image source={{ uri: u }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                </Pressable>
+              ))}
+            </ScrollView>
+          ) : null}
+
+          <View style={{ padding: 16, paddingTop: 8 }}>
+            <Text style={{ fontSize: 20, fontWeight: '800', color: INK, lineHeight: 26 }}>{p.name}</Text>
+            {p.review_count ? <Text style={{ color: INK, marginTop: 4 }}><Stars n={p.rating} /> {p.rating} ({p.review_count})</Text> : null}
+
+            {p.seller ? (
+              <View style={{ ...card, flexDirection: 'row', alignItems: 'center', padding: 12, marginTop: 12 }}>
+                <Avatar name={p.seller.name} />
+                <View style={{ flex: 1, marginHorizontal: 12 }}>
+                  <Text numberOfLines={1} style={{ color: INK, fontWeight: '800', textDecorationLine: 'underline' }}>{p.seller.name}</Text>
+                  {p.seller.items ? <Text style={{ color: MUTED, fontSize: 12 }}>{p.seller.items} items</Text> : null}
+                </View>
+                <Pressable onPress={messageSeller} style={{ borderWidth: 1.5, borderColor: GOLD, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 8 }}><Text style={{ color: GOLD, fontWeight: '800' }}>Message</Text></Pressable>
               </View>
             ) : null}
-          </View>
-        <View style={{ padding: 16, marginTop: -22, backgroundColor: BG, borderTopLeftRadius: 24, borderTopRightRadius: 24 }}>
-          <Text style={{ fontSize: 20, fontWeight: '800', color: INK, lineHeight: 26 }}>{p.name}</Text>
-          {p.review_count ? <Text style={{ color: INK, marginTop: 4 }}><Stars n={p.rating} /> {p.rating} ({p.review_count})</Text> : null}
-          <Price p={live ? { ...p, price, from: false, was_price: null } : { ...p, was_price: p.colors.length || p.sizes.length ? null : p.was_price }} style={{ fontSize: 26, color: GOLD, fontWeight: '800', marginVertical: 8 }} />
-          {p.seller ? <Text style={{ color: MUTED }}>Sold by <Text style={{ color: INK, fontWeight: '700' }}>{p.seller.name}</Text></Text> : null}
-          <Text style={{ color: INK, lineHeight: 21, marginTop: 10 }}>{p.description}</Text>
-          {p.colors.length ? <Chips label="Colour" options={p.colors} value={color} onPick={setColor} /> : null}
-          {p.sizes.length ? <Chips label="Size" options={p.sizes} value={size} onPick={setSize} /> : null}
-          {live ? <Text style={{ color: soldOut ? 'crimson' : '#15803D', fontWeight: '700', marginTop: 10 }}>{soldOut ? 'Out of stock' : live.stock <= 5 ? `Only ${live.stock} left` : 'In stock'}</Text> : null}
-          {p.seller ? <Btn label="Message seller" solid={false} onPress={messageSeller} /> : null}
 
-          <Text style={{ fontSize: 18, fontWeight: '800', color: INK, marginTop: 24 }}>Reviews</Text>
-          {p.reviews.length ? p.reviews.map((r, i) => (
-            <View key={i} style={{ backgroundColor: '#fff', borderRadius: 10, padding: 10, marginTop: 8 }}>
-              <Text style={{ color: INK, fontWeight: '700' }}>{r.name} {r.verified ? '· Verified purchase' : ''}</Text>
-              <Stars n={r.rating} />
-              {r.comment ? <Text style={{ color: INK }}>{r.comment}</Text> : null}
-              {r.photos.length ? <ScrollView horizontal style={{ marginTop: 6 }} contentContainerStyle={{ gap: 6 }}>{r.photos.map((u) => <Image key={u} source={{ uri: u }} style={{ width: 70, height: 70, borderRadius: 6 }} />)}</ScrollView> : null}
-              {r.reply ? <Text style={{ color: MUTED, marginTop: 4 }}>Seller: {r.reply}</Text> : null}
-              <Text style={{ color: '#aaa', fontSize: 11 }}>{r.date}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', marginTop: 14 }}>
+              <Price p={live ? { ...p, price, from: false, was_price: null } : { ...p, was_price: p.colors.length || p.sizes.length ? null : p.was_price }} style={{ fontSize: 28, color: INK, fontWeight: '900' }} />
+              <Text style={{ color: MUTED, marginLeft: 8 }}>{p.shipping_cost ? `+ ${money(p.shipping_cost)} shipping` : 'Shipping calculated at checkout'}</Text>
             </View>
-          )) : <Text style={{ color: MUTED, marginTop: 6 }}>No reviews yet.</Text>}
+            {p.auction && p.bid ? (
+              <View style={{ marginTop: 4 }}>
+                <Text style={{ color: GOLD, fontWeight: '800' }}>{p.bid.live ? `Current bid · ${p.bid.bids} bid${p.bid.bids === 1 ? '' : 's'} · ${timeLeft(p.auction_ends_at)}` : 'This auction has ended'}</Text>
+                {p.bid.my_max ? <Text style={{ color: p.bid.leading ? '#15803D' : '#B91C1C', fontWeight: '700', marginTop: 2 }}>{p.bid.leading ? `You're the highest bidder (your max ${money(p.bid.my_max)})` : `You were outbid (your max ${money(p.bid.my_max)})`}</Text> : null}
+              </View>
+            ) : null}
+            {banner ? <View style={{ backgroundColor: '#FFF1E8', borderRadius: 10, padding: 10, marginTop: 10, flexDirection: 'row', gap: 8, alignItems: 'center' }}><Ionicons name="information-circle-outline" size={20} color={GOLD} /><Text style={{ flex: 1, color: INK }}>{banner}</Text></View> : null}
 
-          <Text style={{ fontSize: 16, fontWeight: '700', color: INK, marginTop: 20 }}>{p.my_review ? 'Edit your review' : 'Write a review'}</Text>
-          <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
-            {[1, 2, 3, 4, 5].map((n) => <Pressable key={n} onPress={() => setRate({ ...rate, rating: n })}><Text style={{ fontSize: 30, color: GOLD }}>{n <= rate.rating ? '★' : '☆'}</Text></Pressable>)}
+            {facts.length ? (
+              <View style={{ flexDirection: 'row', marginTop: 14 }}>
+                {facts.map(([k, v], i) => (
+                  <View key={k} style={{ flex: 1, paddingLeft: i ? 12 : 0, borderLeftWidth: i ? 1 : 0, borderLeftColor: '#E5E7EB', marginLeft: i ? 12 : 0 }}>
+                    <Text style={{ color: MUTED, fontSize: 12 }}>{k}</Text><Text numberOfLines={2} style={{ color: INK, fontWeight: '700', marginTop: 2 }}>{v}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+
+            {needs ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFF1E8', borderRadius: 10, padding: 10, marginTop: 14 }}>
+                <Ionicons name="information-circle-outline" size={20} color={GOLD} />
+                <Text style={{ color: INK, flex: 1 }}>Please select {missing.map((m) => `a ${m}`).join(' and ')} below.</Text>
+              </View>
+            ) : null}
+            {p.colors.length ? <Chips label="Colour" options={p.colors} value={color} onPick={setColor} /> : null}
+            {p.sizes.length ? <Chips label="Size" options={p.sizes} value={size} onPick={setSize} /> : null}
+            {live ? <Text style={{ color: soldOut ? 'crimson' : '#15803D', fontWeight: '700', marginTop: 10 }}>{soldOut ? 'Out of stock' : live.stock <= 5 ? `Only ${live.stock} left` : 'In stock'}</Text> : null}
+
+            <Pressable onPress={heart} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, borderRadius: 12, borderWidth: 1.5, borderColor: GOLD, marginTop: 14, backgroundColor: p.wishlisted ? '#FFF1E8' : '#fff' }}>
+              <Ionicons name={p.wishlisted ? 'heart' : 'heart-outline'} size={20} color={GOLD} />
+              <Text style={{ color: GOLD, fontWeight: '800' }}>{p.wishlisted ? 'Saved to watchlist' : 'Add to watchlist'}</Text>
+            </Pressable>
+            {p.my_offer ? (
+              <View style={{ ...card, padding: 14, marginTop: 12, borderColor: GOLD }}>
+                <Text style={{ color: INK, fontWeight: '800' }}>{p.my_offer.from_seller ? 'Your price' : 'Your offer'}: {money(p.my_offer.counter ?? p.my_offer.amount)}{p.my_offer.qty > 1 ? ` × ${p.my_offer.qty}` : ''}</Text>
+                {p.my_offer.status === 'pending' ? (<><Text style={{ color: MUTED, marginTop: 4 }}>Waiting for the seller. {timeLeft(p.my_offer.expires_at)} to reply.</Text><Btn label="Withdraw offer" solid={false} onPress={() => answer('withdraw')} /></>) : null}
+                {p.my_offer.status === 'countered' ? (<>
+                  <Text style={{ color: MUTED, marginTop: 4 }}>The seller countered at <Text style={{ color: GOLD, fontWeight: '800' }}>{money(p.my_offer.counter)}</Text>.{p.my_offer.note ? ` "${p.my_offer.note}"` : ''}</Text>
+                  <View style={{ flexDirection: 'row', gap: 10 }}><View style={{ flex: 1 }}><Btn label="Decline" solid={false} onPress={() => answer('decline')} /></View><View style={{ flex: 1 }}><Btn label="Accept" onPress={() => answer('accept')} /></View></View>
+                </>) : null}
+                {p.my_offer.status === 'accepted' ? (<>
+                  <Text style={{ color: '#15803D', fontWeight: '700', marginTop: 4 }}>{p.my_offer.from_seller ? 'This price is yours' : 'Offer accepted'}. Buy within {timeLeft(p.my_offer.expires_at).replace(' left', '')}.</Text>
+                  <Btn label={`Buy now at ${money(p.my_offer.price)}`} onPress={buyOffer} />
+                </>) : null}
+                {p.my_offer.status === 'declined' ? <Text style={{ color: '#B91C1C', marginTop: 4 }}>The seller declined this offer.{p.my_offer.note ? ` ${p.my_offer.note}` : ''}</Text> : null}
+              </View>
+            ) : null}
+            {p.accepts_offers && !p.my_offer?.status?.match(/pending|countered|accepted/) ? <Btn label="Make offer" solid={false} onPress={() => openSheet('offer')} /> : null}
+            {p.watching > 0 ? (
+              <View style={{ ...card, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginTop: 12 }}>
+                <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: '#FFF1E8', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="flash" size={20} color={GOLD} /></View>
+                <Text style={{ flex: 1, color: INK }}><Text style={{ fontWeight: '800' }}>People want this.</Text> {p.watching} {p.watching === 1 ? 'person is' : 'people are'} watching this.</Text>
+              </View>
+            ) : null}
+
+            {p.condition || p.brand || p.sku || p.specs.length ? (
+              <Sec title="Item specifics">
+                {p.condition ? <KV k="Condition" v={p.condition} /> : null}
+                {p.brand ? <KV k="Brand" v={p.brand} /> : null}
+                {p.sku ? <KV k="Item number" v={p.sku} /> : null}
+                {p.specs.map((s) => <KV key={s.label} k={s.label} v={s.value} />)}
+              </Sec>
+            ) : null}
+
+            {p.description ? (
+              <Sec title="Item description from the seller">
+                <Text numberOfLines={more ? undefined : 4} style={{ color: INK, lineHeight: 21, marginTop: 8 }}>{p.description}</Text>
+                {p.description.length > 180 ? <Pressable onPress={() => setMore(!more)} hitSlop={8}><Text style={{ color: GOLD, fontWeight: '800', marginTop: 8 }}>{more ? 'Read less' : 'Read more'}</Text></Pressable> : null}
+              </Sec>
+            ) : null}
+
+            <Sec title="Shop with confidence">
+              <View style={{ flexDirection: 'row', gap: 12, marginTop: 10, alignItems: 'center' }}>
+                <Ionicons name="shield-checkmark-outline" size={30} color={GOLD} />
+                <View style={{ flex: 1 }}><Text style={{ color: INK, fontWeight: '700' }}>Buyer Protection</Text><Text style={{ color: MUTED, marginTop: 2, lineHeight: 19 }}>Your purchase is covered if it doesn't arrive or isn't as described.</Text></View>
+              </View>
+            </Sec>
+
+            {p.related.length ? (
+              <View style={{ marginTop: 18 }}>
+                <Text style={{ fontSize: 17, fontWeight: '800', color: INK, marginBottom: 10 }}>More like this</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+                  {p.related.map((r) => (
+                    <Pressable key={r.id} onPress={() => nav.go('detail', { slug: r.slug })} style={{ ...card, width: 150, overflow: 'hidden' }}>
+                      {r.image ? <Image source={{ uri: r.image }} style={{ width: 150, height: 150, backgroundColor: '#F3F4F6' }} resizeMode="cover" /> : <View style={{ width: 150, height: 150, backgroundColor: '#F3F4F6' }} />}
+                      <View style={{ padding: 10 }}>
+                        <Text numberOfLines={2} style={{ color: INK, fontSize: 13, lineHeight: 17, minHeight: 34 }}>{r.name}</Text>
+                        <Price p={r} style={{ color: INK, fontWeight: '800', marginTop: 4 }} />
+                      </View>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              </View>
+            ) : null}
+
+            <Sec title="Shipping and policies">
+              <KV k="Shipping" v={p.shipping_cost ? money(p.shipping_cost) : 'Calculated at checkout'} />
+              {p.seller?.handling_days ? <KV k="Handling" v={`Ships within ${p.seller.handling_days} business day${p.seller.handling_days > 1 ? 's' : ''}`} /> : null}
+              <KV k="Returns" v={p.seller?.return_days ? `${p.seller.return_days}-day returns` : 'See return policy'} />
+              {p.warranty ? <KV k="Warranty" v={p.warranty} /> : null}
+              <Pressable onPress={() => WebBrowser.openBrowserAsync(`${WEB}/return-policy`)} hitSlop={8}><Text style={{ color: GOLD, fontWeight: '800', marginTop: 12 }}>Return policy ›</Text></Pressable>
+            </Sec>
+
+            <Sec title="Payments">
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                {['Credit / debit card', 'Apple Pay', 'Google Pay'].map((m) => <View key={m} style={{ borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 }}><Text style={{ color: INK, fontSize: 12.5, fontWeight: '600' }}>{m}</Text></View>)}
+              </View>
+              <Text style={{ color: MUTED, fontSize: 12, marginTop: 8 }}>Secure checkout powered by Stripe.</Text>
+            </Sec>
+
+            {p.seller ? (
+              <Sec title="About this seller">
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12 }}>
+                  <Avatar name={p.seller.name} size={52} />
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text style={{ color: INK, fontWeight: '800', fontSize: 16 }}>{p.seller.name}</Text>
+                    {p.seller.joined ? <Text style={{ color: MUTED, marginTop: 2 }}>Joined {p.seller.joined}</Text> : null}
+                    {p.seller.items ? <Text style={{ color: MUTED }}>{p.seller.items} items for sale</Text> : null}
+                  </View>
+                </View>
+                <Btn label="Message seller" solid={false} onPress={messageSeller} />
+              </Sec>
+            ) : null}
+
+            <Sec title={`Reviews${p.review_count ? ` (${p.review_count})` : ''}`}>
+              {p.reviews.length ? p.reviews.map((r, i) => (
+                <View key={i} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: '#F3F4F6', paddingTop: i ? 12 : 4, marginTop: 10 }}>
+                  <Text style={{ color: INK, fontWeight: '700' }}>{r.name} {r.verified ? <Text style={{ color: '#15803D', fontWeight: '600' }}>· Verified purchase</Text> : null}</Text>
+                  <Stars n={r.rating} />
+                  {r.comment ? <Text style={{ color: INK, marginTop: 2, lineHeight: 20 }}>{r.comment}</Text> : null}
+                  {r.photos.length ? <ScrollView horizontal style={{ marginTop: 6 }} contentContainerStyle={{ gap: 6 }}>{r.photos.map((u) => <Image key={u} source={{ uri: u }} style={{ width: 70, height: 70, borderRadius: 6 }} />)}</ScrollView> : null}
+                  {r.reply ? <Text style={{ color: MUTED, marginTop: 4 }}>Seller: {r.reply}</Text> : null}
+                  <Text style={{ color: '#9CA3AF', fontSize: 11, marginTop: 2 }}>{r.date}</Text>
+                </View>
+              )) : <Text style={{ color: MUTED, marginTop: 8 }}>No reviews yet.</Text>}
+
+              <Text style={{ fontSize: 16, fontWeight: '700', color: INK, marginTop: 20 }}>{p.my_review ? 'Edit your review' : 'Write a review'}</Text>
+              <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+                {[1, 2, 3, 4, 5].map((n) => <Pressable key={n} onPress={() => (auth ? setRate({ ...rate, rating: n }) : askLogin())}><Text style={{ fontSize: 30, color: GOLD }}>{n <= rate.rating ? '★' : '☆'}</Text></Pressable>)}
+              </View>
+              <TextInput value={rate.comment} onChangeText={(t) => setRate({ ...rate, comment: t })} onFocus={() => { if (!auth) askLogin(); }} placeholder="Share your experience (optional)" placeholderTextColor="#9CA3AF" multiline maxLength={1000} style={{ ...inputStyle, minHeight: 70 }} />
+              <Pressable onPress={pickPhotos}><Text style={{ color: GOLD, marginTop: 10, fontWeight: '700' }}>{photos.length ? `${photos.length} photo(s) chosen - change` : '+ Add photos (up to 3)'}</Text></Pressable>
+              {photos.length ? <ScrollView horizontal style={{ marginTop: 6 }} contentContainerStyle={{ gap: 6 }}>{photos.map((a) => <Image key={a.uri} source={{ uri: a.uri }} style={{ width: 70, height: 70, borderRadius: 6 }} />)}</ScrollView> : null}
+              {msg ? <Text style={{ color: INK, marginTop: 6 }}>{msg}</Text> : null}
+              <Btn label={auth ? 'Submit review' : 'Sign in to review'} solid={false} onPress={submitReview} />
+            </Sec>
           </View>
-          <TextInput value={rate.comment} onChangeText={(t) => setRate({ ...rate, comment: t })} placeholder="Share your experience (optional)" multiline maxLength={1000} style={{ ...inputStyle, minHeight: 70 }} />
-          <Pressable onPress={pickPhotos}><Text style={{ color: GOLD, marginTop: 10, fontWeight: '700' }}>{photos.length ? `${photos.length} photo(s) chosen - change` : '+ Add photos (up to 3)'}</Text></Pressable>
-          {photos.length ? <ScrollView horizontal style={{ marginTop: 6 }} contentContainerStyle={{ gap: 6 }}>{photos.map((a) => <Image key={a.uri} source={{ uri: a.uri }} style={{ width: 70, height: 70, borderRadius: 6 }} />)}</ScrollView> : null}
-          {msg ? <Text style={{ color: INK, marginTop: 6 }}>{msg}</Text> : null}
-          <Btn label={auth ? 'Submit review' : 'Sign in to review'} solid={false} onPress={submitReview} />
-        </View>
         </View>
       </ScrollView>
+
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#E5E7EB' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 12 }}>
-          <Pressable onPress={() => setQty(Math.max(1, qty - 1))} hitSlop={6} style={{ width: 40, height: 48, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="remove" size={20} color={GOLD} /></Pressable>
-          <Text style={{ fontSize: 16, fontWeight: '700', minWidth: 22, textAlign: 'center', color: INK }}>{qty}</Text>
-          <Pressable onPress={() => setQty(Math.min(99, qty + 1))} hitSlop={6} style={{ width: 40, height: 48, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="add" size={20} color={GOLD} /></Pressable>
-        </View>
-        <View style={{ flex: 1 }}>
-          <Btn label={needs ? 'Choose options first' : soldOut ? 'Out of stock' : 'Add to cart'} disabled={needs || soldOut}
-            onPress={() => { cartApi.add(p, qty, color, size, price); nav.go('cart'); }} />
-        </View>
+        {p.auction ? (
+          <View style={{ flex: 1 }}>
+            {p.my_offer?.status === 'accepted' ? <Btn label={`Buy now at ${money(p.my_offer.price)}`} onPress={buyOffer} />
+              : <Btn label={p.bid?.live ? (p.bid.leading ? 'Raise your bid' : 'Place bid') : 'Auction ended'} disabled={!p.bid?.live} onPress={() => openSheet('bid')} />}
+          </View>
+        ) : (
+          <>
+            <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 12 }}>
+              <Pressable onPress={() => setQty(Math.max(1, qty - 1))} hitSlop={6} style={{ width: 40, height: 48, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="remove" size={20} color={GOLD} /></Pressable>
+              <Text style={{ fontSize: 16, fontWeight: '700', minWidth: 22, textAlign: 'center', color: INK }}>{qty}</Text>
+              <Pressable onPress={() => setQty(Math.min(99, qty + 1))} hitSlop={6} style={{ width: 40, height: 48, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="add" size={20} color={GOLD} /></Pressable>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Btn label={needs ? `Select ${missing.join(' & ')}` : soldOut ? 'Out of stock' : 'Add to cart'} disabled={needs || soldOut}
+                onPress={() => { cartApi.add(p, qty, color, size, price); nav.go('cart'); }} />
+            </View>
+          </>
+        )}
       </View>
+
+      <Sheet visible={sheet === 'bid'} title="Place a bid" onClose={() => setSheet(null)}>
+        {p.bid ? <>
+          <Text style={{ color: MUTED, marginTop: 10 }}>Current bid <Text style={{ color: INK, fontWeight: '800' }}>{money(p.bid.price)}</Text> · minimum next bid <Text style={{ color: GOLD, fontWeight: '800' }}>{money(p.bid.min)}</Text></Text>
+          <Text style={{ color: INK, fontWeight: '700', marginTop: 14 }}>Your maximum bid</Text>
+          <TextInput value={form.amount} onChangeText={(v) => setForm({ ...form, amount: v })} keyboardType="decimal-pad" placeholder="0.00" placeholderTextColor="#9CA3AF" style={{ ...inputStyle, fontSize: 20, fontWeight: '800' }} />
+          <Text style={{ color: MUTED, fontSize: 12, marginTop: 6, lineHeight: 17 }}>We bid for you, just enough to stay ahead, up to your maximum. If you win, you pay the winning price, not your maximum.</Text>
+          <Err>{sErr}</Err>
+          <Btn label={sBusy ? 'Placing bid...' : 'Place bid'} disabled={sBusy} onPress={submitSheet} />
+        </> : null}
+      </Sheet>
+      <Sheet visible={sheet === 'offer'} title="Make an offer" onClose={() => setSheet(null)}>
+        <Text style={{ color: MUTED, marginTop: 10 }}>Listed at <Text style={{ color: INK, fontWeight: '800' }}>{money(p.price)}</Text>. Offer less and the seller can accept, decline or counter.</Text>
+        <Text style={{ color: INK, fontWeight: '700', marginTop: 14 }}>Your offer (each)</Text>
+        <TextInput value={form.amount} onChangeText={(v) => setForm({ ...form, amount: v })} keyboardType="decimal-pad" placeholder="0.00" placeholderTextColor="#9CA3AF" style={{ ...inputStyle, fontSize: 20, fontWeight: '800' }} />
+        {p.stock > 1 ? <><Text style={{ color: INK, fontWeight: '700', marginTop: 12 }}>Quantity</Text><TextInput value={form.qty} onChangeText={(v) => setForm({ ...form, qty: v.replace(/\D/g, '') })} keyboardType="number-pad" style={inputStyle} /></> : null}
+        <TextInput value={form.message} onChangeText={(v) => setForm({ ...form, message: v })} placeholder="Add a message (optional)" placeholderTextColor="#9CA3AF" multiline maxLength={500} style={{ ...inputStyle, minHeight: 64 }} />
+        <Err>{sErr}</Err>
+        <Btn label={sBusy ? 'Sending...' : 'Send offer'} disabled={sBusy} onPress={submitSheet} />
+      </Sheet>
+
+      <Modal visible={preview} animationType="fade" onRequestClose={() => setPreview(false)} statusBarTranslucent>
+        <View style={{ flex: 1, backgroundColor: '#000' }}>
+          <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} contentOffset={{ x: pic * win.width, y: 0 }} onMomentumScrollEnd={(e) => setPic(Math.round(e.nativeEvent.contentOffset.x / win.width))}>
+            {pics.map((u) => (
+              <ScrollView key={u} maximumZoomScale={4} minimumZoomScale={1} centerContent showsHorizontalScrollIndicator={false} showsVerticalScrollIndicator={false} contentContainerStyle={{ width: win.width, height: win.height, justifyContent: 'center' }}>
+                <Pressable onPress={() => setPreview(false)}><Image source={{ uri: u }} style={{ width: win.width, height: win.height * 0.8 }} resizeMode="contain" /></Pressable>
+              </ScrollView>
+            ))}
+          </ScrollView>
+          <Pressable onPress={() => setPreview(false)} accessibilityLabel="Close preview" style={{ position: 'absolute', top: insets.top + 10, left: 14, width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="close" size={24} color="#fff" />
+          </Pressable>
+          {pics.length > 1 ? <Text style={{ position: 'absolute', top: insets.top + 20, alignSelf: 'center', color: '#fff', fontWeight: '700' }}>{pic + 1} / {pics.length}</Text> : null}
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -310,7 +647,7 @@ export function Cart({ nav, auth, cart, cartApi }) {
   const [coupon, setCoupon] = useState(null); // { code, discount }
   const [err, setErr] = useState('');
   const subtotal = cart.reduce((t, i) => t + i.price * i.qty, 0);
-  const lines = cart.map((i) => ({ slug: i.slug, qty: i.qty, color: i.color, size: i.size }));
+  const lines = cart.filter((i) => !i.offer_id).map((i) => ({ slug: i.slug, qty: i.qty, color: i.color, size: i.size })); // offer lines are already at their agreed price
 
   const apply = async () => {
     setErr('');
@@ -323,7 +660,7 @@ export function Cart({ nav, auth, cart, cartApi }) {
     <SafeAreaView style={{ flex: 1 }}>
       <Text style={{ fontSize: 26, fontWeight: '800', color: INK, padding: 16, paddingBottom: 4 }}>Your cart</Text>
       <FlatList data={cart} keyExtractor={(i) => i.key} contentContainerStyle={{ padding: 16, paddingTop: 8 }}
-        ListEmptyComponent={<Empty icon="cart-outline" text="Your cart is empty." label="Start shopping" onPress={() => nav.reset('home')} />}
+        ListEmptyComponent={<Empty icon="cart-outline" title="Your cart is empty" text="Browse products and add your favourites here. They will wait for you." label="Start shopping" onPress={() => nav.reset('home')} />}
         renderItem={({ item }) => (
           <View style={{ ...card, flexDirection: 'row', padding: 12, marginBottom: 10 }}>
             <Thumb uri={item.image} />
@@ -332,13 +669,14 @@ export function Cart({ nav, auth, cart, cartApi }) {
               {item.color || item.size ? <Text style={{ color: MUTED, fontSize: 12, marginTop: 2 }}>{[item.color, item.size].filter(Boolean).join(' / ')}</Text> : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
                 <Text style={{ color: GOLD, fontWeight: '800', fontSize: 16 }}>{money(item.price * item.qty)}</Text>
+                {item.offer_id ? <View style={{ backgroundColor: '#DCFCE7', borderRadius: 20, paddingHorizontal: 10, paddingVertical: 5 }}><Text style={{ color: '#15803D', fontWeight: '700', fontSize: 12 }}>Offer price · Qty {item.qty}</Text></View> : (
                 <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F3F4F6', borderRadius: 20 }}>
                   <Pressable onPress={() => cartApi.setQty(item.key, item.qty - 1)} hitSlop={8} style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}>
                     <Ionicons name={item.qty > 1 ? 'remove' : 'trash-outline'} size={18} color={item.qty > 1 ? GOLD : '#B91C1C'} />
                   </Pressable>
                   <Text style={{ minWidth: 20, textAlign: 'center', fontWeight: '700', color: INK }}>{item.qty}</Text>
                   <Pressable onPress={() => cartApi.setQty(item.key, item.qty + 1)} hitSlop={8} style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="add" size={18} color={GOLD} /></Pressable>
-                </View>
+                </View>)}
               </View>
             </View>
           </View>
@@ -380,7 +718,7 @@ export function Checkout({ nav, auth, params, cart, cartApi }) {
     if (busy) return;
     setBusy(true); setErr('');
     try {
-      const body = { ...f, coupon: params.coupon, items: cart.map((i) => ({ slug: i.slug, qty: i.qty, color: i.color, size: i.size })) };
+      const body = { ...f, coupon: params.coupon, items: cart.map((i) => ({ slug: i.slug, qty: i.qty, color: i.color, size: i.size, offer_id: i.offer_id })) };
       const r = await call('/orders', { method: 'POST', body }, auth.token);
       // Remember a new US address for next time; the order is already placed, so a failure here is not shown.
       if (keep && !picked && f.country === 'US') call('/addresses', { method: 'POST', body: { ...f, label: 'Home' } }, auth.token).catch(() => {});

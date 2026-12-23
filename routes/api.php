@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function () {
     Route::get('banners', [MobileController::class, 'banners']);
     Route::get('categories', [MobileController::class, 'categories']);
+    Route::get('categories/{slug}', [MobileController::class, 'category']);
     Route::get('products', [MobileController::class, 'products']);
     Route::get('products/{slug}', [MobileController::class, 'product']);
     Route::get('products/{slug}/quote', [MobileController::class, 'quote']);
@@ -34,6 +35,9 @@ Route::prefix('v1')->group(function () {
 
         Route::get('wishlist', [MobileController::class, 'wishlist']);
         Route::post('wishlist/{slug}', [MobileController::class, 'toggleWishlist'])->middleware('throttle:60,1');
+        Route::post('products/{slug}/bid', [MobileController::class, 'bid'])->middleware('throttle:30,1');
+        Route::post('products/{slug}/offer', [MobileController::class, 'makeOffer'])->middleware('throttle:20,1');
+        Route::post('offers/{offer}', [MobileController::class, 'answerOffer'])->middleware('throttle:30,1');
         Route::post('products/{slug}/reviews', [MobileController::class, 'review'])->middleware('throttle:20,1');
 
         Route::get('addresses', [AccountApiController::class, 'addresses']);

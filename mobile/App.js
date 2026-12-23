@@ -8,8 +8,9 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { GOLD, INK, MUTED, TabCtx, call, setUnauthorizedHandler } from './src/common';
 import { AccountMenu, Addresses, Auth, Messages, Profile, Thread, WelcomeSheet } from './src/Account';
 import Onboarding from './src/Onboarding';
+import { clearInterest } from './src/interest';
 import { Analytics, Payments, Sell, SellerOrders } from './src/Seller';
-import { Cart, Checkout, Detail, Home, OrderDetail, Orders, Wishlist } from './src/Shop';
+import { Cart, CategoryPage, Checkout, Detail, Home, OrderDetail, Orders, Wishlist } from './src/Shop';
 
 Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }) });
 
@@ -26,7 +27,7 @@ async function pushToken() {
 }
 
 const SCREENS = {
-  home: Home, detail: Detail, cart: Cart, checkout: Checkout, wishlist: Wishlist, orders: Orders, order: OrderDetail,
+  home: Home, category: CategoryPage, detail: Detail, cart: Cart, checkout: Checkout, wishlist: Wishlist, orders: Orders, order: OrderDetail,
   auth: Auth, account: AccountMenu, addresses: Addresses, profile: Profile, messages: Messages, thread: Thread,
   sell: Sell, sorders: SellerOrders, payments: Payments, analytics: Analytics,
 };
@@ -45,6 +46,7 @@ function Main() {
   const ready = useRef(false);
   const [loaded, setLoaded] = useState(false); // saved login read from the phone
   const [welcome, setWelcome] = useState(true); // sign-up popup, once per app open
+  const [asked, setAsked] = useState(false); // popup opened by an action that needs an account (message, save, review...)
   const [intro, setIntro] = useState(null); // first-launch onboarding: null = still reading the flag
 
   const nav = {
@@ -81,6 +83,7 @@ function Main() {
   const onUser = (user) => saveAuth({ ...auth, user });
   const onLogout = (callApi = true) => {
     if (callApi && auth) call('/logout', { method: 'POST', body: { push_token: push } }, auth.token).catch(() => {});
+    clearInterest();
     saveAuth(null); nav.reset('home');
   };
   // An expired or revoked token signs the person out instead of leaving the app half-working.
@@ -90,11 +93,12 @@ function Main() {
 
   const saveCart = (c) => { setCart(c); SecureStore.setItemAsync('cart', JSON.stringify(c)); };
   const cartApi = {
-    add: (p, qty, color, size, price) => {
-      const key = [p.slug, color, size].join('|');
+    add: (p, qty, color, size, price, offerId) => {
+      const key = offerId ? `offer${offerId}` : [p.slug, color, size].join('|'); // an offer line keeps its agreed price and quantity
+      if (offerId && cart.some((i) => i.key === key)) return;
       saveCart(cart.some((i) => i.key === key)
         ? cart.map((i) => (i.key === key ? { ...i, qty: Math.min(99, i.qty + qty), price } : i))
-        : [...cart, { key, slug: p.slug, name: p.name, price, image: p.image, qty, color, size }]);
+        : [...cart, { key, slug: p.slug, name: p.name, price, image: p.image, qty, color, size, offer_id: offerId }]);
     },
     setQty: (key, q) => saveCart(q < 1 ? cart.filter((i) => i.key !== key) : cart.map((i) => (i.key === key ? { ...i, qty: Math.min(99, q) } : i))),
     clear: () => saveCart([]),
@@ -132,13 +136,13 @@ function Main() {
     <View style={{ flex: 1 }}>
       <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
       <View style={{ flex: 1 }}>
-        <TabCtx.Provider value={isTab}><Screen nav={nav} auth={auth} params={cur.params || {}} cart={cart} cartApi={cartApi} onAuth={onAuth} onUser={onUser} onLogout={onLogout} /></TabCtx.Provider>
+        <TabCtx.Provider value={isTab}><Screen key={stack.length} askLogin={() => setAsked(true)} nav={nav} auth={auth} params={cur.params || {}} cart={cart} cartApi={cartApi} onAuth={onAuth} onUser={onUser} onLogout={onLogout} /></TabCtx.Provider>
       </View>
       <WelcomeSheet
-        visible={loaded && !auth && welcome && cur.name === 'home'}
-        onClose={() => setWelcome(false)}
-        onSignIn={() => { setWelcome(false); nav.go('auth', { mode: 'login' }); }}
-        onSocial={(r, then) => { setWelcome(false); if (r.two_factor) nav.go('auth', { mode: 'login', challenge: r.challenge }); else onAuth(r, then); }}
+        visible={loaded && !auth && (asked || (welcome && cur.name === 'home'))}
+        onClose={() => { setWelcome(false); setAsked(false); }}
+        onSignIn={() => { setWelcome(false); setAsked(false); nav.go('auth', { mode: 'login' }); }}
+        onSocial={(r, then) => { setWelcome(false); setAsked(false); if (r.two_factor) nav.go('auth', { mode: 'login', challenge: r.challenge }); else onAuth(r, then); }}
       />
       {isTab ? (
         <View style={{ flexDirection: 'row', backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#E5E7EB', paddingBottom: insets.bottom + 6, paddingTop: 8 }}>
