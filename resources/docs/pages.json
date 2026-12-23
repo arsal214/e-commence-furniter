@@ -422,5 +422,29 @@
     "p": "We may change or end the program with 30 days' notice. Points obtained through fraud or abuse may be removed."
    }
   ]
+ },
+ "delete-account": {
+  "group": "Legal",
+  "legal": true,
+  "title": "Delete your account",
+  "intro": "You can delete your Peyton Ghalib account and personal data at any time.",
+  "sections": [
+   {
+    "h": "In the app",
+    "p": "Open Account, then Profile & security, then Delete my account. Type DELETE to confirm. If you signed up with a password you also enter it; Apple and Google sign-ups do not need one."
+   },
+   {
+    "h": "On the website",
+    "p": "Sign in, open My account, and choose Delete account. You will confirm the same way."
+   },
+   {
+    "h": "Can't sign in?",
+    "p": "Email us from the address on your account and we will delete it for you. Use the contact page for our support address."
+   },
+   {
+    "h": "What happens",
+    "p": "Your name, email, phone, saved addresses and sign-in details are erased. Orders stay on record without your name because we must keep sales and tax records. Reviews you wrote stay, shown as from a former customer. An account with open orders or an unpaid balance cannot be deleted until those finish."
+   }
+  ]
  }
 }
