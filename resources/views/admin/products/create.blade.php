@@ -354,7 +354,7 @@
 
             <div class="flex items-center gap-3 pt-2">
                 <button type="submit"
-                        class="px-5 py-2.5 bg-[#EA580C] text-white text-sm font-medium rounded-lg hover:bg-[#a8845a] transition-colors">
+                        class="px-5 py-2.5 bg-[#EA580C] text-white text-sm font-medium rounded-lg hover:bg-[#C2410C] transition-colors">
                     Create Product
                 </button>
                 <a href="{{ route('admin.products.index') }}"

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Linking, Pressable, SafeAreaView, ScrollView, Text, TextInput, View } from 'react-native';
-import { Back, BG, Btn, Err, GOLD, INK, MUTED, Title, WEB, call, inputStyle, money, usePaged } from './common';
+import { ActivityIndicator, FlatList, Image, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { SafeAreaView, Back, BG, Btn, Err, GOLD, INK, MUTED, Title, WEB, call, inputStyle, money, usePaged } from './common';
 
 const Screen = ({ children }) => <SafeAreaView style={{ flex: 1, backgroundColor: BG, padding: 16 }}>{children}</SafeAreaView>;
 
@@ -54,7 +54,7 @@ function Seller({ nav, auth }) {
               <View style={{ flex: 1, marginLeft: 10 }}>
                 <Text numberOfLines={2} style={{ color: INK }}>{item.name}</Text>
                 <Text style={{ color: GOLD, fontWeight: '700' }}>{money(item.price)} - stock {item.stock}</Text>
-                <Text style={{ color: item.status === 'approved' && item.active ? 'green' : '#b36b00', fontSize: 12 }}>{item.status === 'approved' ? (item.active ? 'Live' : 'Not on sale') : item.status}</Text>
+                <Text style={{ color: item.status === 'approved' && item.active ? 'green' : '#C2410C', fontSize: 12 }}>{item.status === 'approved' ? (item.active ? 'Live' : 'Not on sale') : item.status}</Text>
               </View>
               {edit?.id !== item.id ? <Pressable onPress={() => setEdit({ id: item.id, price: String(item.price), stock: String(item.stock) })}><Text style={{ color: GOLD, fontWeight: '700' }}>Edit</Text></Pressable> : null}
             </View>
@@ -130,7 +130,7 @@ export function Payments({ nav, auth }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState('');
   useEffect(() => { call('/seller/payments', {}, auth.token).then(setD).catch((e) => setErr(e.message)); }, []);
-  const row = (a, b, c, k) => <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }}><View style={{ flex: 1 }}><Text style={{ color: INK }}>{a}</Text>{b ? <Text style={{ color: '#7a6a55', fontSize: 12 }}>{b}</Text> : null}</View><Text style={{ color: INK, fontWeight: '700' }}>{c}</Text></View>;
+  const row = (a, b, c, k) => <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }}><View style={{ flex: 1 }}><Text style={{ color: INK }}>{a}</Text>{b ? <Text style={{ color: '#6B7280', fontSize: 12 }}>{b}</Text> : null}</View><Text style={{ color: INK, fontWeight: '700' }}>{c}</Text></View>;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: BG }}>
       <ScrollView contentContainerStyle={{ padding: 16 }}>
@@ -139,17 +139,17 @@ export function Payments({ nav, auth }) {
         {err ? <Text style={{ color: 'crimson' }}>{err}</Text> : !d ? <ActivityIndicator color={GOLD} /> : (
           <>
             <View style={{ backgroundColor: '#fff', borderRadius: 12, padding: 16 }}>
-              <Text style={{ color: '#7a6a55', fontSize: 12 }}>{d.nextLabel}</Text>
+              <Text style={{ color: '#6B7280', fontSize: 12 }}>{d.nextLabel}</Text>
               <Text style={{ fontSize: 28, fontWeight: '800', color: GOLD }}>{d.nextAmount}</Text>
               <Text style={{ color: INK }}>{d.nextTo}</Text>
-              <Text style={{ color: '#7a6a55', marginTop: 8, fontSize: 12 }}>{d.holdLine}</Text>
-              <Text style={{ color: '#7a6a55', fontSize: 12 }}>{d.bankLine}</Text>
+              <Text style={{ color: '#6B7280', marginTop: 8, fontSize: 12 }}>{d.holdLine}</Text>
+              <Text style={{ color: '#6B7280', fontSize: 12 }}>{d.bankLine}</Text>
             </View>
             <Text style={{ fontSize: 18, fontWeight: '700', color: INK, marginTop: 16 }}>Upcoming</Text>
-            {d.payoutsUpcoming.length ? d.payoutsUpcoming.map((u, i) => row(u.d, u.t, u.v, i)) : <Text style={{ color: '#7a6a55' }}>Nothing upcoming.</Text>}
+            {d.payoutsUpcoming.length ? d.payoutsUpcoming.map((u, i) => row(u.d, u.t, u.v, i)) : <Text style={{ color: '#6B7280' }}>Nothing upcoming.</Text>}
             <Text style={{ fontSize: 18, fontWeight: '700', color: INK, marginTop: 16 }}>History</Text>
-            {d.payoutsHist.length ? d.payoutsHist.map((h, i) => row(h.d, h.s, h.v, i)) : <Text style={{ color: '#7a6a55' }}>No payouts yet.</Text>}
-            <Text style={{ color: '#7a6a55', textAlign: 'center', marginTop: 16 }}>Bank details are managed on the website.</Text>
+            {d.payoutsHist.length ? d.payoutsHist.map((h, i) => row(h.d, h.s, h.v, i)) : <Text style={{ color: '#6B7280' }}>No payouts yet.</Text>}
+            <Text style={{ color: '#6B7280', textAlign: 'center', marginTop: 16 }}>Bank details are managed on the website.</Text>
           </>
         )}
       </ScrollView>
@@ -171,7 +171,7 @@ export function Analytics({ nav, auth }) {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {d.kpis.map((k) => (
                 <View key={k.title} style={{ width: '48%', backgroundColor: '#fff', borderRadius: 12, padding: 12 }}>
-                  <Text style={{ color: '#7a6a55', fontSize: 12 }}>{k.title}</Text>
+                  <Text style={{ color: '#6B7280', fontSize: 12 }}>{k.title}</Text>
                   <Text style={{ fontSize: 22, fontWeight: '800', color: GOLD }}>{k.value}</Text>
                   <Text style={{ color: INK, fontSize: 12 }}>{k.note}</Text>
                 </View>
@@ -179,10 +179,10 @@ export function Analytics({ nav, auth }) {
             </View>
             <Text style={{ fontSize: 18, fontWeight: '700', color: INK, marginTop: 16, marginBottom: 8 }}>Sales, last 30 days</Text>
             <View style={{ height: 100, flexDirection: 'row', alignItems: 'flex-end', gap: 2, backgroundColor: '#fff', borderRadius: 10, padding: 8 }}>
-              {d.bars.map((b, i) => <View key={i} style={{ flex: 1, height: b.h, backgroundColor: i === d.bars.length - 1 ? GOLD : '#e8dccb' }} />)}
+              {d.bars.map((b, i) => <View key={i} style={{ flex: 1, height: b.h, backgroundColor: i === d.bars.length - 1 ? GOLD : '#E5E7EB' }} />)}
             </View>
             <Text style={{ fontSize: 18, fontWeight: '700', color: INK, marginTop: 16, marginBottom: 6 }}>Low stock</Text>
-            {d.lowStock.length ? d.lowStock.map((l, i) => <Text key={i} style={{ color: INK, marginBottom: 4 }}>{l.name} - {l.left}</Text>) : <Text style={{ color: '#7a6a55' }}>All good.</Text>}
+            {d.lowStock.length ? d.lowStock.map((l, i) => <Text key={i} style={{ color: INK, marginBottom: 4 }}>{l.name} - {l.left}</Text>) : <Text style={{ color: '#6B7280' }}>All good.</Text>}
           </>
         )}
       </ScrollView>

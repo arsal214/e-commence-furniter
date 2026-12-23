@@ -54,7 +54,7 @@
 
             <div class="mt-5 flex items-center gap-3">
                 <button type="submit"
-                        class="inline-flex items-center gap-2 px-5 py-2.5 bg-[#EA580C] text-white text-sm font-medium rounded-lg hover:bg-[#a8845a] transition-colors">
+                        class="inline-flex items-center gap-2 px-5 py-2.5 bg-[#EA580C] text-white text-sm font-medium rounded-lg hover:bg-[#C2410C] transition-colors">
                     <i class="mdi mdi-upload"></i> Upload &amp; Update
                 </button>
                 <a href="{{ route('admin.products.index') }}"
@@ -147,7 +147,7 @@
 
         <div class="flex flex-wrap gap-3">
             <a href="{{ route('admin.products.index') }}"
-               class="inline-flex items-center gap-2 px-4 py-2 bg-[#EA580C] text-white text-sm font-medium rounded-lg hover:bg-[#a8845a] transition-colors">
+               class="inline-flex items-center gap-2 px-4 py-2 bg-[#EA580C] text-white text-sm font-medium rounded-lg hover:bg-[#C2410C] transition-colors">
                 <i class="mdi mdi-package-variant"></i> View All Products
             </a>
             <a href="{{ route('admin.products.import') }}"

@@ -43,7 +43,7 @@
             <option value="failed" {{ request('status') === 'failed' ? 'selected' : '' }}>Failed</option>
         </select>
     </div>
-    <button type="submit" class="px-4 py-2 bg-[#EA580C] text-white text-sm font-medium rounded-lg hover:bg-[#a8845a] transition-colors">Filter</button>
+    <button type="submit" class="px-4 py-2 bg-[#EA580C] text-white text-sm font-medium rounded-lg hover:bg-[#C2410C] transition-colors">Filter</button>
     @if(request()->hasAny(['q','type','status']))
         <a href="{{ route('admin.email-logs.index') }}" class="px-4 py-2 text-sm text-gray-500 hover:text-gray-700">Reset</a>
     @endif

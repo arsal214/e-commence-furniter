@@ -53,6 +53,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'must_reset_password' => 'boolean',
             'marketing_opt_out_at' => 'datetime',
+            'terms_accepted_at' => 'datetime',
             'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'array',
         ];

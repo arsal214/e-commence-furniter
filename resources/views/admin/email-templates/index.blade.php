@@ -11,7 +11,7 @@
         fills in the subject, headline, message, discount code and button — you can still edit anything before sending.
     </p>
     <a href="{{ route('admin.email-templates.create') }}"
-       class="px-4 py-2 bg-[#EA580C] text-white text-sm font-medium rounded-lg hover:bg-[#a8845a] transition-colors whitespace-nowrap">
+       class="px-4 py-2 bg-[#EA580C] text-white text-sm font-medium rounded-lg hover:bg-[#C2410C] transition-colors whitespace-nowrap">
         <i class="mdi mdi-plus mr-1"></i> New Template
     </a>
 </div>

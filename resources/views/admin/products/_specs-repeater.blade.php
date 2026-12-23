@@ -43,7 +43,7 @@
         @endforelse
     </div>
 
-    <button type="button" id="specs-add" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-[#EA580C] hover:text-[#a8845a]">
+    <button type="button" id="specs-add" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-[#EA580C] hover:text-[#C2410C]">
         <span class="text-lg leading-none">+</span> Add specification
     </button>
 </div>

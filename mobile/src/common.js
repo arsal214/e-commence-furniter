@@ -1,14 +1,32 @@
 import * as WebBrowser from 'expo-web-browser';
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // The live site. For local testing put EXPO_PUBLIC_WEB_URL=http://10.0.2.2 in mobile/.env (see .env.example).
 export const WEB = process.env.EXPO_PUBLIC_WEB_URL || 'https://peytonghalib.com';
 export const PRIVACY_URL = `${WEB}/privacy-policy`;
 export const TERMS_URL = `${WEB}/terms-and-conditions`;
 export const API = `${WEB}/api/v1`;
-export const GOLD = '#bb976d', INK = '#1f1a14', BG = '#faf7f3', MUTED = '#7a6a55';
-export const inputStyle = { backgroundColor: '#fff', borderRadius: 10, padding: 12, marginTop: 10, borderWidth: 1, borderColor: '#e8dccb' };
+export const NAVY = '#0F172A';
+export const MAXW = 1000; // content stays readable on tablets
+export const card = { backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#E5E7EB', shadowColor: '#111827', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 };
+export const GOLD = '#EA580C', INK = '#111827', BG = '#F3F4F6', MUTED = '#6B7280';
+// Site palette. GOLD is the brand accent (now the site's orange); the name is kept so every screen keeps working.
+export const TabCtx = createContext(false); // true while the bottom tab bar is showing (it handles the bottom inset itself)
+/** Keeps screens clear of the status bar / notch / nav bar on both platforms (RN's own SafeAreaView is iOS-only). */
+export const SafeAreaView = ({ style, children }) => {
+  const i = useSafeAreaInsets();
+  const tab = useContext(TabCtx);
+  return (
+    <View style={{ flex: 1, backgroundColor: BG, paddingBottom: tab ? 0 : i.bottom }}>
+      <View style={{ height: i.top, backgroundColor: NAVY }} />
+      <View style={{ flex: 1, width: '100%', maxWidth: MAXW, alignSelf: 'center' }}><View style={style}>{children}</View></View>
+    </View>
+  );
+};
+export const inputStyle = { backgroundColor: '#fff', borderRadius: 12, padding: 14, marginTop: 10, borderWidth: 1, borderColor: '#E5E7EB', fontSize: 15, color: INK };
 
 let onUnauthorized = null;
 export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn; };
@@ -20,7 +38,9 @@ export async function call(path, opts = {}, token) {
     headers: { Accept: 'application/json', ...(!isForm && { 'Content-Type': 'application/json' }), ...(token && { Authorization: `Bearer ${token}` }) },
     body: opts.body && (isForm ? opts.body : JSON.stringify(opts.body)),
   });
-  const j = r.status === 204 ? {} : await r.json().catch(() => ({}));
+  // The API returns images as '/storage/...' or '/assets/...' paths; a phone needs the full address.
+  const abs = (k, v) => (typeof v === 'string' && (v.startsWith('/storage/') || v.startsWith('/assets/')) ? WEB + v : v);
+  const j = r.status === 204 ? {} : await r.text().then((t) => JSON.parse(t, abs)).catch(() => ({}));
   if (r.status === 401 && token && onUnauthorized) onUnauthorized(); // token expired or revoked
   if (!r.ok) throw new Error((j.errors && Object.values(j.errors).flat()[0]) || j.message || 'Something went wrong');
   return j;
@@ -44,7 +64,7 @@ export function usePaged(path, token) {
       setErr('');
     } catch (e) { if (s === st.current) setErr(e.message); } finally { s.busy = false; }
   };
-  useEffect(() => { st.current = {}; setItems(null); fetchPage(true); }, [path, token]);
+  useEffect(() => { st.current = {}; setItems(null); if (path) fetchPage(true); }, [path, token]); // an empty path waits
   const [refreshing, setRefreshing] = useState(false);
   const reload = () => { st.current = {}; return fetchPage(true); };
   const refresh = async () => { setRefreshing(true); await reload(); setRefreshing(false); }; // pull-to-refresh
@@ -52,15 +72,15 @@ export function usePaged(path, token) {
 }
 
 export const Btn = ({ label, onPress, solid = true, disabled }) => (
-  <Pressable disabled={disabled} onPress={onPress} style={{ opacity: disabled ? 0.5 : 1, backgroundColor: solid ? GOLD : 'transparent', borderColor: GOLD, borderWidth: 1.5, padding: 14, borderRadius: 10, alignItems: 'center', marginTop: 10 }}>
-    <Text style={{ color: solid ? '#fff' : GOLD, fontWeight: '700' }}>{label}</Text>
+  <Pressable disabled={disabled} onPress={onPress} android_ripple={{ color: 'rgba(0,0,0,0.1)' }} style={({ pressed }) => ({ opacity: disabled ? 0.5 : pressed ? 0.85 : 1, backgroundColor: solid ? GOLD : '#fff', borderColor: GOLD, borderWidth: 1.5, minHeight: 48, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 12, alignItems: 'center', marginTop: 10 })}>
+    <Text style={{ color: solid ? '#fff' : GOLD, fontWeight: '800', fontSize: 15 }}>{label}</Text>
   </Pressable>
 );
 
 export const Stars = ({ n }) => <Text style={{ color: GOLD }}>{'★'.repeat(Math.round(n))}{'☆'.repeat(5 - Math.round(n))}</Text>;
 
 export const Back = ({ onPress, label = 'Back' }) => (
-  <Pressable onPress={onPress}><Text style={{ color: GOLD, fontWeight: '700' }}>{'<'} {label}</Text></Pressable>
+  <Pressable onPress={onPress} hitSlop={12}><Text style={{ color: GOLD, fontWeight: '700', fontSize: 15 }}>{'‹'} {label}</Text></Pressable>
 );
 
 export const Title = ({ children }) => <Text style={{ fontSize: 24, fontWeight: '800', color: INK, marginVertical: 12 }}>{children}</Text>;
@@ -114,3 +134,14 @@ export async function socialLogin(kind) {
     return await call('/auth/google', { method: 'POST', body: { id_token: r.data.idToken } });
   } catch (e) { if (e.code === statusCodes.SIGN_IN_CANCELLED) return null; throw e; }
 }
+
+/** Tick box with a label (the label may contain links). */
+export const CheckRow = ({ on, onPress, children, hint }) => (
+  <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 12 }}>
+    <Ionicons name={on ? 'checkbox' : 'square-outline'} size={24} color={on ? GOLD : '#9CA3AF'} />
+    <View style={{ flex: 1 }}>
+      <Text style={{ color: INK, lineHeight: 20 }}>{children}</Text>
+      {hint ? <Text style={{ color: MUTED, fontSize: 12, marginTop: 2, lineHeight: 17 }}>{hint}</Text> : null}
+    </View>
+  </Pressable>
+);

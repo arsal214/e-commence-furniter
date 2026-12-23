@@ -105,7 +105,7 @@
 
     <div class="flex gap-3">
         <button type="submit"
-                class="px-6 py-2.5 bg-[#EA580C] text-white text-sm font-medium rounded-lg hover:bg-[#a8845a] transition-colors">
+                class="px-6 py-2.5 bg-[#EA580C] text-white text-sm font-medium rounded-lg hover:bg-[#C2410C] transition-colors">
             Save Changes
         </button>
         <a href="{{ route('admin.sliders.index') }}"

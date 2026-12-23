@@ -20,7 +20,7 @@
             <i class="mdi mdi-upload"></i> Import CSV
         </a>
         <a href="{{ route('admin.products.create') }}"
-           class="inline-flex items-center gap-2 px-4 py-2 bg-[#EA580C] text-white text-sm font-medium rounded-lg hover:bg-[#a8845a] transition-colors">
+           class="inline-flex items-center gap-2 px-4 py-2 bg-[#EA580C] text-white text-sm font-medium rounded-lg hover:bg-[#C2410C] transition-colors">
             <i class="mdi mdi-plus"></i> Add Product
         </a>
     </div>
@@ -79,7 +79,7 @@
         </div>
         <button type="submit"
                 class="px-4 py-2.5 bg-[#EA580C] text-white text-sm font-medium rounded-lg
-                       hover:bg-[#a8845a] transition-colors">
+                       hover:bg-[#C2410C] transition-colors">
             Search
         </button>
     </div>

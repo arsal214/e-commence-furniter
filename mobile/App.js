@@ -3,8 +3,11 @@ import { BackHandler, Platform, Pressable, StatusBar, Text, View } from 'react-n
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
-import { GOLD, INK, call, setUnauthorizedHandler } from './src/common';
+import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GOLD, INK, MUTED, TabCtx, call, setUnauthorizedHandler } from './src/common';
 import { AccountMenu, Addresses, Auth, Messages, Profile, Thread, WelcomeSheet } from './src/Account';
+import Onboarding from './src/Onboarding';
 import { Analytics, Payments, Sell, SellerOrders } from './src/Seller';
 import { Cart, Checkout, Detail, Home, OrderDetail, Orders, Wishlist } from './src/Shop';
 
@@ -27,9 +30,14 @@ const SCREENS = {
   auth: Auth, account: AccountMenu, addresses: Addresses, profile: Profile, messages: Messages, thread: Thread,
   sell: Sell, sorders: SellerOrders, payments: Payments, analytics: Analytics,
 };
-const TABS = [['home', 'Home'], ['wishlist', 'Saved'], ['cart', 'Cart'], ['account', 'Account'], ['sell', 'Sell']];
+const TABS = [['home', 'Home', 'home'], ['wishlist', 'Saved', 'heart'], ['cart', 'Cart', 'cart'], ['account', 'Account', 'person'], ['sell', 'Sell', 'storefront']];
 
 export default function App() {
+  return <SafeAreaProvider><Main /></SafeAreaProvider>;
+}
+
+function Main() {
+  const insets = useSafeAreaInsets();
   const [auth, setAuth] = useState(null);
   const [cart, setCart] = useState([]);
   const [stack, setStack] = useState([{ name: 'home' }]);
@@ -37,6 +45,7 @@ export default function App() {
   const ready = useRef(false);
   const [loaded, setLoaded] = useState(false); // saved login read from the phone
   const [welcome, setWelcome] = useState(true); // sign-up popup, once per app open
+  const [intro, setIntro] = useState(null); // first-launch onboarding: null = still reading the flag
 
   const nav = {
     go: (name, params = {}) => setStack((s) => [...s, { name, params }]),
@@ -56,6 +65,7 @@ export default function App() {
   }, [stack]);
 
   useEffect(() => {
+    SecureStore.getItemAsync('seen_intro').then((v) => setIntro(!v)).catch(() => setIntro(false));
     SecureStore.getItemAsync('auth').then((v) => v && setAuth(JSON.parse(v))).finally(() => setLoaded(true));
     SecureStore.getItemAsync('cart').then((v) => { if (v) setCart(JSON.parse(v)); ready.current = true; });
   }, []);
@@ -65,6 +75,7 @@ export default function App() {
     saveAuth(r);
     if (r.user.must_reset_password) nav.reset('home', 'profile');
     else if (then === 'cart') nav.reset('home', 'cart');
+    else if (then === 'sell') nav.reset('home', 'sell'); // signed up wanting a store: show how to open one
     else nav.reset('home');
   };
   const onUser = (user) => saveAuth({ ...auth, user });
@@ -105,30 +116,48 @@ export default function App() {
     return () => sub.remove();
   }, []);
 
+  const finishIntro = (kind) => {
+    SecureStore.setItemAsync('seen_intro', '1');
+    setIntro(false); setWelcome(false);
+    if (kind === 'login') nav.go('auth', { mode: 'login' });
+  };
+  if (intro === null) return <View style={{ flex: 1, backgroundColor: '#fff' }} />;
+  if (intro && !auth) return <Onboarding onDone={finishIntro} />;
+
   const Screen = SCREENS[cur.name];
   const isTab = TABS.some(([k]) => k === cur.name);
   const count = cart.reduce((t, i) => t + i.qty, 0);
 
   return (
     <View style={{ flex: 1 }}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
       <View style={{ flex: 1 }}>
-        <Screen nav={nav} auth={auth} params={cur.params || {}} cart={cart} cartApi={cartApi} onAuth={onAuth} onUser={onUser} onLogout={onLogout} />
+        <TabCtx.Provider value={isTab}><Screen nav={nav} auth={auth} params={cur.params || {}} cart={cart} cartApi={cartApi} onAuth={onAuth} onUser={onUser} onLogout={onLogout} /></TabCtx.Provider>
       </View>
       <WelcomeSheet
         visible={loaded && !auth && welcome && cur.name === 'home'}
         onClose={() => setWelcome(false)}
-        onCreate={(prefill) => { setWelcome(false); nav.go('auth', { mode: 'register', prefill }); }}
         onSignIn={() => { setWelcome(false); nav.go('auth', { mode: 'login' }); }}
-        onSocial={(r) => { setWelcome(false); if (r.two_factor) nav.go('auth', { mode: 'login', challenge: r.challenge }); else onAuth(r); }}
+        onSocial={(r, then) => { setWelcome(false); if (r.two_factor) nav.go('auth', { mode: 'login', challenge: r.challenge }); else onAuth(r, then); }}
       />
       {isTab ? (
-        <View style={{ flexDirection: 'row', backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#e8dccb', paddingBottom: 14, paddingTop: 8 }}>
-          {TABS.map(([k, label]) => (
-            <Pressable key={k} onPress={() => nav.reset(k)} style={{ flex: 1, alignItems: 'center' }}>
-              <Text style={{ color: cur.name === k ? GOLD : INK, fontWeight: cur.name === k ? '800' : '500' }}>{label}{k === 'cart' && count ? ` (${count})` : ''}</Text>
-            </Pressable>
-          ))}
+        <View style={{ flexDirection: 'row', backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#E5E7EB', paddingBottom: insets.bottom + 6, paddingTop: 8 }}>
+          {TABS.map(([k, label, icon]) => {
+            const on = cur.name === k;
+            return (
+              <Pressable key={k} onPress={() => nav.reset(k)} style={{ flex: 1, alignItems: 'center' }}>
+                <View>
+                  <Ionicons name={on ? icon : `${icon}-outline`} size={24} color={on ? GOLD : MUTED} />
+                  {k === 'cart' && count ? (
+                    <View style={{ position: 'absolute', top: -4, right: -10, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: GOLD, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
+                      <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{count}</Text>
+                    </View>
+                  ) : null}
+                </View>
+                <Text style={{ color: on ? GOLD : MUTED, fontWeight: on ? '800' : '500', fontSize: 11, marginTop: 2 }}>{label}</Text>
+              </Pressable>
+            );
+          })}
         </View>
       ) : null}
     </View>

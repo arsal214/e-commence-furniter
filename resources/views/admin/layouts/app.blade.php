@@ -52,6 +52,7 @@
                 ['admin.welcome-offer.index', ['admin.welcome-offer*'], 'ticket-percent-outline', 'Welcome offer', 0, 'orange'],
                 ['admin.bundles.index', ['admin.bundles*'], 'gift-outline', 'Bundles', 0, 'orange'],
                 ['admin.sliders.index', ['admin.sliders.*'], 'image-multiple-outline', 'Sliders', 0, 'orange'],
+                ['admin.mobile-banners.index', ['admin.mobile-banners.*'], 'cellphone', 'Mobile banners', 0, 'orange'],
                 ['admin.email-templates.index', ['admin.email-templates.*'], 'file-document-edit-outline', 'Email templates', 0, 'orange'],
                 ['admin.email-logs.index', ['admin.email-logs.*'], 'email-outline', 'Email logs', $safe(fn () => \App\Models\EmailLog::where('status', 'failed')->count()), 'red'],
             ],

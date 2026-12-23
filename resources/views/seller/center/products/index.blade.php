@@ -46,7 +46,7 @@
     @endphp
     <div style="display:flex;gap:14px;padding:14px 18px;border-bottom:1px solid #F3F4F6;align-items:center;flex-wrap:wrap">
       <input type="checkbox" name="ids[]" value="{{ $p->id }}" form="bulk" data-bulk aria-label="Select {{ $p->name }}" style="width:18px;height:18px">
-      <a href="{{ route('seller.products.edit', $p) }}" class="sc-thumb" style="width:56px;height:56px;border-radius:12px;background:#F6EBDD;flex:none;overflow:hidden">@if($p->image)<img src="{{ \App\Models\Product::imageUrl($p->image) }}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">@endif</a>
+      <a href="{{ route('seller.products.edit', $p) }}" class="sc-thumb" style="width:56px;height:56px;border-radius:12px;background:#F3F4F6;flex:none;overflow:hidden">@if($p->image)<img src="{{ \App\Models\Product::imageUrl($p->image) }}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">@endif</a>
       <span style="flex:1 1 220px;display:flex;flex-direction:column;gap:2px;min-width:0">
         <b style="font-size:14px">{{ $p->name }}</b>
         <span style="font-size:12px;color:#6B7280">{{ $p->sku ?: 'No SKU' }} · {{ $p->variants_count ? $p->variants_count . ' ' . \Illuminate\Support\Str::plural('option', $p->variants_count) : 'No options' }}</span>

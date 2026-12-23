@@ -121,7 +121,7 @@
 
             <div class="pt-3 flex items-center gap-3 border-t border-gray-100">
                 <button type="submit"
-                        class="px-6 py-2.5 bg-[#EA580C] text-white text-sm font-semibold rounded-lg hover:bg-[#a8845a] transition-colors">
+                        class="px-6 py-2.5 bg-[#EA580C] text-white text-sm font-semibold rounded-lg hover:bg-[#C2410C] transition-colors">
                     Save Changes
                 </button>
                 <a href="{{ url('/') }}" target="_blank"

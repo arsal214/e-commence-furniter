@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\SellerMobileController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
+    Route::get('banners', [MobileController::class, 'banners']);
     Route::get('categories', [MobileController::class, 'categories']);
     Route::get('products', [MobileController::class, 'products']);
     Route::get('products/{slug}', [MobileController::class, 'product']);

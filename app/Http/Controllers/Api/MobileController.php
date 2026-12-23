@@ -25,22 +25,98 @@ class MobileController extends Controller
 {
     private const TOKEN_DAYS = 30;
 
+    public function banners()
+    {
+        return \App\Models\MobileBanner::active()->get()->map(fn ($b) => [
+            'id' => $b->id, 'title' => $b->title, 'subtitle' => $b->subtitle, 'button_text' => $b->button_text,
+            'target_type' => $b->target_type, 'target' => $b->target, 'image' => \Illuminate\Support\Facades\Storage::url($b->image),
+        ]);
+    }
+
     public function categories()
     {
-        return Category::where('is_active', true)->whereNull('parent_id')->orderBy('name')->get(['id', 'name', 'slug']);
+        // A category's own photo (Admin > Categories) wins; otherwise the newest product photo from it or its sub-categories.
+        $fallback = Cache::remember('mobile.category-photos', 600, function () {
+            $parent = Category::pluck('parent_id', 'id');
+            $newest = Product::visible()->where('products.image', '!=', '')->selectRaw('products.category_id, MAX(products.id) as pid')->groupBy('products.category_id')->pluck('pid', 'category_id');
+            $paths = Product::whereIn('id', $newest->values())->pluck('image', 'id');
+            $best = []; // top-level category id => [product id, photo]
+            foreach ($newest as $cat => $pid) {
+                $top = $cat;
+                while ($parent[$top] ?? null) {
+                    $top = $parent[$top];
+                }
+                if (isset($paths[$pid]) && $pid > ($best[$top][0] ?? 0)) {
+                    $best[$top] = [$pid, Product::imageUrl($paths[$pid])];
+                }
+            }
+
+            return array_map(fn ($b) => $b[1], $best);
+        });
+
+        return Category::where('is_active', true)->whereNull('parent_id')->orderBy('name')->get(['id', 'name', 'slug', 'image'])
+            ->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'slug' => $c->slug,
+                // 'assets/...' images live in public/, the rest in storage.
+                'image' => $c->image ? (str_starts_with($c->image, 'assets/') ? '/'.$c->image : Storage::url($c->image)) : ($fallback[$c->id] ?? null)])
+            ->sortBy(fn ($c) => $c['image'] ? 0 : 1)->values(); // tiles with a photo first
     }
 
     public function products(Request $request)
     {
-        $q = Product::visible()->with(['category:id,name', 'variants'])->latest('id');
+        $q = Product::visible()->with(['category:id,name', 'variants']);
         if ($c = $request->query('category')) {
             $q->whereHas('category', fn ($x) => $x->where('slug', $c)->orWhereHas('parent', fn ($p) => $p->where('slug', $c)));
         }
         if ($s = $request->query('q')) {
-            $q->where('name', 'like', '%' . addcslashes($s, '%_') . '%');
+            $q->where('name', 'like', '%' . addcslashes($s, '%_') . '%')->latest('id'); // a search keeps newest first
+        } else {
+            $this->personalise($q, $request); // the browse feed: shuffled, with what this shopper likes pushed up
         }
 
         return $q->paginate(20)->through(fn ($p) => $this->card($p));
+    }
+
+    /**
+     * Orders the browse feed. Each product scores points for matching the shopper's interest, plus a random 0-4
+     * that depends on `seed` (so pages of one feed stay consistent, and a new seed reshuffles it).
+     * Interest: categories of past orders (3) and wishlist (2) for a signed-in user, and what the app sends from
+     * the phone: `viewed` product slugs (2), tapped `cats` slugs (2), recent search `terms` (3 on a name match).
+     * shortcut: matches the exact category only (not its siblings), widen to the parent if feeds look too narrow.
+     */
+    private function personalise($q, Request $request): void
+    {
+        $list = fn (string $k, int $max) => collect(explode(',', (string) $request->query($k)))->map('trim')->filter()->take($max)->values();
+        $weights = []; // category id => points
+        $add = function ($ids, int $w) use (&$weights) {
+            foreach ($ids as $id) {
+                $weights[$id] = min(6, ($weights[$id] ?? 0) + $w);
+            }
+        };
+
+        $add(Category::whereIn('slug', $list('cats', 8))->pluck('id'), 2);
+        $add(Product::whereIn('slug', $list('viewed', 20))->pluck('category_id'), 2);
+        if ($user = auth('sanctum')->user()) {
+            $bought = \App\Models\OrderItem::whereHas('order', fn ($o) => $o->where('user_id', $user->id))->latest('id')->limit(30)->pluck('product_id');
+            $add(Product::whereIn('id', $bought)->pluck('category_id'), 3);
+            $add(Product::whereIn('id', Wishlist::where('user_id', $user->id)->pluck('product_id'))->pluck('category_id'), 2);
+        }
+        arsort($weights);
+
+        $score = '0'; $bind = [];
+        if ($weights) {
+            $when = '';
+            foreach (array_slice($weights, 0, 12, true) as $id => $w) {
+                $when .= ' WHEN ' . (int) $id . ' THEN ' . (int) $w;
+            }
+            $score .= " + CASE products.category_id{$when} ELSE 0 END";
+        }
+        foreach ($list('terms', 4)->filter(fn ($t) => mb_strlen($t) >= 3) as $t) {
+            $score .= ' + CASE WHEN products.name LIKE ? THEN 3 ELSE 0 END';
+            $bind[] = '%' . addcslashes($t, '%_') . '%';
+        }
+        $seed = (int) $request->query('seed', 0);
+        $noise = '((products.id * 2654435761 + ' . $seed . ' * 40503) % 1000) / 250.0';
+        $q->orderByRaw("({$score}) + ({$noise}) DESC", $bind)->orderByDesc('products.id');
     }
 
     public function product(string $slug)
@@ -78,9 +154,13 @@ class MobileController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8'],
+            'terms' => ['accepted'],
+            'sell' => ['sometimes', 'boolean'],
         ]);
-        // Buyers only: a store is opened through the website's seller sign-up, which creates its own account.
-        $user = User::forceCreate(['name' => $d['name'], 'email' => $d['email'], 'password' => Hash::make($d['password']), 'role' => 'customer']);
+        // Always a buyer account: a store (ID, business and bank checks) is opened through the website's seller sign-up.
+        // `sell` only records that they want one, so the app can send them there next.
+        $user = User::forceCreate(['name' => $d['name'], 'email' => $d['email'], 'password' => Hash::make($d['password']), 'role' => 'customer',
+            'terms_accepted_at' => now(), 'signup_intent' => ($d['sell'] ?? false) ? 'seller' : 'buyer']);
 
         return $this->session($user, 'buyer');
     }

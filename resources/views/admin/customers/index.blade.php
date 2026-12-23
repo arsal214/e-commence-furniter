@@ -72,7 +72,7 @@
         </select>
     </div>
     @endif
-    <button type="submit" class="px-4 py-2 bg-[#EA580C] text-white text-sm font-medium rounded-lg hover:bg-[#a8845a] transition-colors">Filter</button>
+    <button type="submit" class="px-4 py-2 bg-[#EA580C] text-white text-sm font-medium rounded-lg hover:bg-[#C2410C] transition-colors">Filter</button>
     @if(request()->hasAny(['q','filter','sort']))
         <a href="{{ route('admin.customers.index', ['tab' => $tab]) }}" class="px-4 py-2 text-sm text-gray-500 hover:text-gray-700">Reset</a>
     @endif
@@ -132,7 +132,7 @@
                         <span class="text-xs text-gray-400">Opted out</span>
                     @else
                         <a href="{{ route('admin.campaigns.compose', ['user' => $customer->id]) }}"
-                           class="inline-flex items-center gap-1 px-3 py-1.5 bg-[#EA580C] text-white text-xs font-medium rounded-lg hover:bg-[#a8845a] transition-colors">
+                           class="inline-flex items-center gap-1 px-3 py-1.5 bg-[#EA580C] text-white text-xs font-medium rounded-lg hover:bg-[#C2410C] transition-colors">
                             <i class="mdi mdi-email-fast-outline"></i> Send Offer
                         </a>
                     @endif
@@ -174,7 +174,7 @@
                         <span class="text-xs text-gray-400">Opted out</span>
                     @else
                         <a href="{{ route('admin.campaigns.compose', ['subscriber' => $subscriber->id]) }}"
-                           class="inline-flex items-center gap-1 px-3 py-1.5 bg-[#EA580C] text-white text-xs font-medium rounded-lg hover:bg-[#a8845a] transition-colors">
+                           class="inline-flex items-center gap-1 px-3 py-1.5 bg-[#EA580C] text-white text-xs font-medium rounded-lg hover:bg-[#C2410C] transition-colors">
                             <i class="mdi mdi-email-fast-outline"></i> Send Offer
                         </a>
                     @endif

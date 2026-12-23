@@ -287,6 +287,7 @@ Route::prefix('admin')->middleware(['auth', 'admin'])->group(function () {
     Route::delete('orders/{order}/delivery-proofs/{proof}', [Admin\OrderController::class, 'destroyDeliveryProof'])->name('admin.orders.delivery-proofs.destroy');
     Route::resource('reviews',    Admin\ReviewController::class)->names('admin.reviews')->except(['show']);
     Route::resource('sliders',    Admin\SliderController::class)->names('admin.sliders')->except(['show']);
+    Route::resource('mobile-banners', Admin\MobileBannerController::class)->names('admin.mobile-banners')->except(['show']);
     Route::get('email-logs',     [Admin\EmailLogController::class, 'index'])->name('admin.email-logs.index');
 
     // Marketplace approvals: seller applications and listing moderation.

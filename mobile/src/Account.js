@@ -1,6 +1,7 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, SafeAreaView, ScrollView, Text, TextInput, View } from 'react-native';
-import { Back, BG, Btn, Err, GOLD, INK, MUTED, PRIVACY_URL, TERMS_URL, Title, GOOGLE_WEB_CLIENT_ID, WEB, call, inputStyle, socialLogin } from './common';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { SafeAreaView, Back, BG, Btn, CheckRow, Err, GOLD, INK, MUTED, NAVY, PRIVACY_URL, TERMS_URL, Title, GOOGLE_WEB_CLIENT_ID, WEB, call, inputStyle, socialLogin } from './common';
 import { GuestPrompt } from './Shop';
 
 const Screen = ({ children }) => <SafeAreaView style={{ flex: 1, backgroundColor: BG, padding: 16 }}>{children}</SafeAreaView>;
@@ -8,16 +9,26 @@ const Screen = ({ children }) => <SafeAreaView style={{ flex: 1, backgroundColor
 /** "Continue with Apple / Google". Needs a development build; Apple only exists on iPhone. */
 function SocialButtons({ onDone }) {
   const [err, setErr] = useState('');
+  const apple = Platform.OS === 'ios';
+  if (!apple && !GOOGLE_WEB_CLIENT_ID) return null;
   const go = async (kind) => {
     setErr('');
     try { const r = await socialLogin(kind); if (r) onDone(r); } catch (e) { setErr(e.message.includes('native') || e.message.includes('require') ? 'This sign-in needs the installed app, not Expo Go.' : e.message); }
   };
-  const row = { borderWidth: 1, borderColor: '#d9c8ae', backgroundColor: '#fff', borderRadius: 24, padding: 13, alignItems: 'center', marginTop: 10 };
+  const btn = (bg, fg, icon, label, kind) => (
+    <Pressable onPress={() => go(kind)} style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.85 : 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, borderRadius: 12, backgroundColor: bg, borderWidth: 1, borderColor: bg === '#fff' ? '#E5E7EB' : bg })}>
+      <Ionicons name={icon} size={20} color={fg} /><Text style={{ color: fg, fontWeight: '700' }}>{label}</Text>
+    </Pressable>
+  );
   return (
-    <View style={{ marginTop: 8 }}>
-      <Text style={{ color: MUTED, textAlign: 'center', marginTop: 8 }}>or</Text>
-      {Platform.OS === 'ios' ? <Pressable onPress={() => go('apple')} style={[row, { backgroundColor: '#000' }]}><Text style={{ color: '#fff', fontWeight: '700' }}>Continue with Apple</Text></Pressable> : null}
-      {GOOGLE_WEB_CLIENT_ID ? <Pressable onPress={() => go('google')} style={row}><Text style={{ color: INK, fontWeight: '700' }}>Continue with Google</Text></Pressable> : null}
+    <View style={{ marginTop: 18 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flex: 1, height: 1, backgroundColor: '#E5E7EB' }} /><Text style={{ color: MUTED, fontSize: 12 }}>or continue with</Text><View style={{ flex: 1, height: 1, backgroundColor: '#E5E7EB' }} />
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+        {apple ? btn('#000', '#fff', 'logo-apple', 'Apple', 'apple') : null}
+        {GOOGLE_WEB_CLIENT_ID ? btn('#fff', INK, 'logo-google', 'Google', 'google') : null}
+      </View>
       <Err>{err}</Err>
     </View>
   );
@@ -27,6 +38,8 @@ export function Auth({ nav, params, onAuth }) {
   const [mode, setMode] = useState(params.mode || 'login');
   const [step, setStep] = useState(params.challenge ? '2fa' : 'form'); // form | 2fa | forgot
   const [f, setF] = useState({ name: params.prefill?.name || '', email: params.prefill?.email || '', password: '' });
+  const [agree, setAgree] = useState(!!params.prefill?.agree); // Terms + Privacy ticked (required to register)
+  const [sell, setSell] = useState(!!params.prefill?.sell);   // also wants to open a store
   const [code, setCode] = useState('');
   const [challenge, setChallenge] = useState(params.challenge || null);
   const [msg, setMsg] = useState('');
@@ -49,9 +62,10 @@ export function Auth({ nav, params, onAuth }) {
 
   const run = async (fn) => { setErr(''); setMsg(''); try { await fn(); } catch (e) { setErr(e.message); } };
   const submit = () => run(async () => {
-    const r = await call(mode === 'login' ? '/login' : '/register', { method: 'POST', body: f });
+    if (mode === 'register' && !agree) throw new Error('Please accept the Terms and Privacy Policy to continue.');
+    const r = await call(mode === 'login' ? '/login' : '/register', { method: 'POST', body: mode === 'login' ? { email: f.email, password: f.password } : { ...f, terms: true, sell } });
     if (r.two_factor) { setChallenge(r.challenge); return setStep('2fa'); }
-    onAuth(r, params.then);
+    onAuth(r, mode === 'register' && sell ? 'sell' : params.then);
   });
   const verify = () => run(async () => onAuth(await call('/login/two-factor', { method: 'POST', body: { challenge, code } }), params.then));
   const forgot = () => run(async () => setMsg((await call('/forgot-password', { method: 'POST', body: { email: f.email } })).message));
@@ -91,9 +105,12 @@ export function Auth({ nav, params, onAuth }) {
       <Err>{err}</Err>
       <Btn label={mode === 'login' ? 'Sign in' : 'Sign up'} onPress={submit} />
       {mode === 'register' ? (
-        <Text style={{ color: MUTED, fontSize: 12, textAlign: 'center', marginTop: 10 }}>
-          By signing up you agree to our <Text style={{ color: GOLD }} onPress={() => Linking.openURL(TERMS_URL)}>Terms & Conditions</Text> and <Text style={{ color: GOLD }} onPress={() => Linking.openURL(PRIVACY_URL)}>Privacy Policy</Text>.
-        </Text>
+        <>
+          <CheckRow on={agree} onPress={() => setAgree(!agree)}>
+            I agree to the <Text style={{ color: GOLD, fontWeight: '700' }} onPress={() => Linking.openURL(TERMS_URL)}>Terms</Text> and <Text style={{ color: GOLD, fontWeight: '700' }} onPress={() => Linking.openURL(PRIVACY_URL)}>Privacy Policy</Text>
+          </CheckRow>
+          <CheckRow on={sell} onPress={() => setSell(!sell)} hint="You'll finish store verification (ID and bank details) on our website next.">I also want to sell on Peyton Ghalib</CheckRow>
+        </>
       ) : null}
       <SocialButtons onDone={(r) => (r.two_factor ? (setChallenge(r.challenge), setStep('2fa')) : onAuth(r, params.then))} />
       {mode === 'login' ? <Pressable onPress={() => setStep('forgot')}><Text style={{ color: GOLD, textAlign: 'center', marginTop: 14 }}>Forgot password?</Text></Pressable> : null}
@@ -158,7 +175,7 @@ export function Profile({ nav, auth, onUser, onLogout }) {
       <ScrollView contentContainerStyle={{ padding: 16 }}>
         <Back onPress={nav.back} />
         <Title>Profile & security</Title>
-        {auth.user.must_reset_password ? <Text style={{ color: '#b36b00', marginBottom: 8 }}>Your account was created with a temporary password. Please choose your own below.</Text> : null}
+        {auth.user.must_reset_password ? <Text style={{ color: '#C2410C', marginBottom: 8 }}>Your account was created with a temporary password. Please choose your own below.</Text> : null}
         <Text style={{ color: MUTED }}>{auth.user.email}</Text>
         {box(name, setName, 'Full name', { autoCapitalize: 'words' })}
         <Btn label="Save name" solid={false} onPress={saveName} />
@@ -300,29 +317,73 @@ export function Addresses({ nav, auth }) {
   );
 }
 
-/** Pops up over Home for signed-out visitors, like eBay's "Create an account" sheet. */
-export function WelcomeSheet({ visible, onClose, onCreate, onSignIn, onSocial }) {
+const SheetField = ({ icon, style, right, ...props }) => (
+  <View style={[{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F9FAFB', borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 12, paddingHorizontal: 12, marginTop: 12 }, style]}>
+    <Ionicons name={icon} size={19} color="#9CA3AF" />
+    <TextInput placeholderTextColor="#9CA3AF" {...props} style={{ flex: 1, paddingVertical: 14, paddingLeft: 10, fontSize: 16, color: INK }} />
+    {right}
+  </View>
+);
+
+/** Pops up over Home for signed-out visitors: soft peach header with perks, white form below. */
+export function WelcomeSheet({ visible, onClose, onSignIn, onSocial }) {
   const [email, setEmail] = useState('');
   const [first, setFirst] = useState('');
   const [last, setLast] = useState('');
-  const ok = /\S+@\S+\.\S+/.test(email) && first.trim() && last.trim();
+  const [pw, setPw] = useState('');
+  const [showPw, setShowPw] = useState(false);
+  const [agree, setAgree] = useState(false);
+  const [sell, setSell] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const ok = /\S+@\S+\.\S+/.test(email) && first.trim() && last.trim() && pw.length >= 8 && agree;
+  // Creates the buyer account right here; `sell` only records that they want a store (see Sell tab).
+  const create = async () => {
+    setBusy(true); setErr('');
+    try {
+      const r = await call('/register', { method: 'POST', body: { name: `${first.trim()} ${last.trim()}`, email: email.trim(), password: pw, terms: true, sell } });
+      onSocial(r, sell ? 'sell' : undefined);
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' }}>
-        <View style={{ backgroundColor: BG, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32 }}>
-          <Pressable onPress={onClose} accessibilityLabel="Close" style={{ alignSelf: 'flex-start', width: 36, height: 36, borderRadius: 18, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontSize: 18, color: INK }}>X</Text>
-          </Pressable>
-          <Text style={{ fontSize: 22, fontWeight: '800', color: INK, marginTop: 12 }}>Create an account</Text>
-          <Text style={{ color: MUTED, marginTop: 4 }}>Let's get started! Save items, track orders and check out faster.</Text>
-          <TextInput placeholder="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" style={inputStyle} />
-          <TextInput placeholder="First name" value={first} onChangeText={setFirst} autoCapitalize="words" style={inputStyle} />
-          <TextInput placeholder="Last name" value={last} onChangeText={setLast} autoCapitalize="words" style={inputStyle} />
-          <View style={{ opacity: ok ? 1 : 0.4 }} pointerEvents={ok ? 'auto' : 'none'}>
-            <Btn label="Continue with email" onPress={() => onCreate({ email: email.trim(), name: `${first.trim()} ${last.trim()}` })} />
-          </View>
-          <SocialButtons onDone={onSocial} />
-          <Pressable onPress={onSignIn}><Text style={{ color: GOLD, textAlign: 'center', marginTop: 16, fontWeight: '700' }}>Already have an account? Sign in</Text></Pressable>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, backgroundColor: 'rgba(17,24,39,0.45)' }}>
+        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" />
+        <View style={{ maxHeight: '94%', backgroundColor: '#fff', borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden', width: '100%', maxWidth: 560, alignSelf: 'center' }}>
+          <ScrollView bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            <View style={{ backgroundColor: '#FFF1E8', padding: 24, paddingBottom: 34, overflow: 'hidden' }}>
+              <View style={{ position: 'absolute', top: -40, right: -30, width: 150, height: 150, borderRadius: 75, backgroundColor: GOLD, opacity: 0.14 }} />
+              <View style={{ position: 'absolute', top: 60, right: 50, width: 56, height: 56, borderRadius: 28, backgroundColor: GOLD, opacity: 0.1 }} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: GOLD, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '800' }}>PG</Text></View>
+                  <Text style={{ color: INK, fontWeight: '800', fontSize: 16 }}>Peyton Ghalib</Text>
+                </View>
+                <Pressable onPress={onClose} accessibilityLabel="Close" hitSlop={8} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', elevation: 2 }}>
+                  <Ionicons name="close" size={22} color={INK} />
+                </Pressable>
+              </View>
+              <Text style={{ color: INK, fontSize: 28, fontWeight: '900', marginTop: 20 }}>Create your account</Text>
+            </View>
+            <View style={{ backgroundColor: '#fff', marginTop: -20, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 28 }}>
+              <SheetField icon="mail-outline" placeholder="Email address" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <SheetField style={{ flex: 1 }} icon="person-outline" placeholder="First name" value={first} onChangeText={setFirst} autoCapitalize="words" />
+                <SheetField style={{ flex: 1 }} icon="person-outline" placeholder="Last name" value={last} onChangeText={setLast} autoCapitalize="words" />
+              </View>
+              <SheetField icon="lock-closed-outline" placeholder="Password (min 8 characters)" value={pw} onChangeText={setPw} secureTextEntry={!showPw} autoCapitalize="none" right={<Pressable onPress={() => setShowPw(!showPw)} hitSlop={10}><Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={20} color="#9CA3AF" /></Pressable>} />
+              <CheckRow on={agree} onPress={() => setAgree(!agree)}>
+                I agree to the <Text style={{ color: GOLD, fontWeight: '700' }} onPress={() => Linking.openURL(TERMS_URL)}>Terms</Text> and <Text style={{ color: GOLD, fontWeight: '700' }} onPress={() => Linking.openURL(PRIVACY_URL)}>Privacy Policy</Text>
+              </CheckRow>
+              <CheckRow on={sell} onPress={() => setSell(!sell)} hint="You'll finish store verification (ID and bank details) on our website next.">I also want to sell on Peyton Ghalib</CheckRow>
+              <Err>{err}</Err>
+              <View style={{ marginTop: 8 }}>
+                <Btn label={busy ? 'Creating account...' : 'Create account'} disabled={!ok || busy} onPress={create} />
+              </View>
+              <SocialButtons onDone={onSocial} />
+              <Pressable onPress={onSignIn} hitSlop={8}><Text style={{ color: MUTED, textAlign: 'center', marginTop: 16 }}>Already have an account? <Text style={{ color: GOLD, fontWeight: '800' }}>Sign in</Text></Text></Pressable>
+            </View>
+          </ScrollView>
         </View>
       </KeyboardAvoidingView>
     </Modal>

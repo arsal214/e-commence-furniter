@@ -101,7 +101,7 @@
                        class="w-24 text-sm border border-gray-200 rounded-lg px-3 py-2 outline-none focus:border-[#EA580C]">
                 <p class="text-xs text-gray-400 mt-1">Lower numbers appear first.</p>
             </div>
-            <button type="submit" class="w-full px-4 py-3 bg-[#EA580C] text-white text-sm font-semibold rounded-lg hover:bg-[#a8845a] transition-colors">
+            <button type="submit" class="w-full px-4 py-3 bg-[#EA580C] text-white text-sm font-semibold rounded-lg hover:bg-[#C2410C] transition-colors">
                 {{ $template ? 'Save changes' : 'Create template' }}
             </button>
             <a href="{{ route('admin.email-templates.index') }}" class="block text-center text-sm text-gray-500 hover:text-gray-700">Cancel</a>

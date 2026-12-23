@@ -77,7 +77,7 @@
                         <input type="text" name="eyebrow" id="eyebrow" value="{{ old('eyebrow') }}" maxlength="60"
                                placeholder="Limited Time Offer"
                                class="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 outline-none focus:border-[#EA580C]">
-                        <p class="text-xs text-gray-400 mt-1">Small gold line above the headline.</p>
+                        <p class="text-xs text-gray-400 mt-1">Small line above the headline.</p>
                     </div>
                     <div class="sm:col-span-2">
                         <label for="heading" class="block text-sm font-medium text-gray-700 mb-1">Headline</label>
@@ -207,7 +207,7 @@
 
             <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 space-y-3">
                 <button type="submit" id="sendBtn"
-                        class="w-full px-4 py-3 bg-[#EA580C] text-white text-sm font-semibold rounded-lg hover:bg-[#a8845a] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        class="w-full px-4 py-3 bg-[#EA580C] text-white text-sm font-semibold rounded-lg hover:bg-[#C2410C] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                         {{ $optedOut ? 'disabled' : '' }}>
                     <i class="mdi mdi-send mr-1"></i> Send to {{ $name ?: $email }}
                 </button>

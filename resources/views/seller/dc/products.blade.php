@@ -12,7 +12,7 @@
           <div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:18px;overflow:hidden">
             <?php foreach($rows ?? [] as $__k => $p): ?>
               <div style="display:flex;gap:14px;padding:14px 18px;border-bottom:1px solid #F3F4F6;align-items:center;flex-wrap:wrap">
-                <span style="width:56px;height:56px;border-radius:12px;background:#F6EBDD;flex:none"></span>
+                <span style="width:56px;height:56px;border-radius:12px;background:#F3F4F6;flex:none"></span>
                 <span style="flex:1 1 220px;display:flex;flex-direction:column;gap:2px;min-width:0"><b style="font-size:14px">{{ $p['name'] ?? '' }}</b><span style="font-size:12px;color:#6B7280">{{ $p['sku'] ?? '' }} · {{ $p['variants'] ?? '' }}</span><?php if(!empty($p['hasReason'])): ?><span style="font-size:12px;color:#B91C1C;font-weight:600">{{ $p['reason'] ?? '' }}</span><?php endif; ?></span>
                 <span style="flex:0 0 100px;font-size:14px;font-weight:700">{{ $p['price'] ?? '' }}</span>
                 <span style="flex:0 0 110px;font-size:13px;font-weight:600;color:{{ $p['stockColor'] ?? '' }}">{{ $p['stock'] ?? '' }}</span>
