@@ -77,6 +77,40 @@ class MobileApiTest extends TestCase
         $this->assertEquals(6.0, (float) $o->items->first()->coupon_discount);
     }
 
+    public function test_pay_endpoint_guards(): void
+    {
+        $buyer = User::factory()->create();
+        $mk = fn ($uid, $tr, $paid) => Order::create($this->address() + ['user_id' => $uid, 'email' => 'a@b.co', 'payment_method' => 'stripe', 'payment_status' => $paid ? 'paid' : 'pending', 'shipping' => 'free', 'subtotal' => 20, 'total' => 20, 'status' => 'pending', 'tracking_number' => $tr]);
+        $mk($buyer->id, 'FRN-PAID', true);
+        $mk(User::factory()->create()->id, 'FRN-OTHER', false);
+
+        Sanctum::actingAs($buyer);
+        $this->postJson('/api/v1/orders/FRN-PAID/pay')->assertStatus(422);
+        $this->postJson('/api/v1/orders/FRN-OTHER/pay')->assertNotFound();
+    }
+
+    public function test_google_and_apple_sign_in(): void
+    {
+        config(['services.google.client_id' => 'web-id']);
+        \Illuminate\Support\Facades\Http::fake(['oauth2.googleapis.com/*' => \Illuminate\Support\Facades\Http::sequence()
+            ->push(['aud' => 'web-id', 'sub' => 'g1', 'email' => 'g@x.co', 'email_verified' => 'true', 'name' => 'Gee'])
+            ->push(['aud' => 'someone-elses', 'sub' => 'g1', 'email' => 'g@x.co', 'email_verified' => 'true'])]);
+        $this->postJson('/api/v1/auth/google', ['id_token' => 't'])->assertOk()->assertJsonPath('user.email', 'g@x.co');
+        $this->assertSame('g1', User::where('email', 'g@x.co')->value('google_id'));
+        $this->postJson('/api/v1/auth/google', ['id_token' => 't'])->assertStatus(422);
+
+        $cnf = is_file(dirname(PHP_BINARY) . '/extras/ssl/openssl.cnf') ? ['config' => dirname(PHP_BINARY) . '/extras/ssl/openssl.cnf'] : [];
+        $key = openssl_pkey_new(['private_key_bits' => 2048] + $cnf);
+        $key || $this->markTestSkipped('openssl cannot make a key here; the Google half passed');
+        $d = openssl_pkey_get_details($key);
+        $b64 = fn ($v) => rtrim(strtr(base64_encode($v), '+/', '-_'), '=');
+        \Illuminate\Support\Facades\Http::fake(['appleid.apple.com/*' => \Illuminate\Support\Facades\Http::response(['keys' => [['kty' => 'RSA', 'kid' => 'k1', 'alg' => 'RS256', 'use' => 'sig', 'n' => $b64($d['rsa']['n']), 'e' => $b64($d['rsa']['e'])]]])]);
+        $jwt = fn ($aud) => \Firebase\JWT\JWT::encode(['iss' => 'https://appleid.apple.com', 'aud' => $aud, 'sub' => 'a1', 'email' => 'a@x.co', 'email_verified' => 'true', 'exp' => time() + 600], $key, 'RS256', 'k1');
+        $this->postJson('/api/v1/auth/apple', ['identity_token' => $jwt('com.evil.app')])->assertStatus(422);
+        $this->postJson('/api/v1/auth/apple', ['identity_token' => $jwt('com.peytonghalib.app'), 'name' => 'Ay Pple'])->assertOk()->assertJsonPath('user.name', 'Ay Pple');
+        $this->assertSame('a1', User::where('email', 'a@x.co')->value('apple_id'));
+    }
+
     public function test_seller_ships_only_own_paid_parcel(): void
     {
         $seller = $this->seller();

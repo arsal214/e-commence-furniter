@@ -13,6 +13,8 @@ Route::prefix('v1')->group(function () {
     Route::post('register', [MobileController::class, 'register'])->middleware('throttle:10,1');
     Route::post('login', [MobileController::class, 'login'])->middleware('throttle:10,1');
     Route::post('login/two-factor', [MobileController::class, 'twoFactor'])->middleware('throttle:10,1');
+    Route::post('auth/google', [MobileController::class, 'google'])->middleware('throttle:10,1');
+    Route::post('auth/apple', [MobileController::class, 'apple'])->middleware('throttle:10,1');
     Route::post('forgot-password', [AccountApiController::class, 'forgot'])->middleware('throttle:5,1');
 
     Route::middleware(['auth:sanctum', 'not-banned'])->group(function () {
@@ -26,6 +28,7 @@ Route::prefix('v1')->group(function () {
         Route::post('orders', [MobileController::class, 'order'])->middleware('throttle:20,1');
         Route::get('orders', [MobileController::class, 'orders']);
         Route::get('orders/{tracking}', [MobileController::class, 'orderShow']);
+        Route::post('orders/{tracking}/pay', [MobileController::class, 'pay'])->middleware('throttle:20,1');
         Route::post('coupon', [MobileController::class, 'couponQuote'])->middleware('throttle:30,1');
 
         Route::get('wishlist', [MobileController::class, 'wishlist']);

@@ -40,10 +40,13 @@ return [
     ],
 
     // Sellers link their eBay / Amazon accounts (Seller Center › Channels). Each stays hidden until its keys are set.
+    'apple' => ['client_id' => env('APPLE_CLIENT_ID', 'com.peytonghalib.app')], // the iOS bundle id
+
     // Google sign-in (OAuth web client). Authorized redirect URI: {APP_URL}/auth/google/callback
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'mobile_client_ids' => env('GOOGLE_MOBILE_CLIENT_IDS'), // comma list: the app's web client id, used as the ID token audience
     ],
 
     'ebay' => [

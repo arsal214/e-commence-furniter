@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -91,7 +92,13 @@ class MobileController extends Controller
         if (! $user || $user->isAdmin() || $user->banned_at || ! Hash::check($d['password'], $user->password)) {
             return response()->json(['message' => 'The provided credentials do not match our records.'], 422);
         }
-        // Same second step as the website: a store with 2FA on needs its code before a token is issued.
+
+        return $this->enter($user);
+    }
+
+    /** Same second step as the website: a store with 2FA on needs its code before a token is issued. */
+    private function enter(User $user)
+    {
         if ($user->two_factor_secret) {
             $challenge = Str::random(40);
             Cache::put("m2fa:{$challenge}", ['id' => $user->id, 'tries' => 0], now()->addMinutes(5));
@@ -100,6 +107,59 @@ class MobileController extends Controller
         }
 
         return $this->session($user, $user->isSeller() ? 'seller' : 'buyer');
+    }
+
+    /** Google sign-in: the phone sends Google's ID token, which Google itself confirms for us. */
+    public function google(Request $request)
+    {
+        $d = $request->validate(['id_token' => ['required', 'string', 'max:4096']]);
+        $ids = array_filter([config('services.google.client_id'), ...explode(',', (string) config('services.google.mobile_client_ids'))]);
+        abort_if(! $ids, 404);
+        try {
+            $g = Http::timeout(15)->get('https://oauth2.googleapis.com/tokeninfo', ['id_token' => $d['id_token']])->throw()->json();
+        } catch (\Throwable $e) {
+            return response()->json(['message' => 'Google sign-in could not be confirmed. Please try again.'], 422);
+        }
+        if (! in_array($g['aud'] ?? '', array_map('trim', $ids), true) || empty($g['sub']) || empty($g['email']) || ($g['email_verified'] ?? '') !== 'true') {
+            return response()->json(['message' => 'Your Google account has no verified email address.'], 422);
+        }
+
+        return $this->social('google_id', $g['sub'], $g['email'], $g['name'] ?? null);
+    }
+
+    /** Apple sign-in: checks the signed identity token against Apple's public keys. */
+    public function apple(Request $request)
+    {
+        $d = $request->validate(['identity_token' => ['required', 'string', 'max:4096'], 'name' => ['nullable', 'string', 'max:255']]);
+        try {
+            $keys = Cache::remember('apple-jwks', 3600, fn () => Http::timeout(15)->get('https://appleid.apple.com/auth/keys')->throw()->json());
+            $c = \Firebase\JWT\JWT::decode($d['identity_token'], \Firebase\JWT\JWK::parseKeySet($keys, 'RS256'));
+        } catch (\Throwable $e) {
+            return response()->json(['message' => 'Apple sign-in could not be confirmed. Please try again.'], 422);
+        }
+        $verified = in_array($c->email_verified ?? false, [true, 'true'], true);
+        if (($c->iss ?? '') !== 'https://appleid.apple.com' || ($c->aud ?? '') !== config('services.apple.client_id') || empty($c->sub) || empty($c->email) || ! $verified) {
+            return response()->json(['message' => 'Your Apple account has no verified email address.'], 422);
+        }
+
+        return $this->social('apple_id', $c->sub, $c->email, $d['name'] ?? null);
+    }
+
+    /** Known provider id signs in; a verified email matching an account links to it; otherwise a buyer account is made. */
+    private function social(string $column, string $sub, string $email, ?string $name)
+    {
+        $user = User::where($column, $sub)->first() ?? User::where('email', $email)->first();
+        if ($user && ($user->isAdmin() || $user->banned_at)) {
+            return response()->json(['message' => 'This account cannot sign in here.'], 422);
+        }
+        if ($user) {
+            $user->forceFill([$column => $user->{$column} ?: $sub, 'email_verified_at' => $user->email_verified_at ?? now()])->save();
+        } else {
+            $user = User::forceCreate(['name' => mb_substr($name ?: strtok($email, '@'), 0, 255), 'email' => $email, 'role' => 'customer',
+                'password' => Hash::make(Str::random(40)), $column => $sub, 'email_verified_at' => now()]);
+        }
+
+        return $this->enter($user);
     }
 
     public function twoFactor(Request $request)
@@ -239,6 +299,27 @@ class MobileController extends Controller
         return $request->user()->orders()->latest('id')->paginate(20)
             ->through(fn ($o) => ['order' => $o->tracking_number, 'status' => $o->status, 'paid' => $o->payment_status === 'paid',
                 'total' => (float) $o->total, 'date' => $o->created_at->toDateString()]);
+    }
+
+    /** Starts (or resumes) the card/Apple Pay/Google Pay payment for the app's native payment sheet. */
+    public function pay(Request $request, string $tracking)
+    {
+        $o = Order::where('user_id', $request->user()->id)->where('tracking_number', $tracking)->firstOrFail();
+        abort_unless($o->awaitingPayment(), 422, 'This order does not need payment.');
+
+        \Stripe\Stripe::setApiKey(config('services.stripe.secret'));
+        $checkout = app(\App\Http\Controllers\CheckoutController::class);
+        try {
+            $intent = $checkout->paymentIntentFor($o);
+        } catch (\Throwable $e) {
+            \Log::error('App payment could not start for order #' . $o->id . ': ' . $e->getMessage());
+            abort(502, 'Payment could not be started. Please try again.');
+        }
+        abort_if($intent->status === 'succeeded', 422, 'This order is already paid.');
+        $o->update(['stripe_payment_intent' => $intent->id, 'stripe_livemode' => $checkout->stripeLivemode()]);
+
+        return ['client_secret' => $intent->client_secret, 'publishable_key' => config('services.stripe.key'),
+            'test' => str_contains((string) config('services.stripe.key'), '_test_'), 'name' => $o->name, 'email' => $o->email];
     }
 
     public function orderShow(Request $request, string $tracking)

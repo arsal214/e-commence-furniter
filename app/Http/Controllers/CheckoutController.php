@@ -658,7 +658,7 @@ class CheckoutController extends Controller
      * created against the other set of keys — and its amount is re-synced in
      * case the order total moved since.
      */
-    protected function paymentIntentFor(Order $order): PaymentIntent
+    public function paymentIntentFor(Order $order): PaymentIntent
     {
         $amount = (int) round($order->total * 100);
 
@@ -715,7 +715,7 @@ class CheckoutController extends Controller
      * secret key is checked first because it is the key that actually takes the
      * money; if the two were ever mismatched, that is the one that decided.
      */
-    protected function stripeLivemode(): ?bool
+    public function stripeLivemode(): ?bool
     {
         foreach ([config('services.stripe.secret'), config('services.stripe.key')] as $key) {
             $key = (string) $key;
