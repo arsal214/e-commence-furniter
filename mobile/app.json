@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "name": "Peyton Ghalib",
+    "slug": "peyton-ghalib",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.peytonghalib.app",
+      "usesAppleSignIn": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#EA580C",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "package": "com.peytonghalib.app",
+      "googleServicesFile": "./google-services.json"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "color": "#bb976d"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Peyton Ghalib uses your photos so you can add pictures to your product reviews."
+        }
+      ],
+      [
+        "@stripe/stripe-react-native",
+        {
+          "merchantIdentifier": "merchant.com.peytonghalib.app",
+          "enableGooglePay": true
+        }
+      ],
+      "@react-native-google-signin/google-signin",
+      "expo-apple-authentication"
+    ],
+    "scheme": "peytonghalib"
+  }
+}
