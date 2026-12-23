@@ -120,8 +120,9 @@ class MobileController extends Controller
         $user = auth('sanctum')->user();
         $seed = ((int) $request->query('seed', 0) + crc32(mb_strtolower($term)) + ($user?->id ?? 0) * 7919) % 1000003;
         $ads = app(\App\Services\AdService::class)->activeSellerIds();
-        $promoted = $ads ? 'CASE WHEN products.seller_id IN (' . implode(',', array_map('intval', $ads)) . ') AND products.stock > 0 THEN 1 ELSE 0 END' : '0';
-        $q->orderByRaw("{$promoted} DESC, ((products.id * 2654435761 + {$seed} * 40503) % 1000) DESC")->orderByDesc('products.id');
+        $rotate = "((products.id * 2654435761 + {$seed} * 40503) % 1000) DESC";
+        // No constant ORDER BY term when nobody promotes: MySQL would read "0 DESC" as a column position.
+        $q->orderByRaw($ads ? 'CASE WHEN products.seller_id IN (' . implode(',', array_map('intval', $ads)) . ") AND products.stock > 0 THEN 1 ELSE 0 END DESC, {$rotate}" : $rotate)->orderByDesc('products.id');
     }
 
     /**
