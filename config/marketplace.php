@@ -7,6 +7,8 @@ return [
     // Turn on once Klarna / Afterpay are enabled in the Stripe dashboard; the product page then advertises paying in 4.
     'pay_later' => env('PAY_LATER_ENABLED', false),
     'promoted_percent' => 1,
+    // Admin > Store Settings > Mobile app: show "Open seller sign-up" on the app's Sell tab.
+    'mobile_seller_signup' => true,
     // Both switches are set from Admin > Finance.
     'payouts_auto' => true,
     'commission_auto_withdraw' => false,

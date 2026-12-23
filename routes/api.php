@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     Route::get('banners', [MobileController::class, 'banners']);
+    Route::get('app-config', [MobileController::class, 'appConfig']);
     Route::get('categories', [MobileController::class, 'categories']);
     Route::get('categories/{slug}', [MobileController::class, 'category']);
     Route::get('products', [MobileController::class, 'products']);
@@ -49,6 +50,11 @@ Route::prefix('v1')->group(function () {
         Route::post('conversations', [AccountApiController::class, 'start'])->middleware('throttle:20,1');
         Route::get('conversations/{id}', [AccountApiController::class, 'messages']);
         Route::post('conversations/{id}', [AccountApiController::class, 'send'])->middleware('throttle:60,1');
+        Route::post('conversations/{id}/block', [AccountApiController::class, 'block'])->middleware('throttle:20,1');
+        Route::get('blocks', [AccountApiController::class, 'blocks']);
+        Route::delete('blocks/{seller}', [AccountApiController::class, 'unblock']);
+        Route::post('reviews/{id}/report', [\App\Http\Controllers\Api\MobileController::class, 'reportReview'])->middleware('throttle:10,1');
+        Route::post('conversations/{id}/report', [AccountApiController::class, 'report'])->middleware('throttle:10,1');
 
         Route::prefix('seller')->group(function () {
             Route::get('listings', [SellerMobileController::class, 'listings']);

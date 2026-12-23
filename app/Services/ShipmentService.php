@@ -32,7 +32,7 @@ class ShipmentService
 
             $shipment = Shipment::firstOrCreate(['order_id' => $order->id, 'seller_id' => $sellerId], ['status' => 'pending', 'gross' => $gross, 'fee' => $fee, 'net' => round($gross - $fee, 2)]);
             if ($shipment->wasRecentlyCreated && ($owner = Seller::find($sellerId)?->user_id)) {
-                app(PushService::class)->send($owner, 'New order', "{$items->sum('qty')} item(s) to ship - order {$order->tracking_number}", ['screen' => 'sorders']);
+                app(PushService::class)->send($owner, 'New order', "{$items->sum('qty')} item(s) to ship - order {$order->tracking_number}", ['screen' => 'sorders', 'mode' => 'seller']);
             }
         }
     }
@@ -135,7 +135,7 @@ class ShipmentService
         $order = $s->order;
         $order->forceFill(['carrier' => $s->carrier, 'supplier_tracking' => $s->tracking_number])->save();
         if ($order->user_id) {
-            app(PushService::class)->send($order->user_id, 'Your order has shipped', "{$s->carrier} {$s->tracking_number} - order {$order->tracking_number}", ['screen' => 'order', 'order' => $order->tracking_number]);
+            app(PushService::class)->send($order->user_id, 'Your order has shipped', "{$s->carrier} {$s->tracking_number} - order {$order->tracking_number}", ['screen' => 'order', 'order' => $order->tracking_number, 'mode' => 'buyer']);
         }
         try {
             Mail::to($order->email)->send(new OrderShippedMail($order));

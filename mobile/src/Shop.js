@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Share, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Share, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
+import { SvgUri } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { interestQuery, loadInterest, noteCategory, noteSearch, noteView } from './interest';
-import { SafeAreaView, Back, BG, Btn, Err, GOLD, INK, MAXW, MUTED, NAVY, WEB, card, Stars, Title, call, inputStyle, money, payOrder, usePaged } from './common';
+import { SafeAreaView, Back, BG, Btn, Err, StatePicker, GOLD, INK, MAXW, MUTED, NAVY, WEB, card, Stars, Title, call, inputStyle, money, payOrder, usePaged } from './common';
 
 const Screen = ({ children, pad = 16 }) => <SafeAreaView style={{ flex: 1, backgroundColor: BG, padding: pad }}>{children}</SafeAreaView>;
 const priceText = (p) => `${p.from ? 'From ' : ''}${money(p.price)}`;
@@ -246,6 +247,8 @@ const Chips = ({ label, options, value, onPick }) => (
   </View>
 );
 
+// Same logos as the website footer's "We accept" row.
+const PAY_LOGOS = ['cards/visa', 'cards/mastercard', 'cards/american-express', 'cards/discover', 'cards/maestro', 'cards/diners', 'cards/jcb', 'cards/unionpay', 'wallets/apple-pay', 'wallets/google-pay'];
 const timeLeft = (iso) => {
   const m = Math.floor((new Date(iso) - Date.now()) / 60000);
   if (m <= 0) return 'Ended';
@@ -536,10 +539,14 @@ export function Detail({ nav, auth, params, cart = [], cartApi, askLogin }) {
             </Sec>
 
             <Sec title="Payments">
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-                {['Credit / debit card', 'Apple Pay', 'Google Pay'].map((m) => <View key={m} style={{ borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 }}><Text style={{ color: INK, fontSize: 12.5, fontWeight: '600' }}>{m}</Text></View>)}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+                {PAY_LOGOS.map((k) => (
+                  <View key={k} style={{ width: 58, height: 38, borderRadius: 8, borderWidth: 1, borderColor: '#E5E7EB', backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+                    <SvgUri uri={`https://cdn.jsdelivr.net/gh/datatrans/payment-logos@master/assets/${k}.svg`} width={46} height={28} />
+                  </View>
+                ))}
               </View>
-              <Text style={{ color: MUTED, fontSize: 12, marginTop: 8 }}>Secure checkout powered by Stripe.</Text>
+              <Text style={{ color: MUTED, fontSize: 12, marginTop: 10 }}>Secure checkout.</Text>
             </Sec>
 
             {p.seller ? (
@@ -564,6 +571,7 @@ export function Detail({ nav, auth, params, cart = [], cartApi, askLogin }) {
                   {r.comment ? <Text style={{ color: INK, marginTop: 2, lineHeight: 20 }}>{r.comment}</Text> : null}
                   {r.photos.length ? <ScrollView horizontal style={{ marginTop: 6 }} contentContainerStyle={{ gap: 6 }}>{r.photos.map((u) => <Image key={u} source={{ uri: u }} style={{ width: 70, height: 70, borderRadius: 6 }} />)}</ScrollView> : null}
                   {r.reply ? <Text style={{ color: MUTED, marginTop: 4 }}>Seller: {r.reply}</Text> : null}
+                  {auth && r.id ? <Pressable hitSlop={8} onPress={() => Alert.alert('Report this review?', 'Our team will take a look.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Report', style: 'destructive', onPress: () => call(`/reviews/${r.id}/report`, { method: 'POST', body: { reason: 'Reported from the app' } }, auth.token).then(() => Alert.alert('Thanks', 'We will look into it.')).catch((e) => Alert.alert('Could not report', e.message)) }])}><Text style={{ color: '#9CA3AF', fontSize: 12, marginTop: 6 }}>Report</Text></Pressable> : null}
                   <Text style={{ color: '#9CA3AF', fontSize: 11, marginTop: 2 }}>{r.date}</Text>
                 </View>
               )) : <Text style={{ color: MUTED, marginTop: 8 }}>No reviews yet.</Text>}
@@ -753,7 +761,7 @@ export function Checkout({ nav, auth, params, cart, cartApi }) {
           {field('address', 'Street address')}
           {field('city', 'City')}
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            {field('state', 'State', { autoCapitalize: 'characters' }, { flex: 1 })}
+            <View style={{ flex: 1 }}><StatePicker value={f.state} onChange={set('state')} /></View>
             {field('zip', 'ZIP', { keyboardType: 'number-pad' }, { flex: 1 })}
             {field('country', 'Country', { autoCapitalize: 'characters', maxLength: 2 }, { width: 80 })}
           </View>

@@ -25,6 +25,14 @@ class MobileController extends Controller
 {
     private const TOKEN_DAYS = 30;
 
+    /** Switches the admin controls from Store Settings (the API does not run the web middleware that applies them). */
+    public function appConfig()
+    {
+        \App\Support\StoreSettings::apply();
+
+        return ['seller_signup' => (bool) config('marketplace.mobile_seller_signup')];
+    }
+
     public function banners()
     {
         return \App\Models\MobileBanner::active()->get()->map(fn ($b) => [
@@ -85,16 +93,35 @@ class MobileController extends Controller
     public function products(Request $request)
     {
         $q = Product::visible()->with(['category:id,name', 'variants']);
+        if ($me = auth('sanctum')->user()) { // a store the shopper blocked disappears from their feed
+            $blocked = DB::table('buyer_blocks')->where('user_id', $me->id)->pluck('seller_id')->all();
+            $blocked && $q->where(fn ($x) => $x->whereNull('products.seller_id')->orWhereNotIn('products.seller_id', $blocked));
+        }
         if ($c = $request->query('category')) {
             $q->whereHas('category', fn ($x) => $x->where('slug', $c)->orWhereHas('parent', fn ($p) => $p->where('slug', $c)));
         }
         if ($s = $request->query('q')) {
-            $q->where('name', 'like', '%' . addcslashes($s, '%_') . '%')->latest('id'); // a search keeps newest first
+            $q->where('name', 'like', '%' . addcslashes($s, '%_') . '%');
+            $this->rotateSellers($q, $request, $s);
         } else {
             $this->personalise($q, $request); // the browse feed: shuffled, with what this shopper likes pushed up
         }
 
         return $q->paginate(20)->through(fn ($p) => $this->card($p));
+    }
+
+    /**
+     * Search order. When many sellers list the same item, each shopper (and each search) sees a different seller on top, so
+     * every seller gets a fair turn. Sellers running promoted listings come first, then the rest in that rotating order.
+     * The order is stable for one shopper + search (pages don't reshuffle), because it hashes product id with a per-shopper seed.
+     */
+    private function rotateSellers($q, Request $request, string $term): void
+    {
+        $user = auth('sanctum')->user();
+        $seed = ((int) $request->query('seed', 0) + crc32(mb_strtolower($term)) + ($user?->id ?? 0) * 7919) % 1000003;
+        $ads = app(\App\Services\AdService::class)->activeSellerIds();
+        $promoted = $ads ? 'CASE WHEN products.seller_id IN (' . implode(',', array_map('intval', $ads)) . ') AND products.stock > 0 THEN 1 ELSE 0 END' : '0';
+        $q->orderByRaw("{$promoted} DESC, ((products.id * 2654435761 + {$seed} * 40503) % 1000) DESC")->orderByDesc('products.id');
     }
 
     /**
@@ -142,6 +169,20 @@ class MobileController extends Controller
         $q->orderByRaw("({$score}) + ({$noise}) DESC", $bind)->orderByDesc('products.id');
     }
 
+    /** "Report" on a review (App Store / Google Play want a way to flag user content). */
+    public function reportReview(Request $request, int $id)
+    {
+        $r = \App\Models\Review::findOrFail($id);
+        $why = (string) $request->input('reason', 'Reported from the app');
+        try {
+            \Illuminate\Support\Facades\Mail::raw("Review #{$r->id} on product #{$r->product_id} reported by user #{$request->user()->id}.\nReason: " . \Illuminate\Support\Str::limit($why, 300) . "\n\n" . \Illuminate\Support\Str::limit((string) $r->comment, 500), fn ($m) => $m->to(config('mail.contact_to') ?: config('mail.from.address'))->subject("Reported review #{$r->id}"));
+        } catch (\Throwable $e) {
+            \Log::warning('Review report email failed: ' . $e->getMessage());
+        }
+
+        return ['ok' => true];
+    }
+
     public function product(string $slug)
     {
         $p = Product::visible()->with(['category:id,name', 'productImages', 'variants', 'seller:id,slug,store_name'])->where('slug', $slug)->firstOrFail();
@@ -170,7 +211,7 @@ class MobileController extends Controller
             'related' => Product::visible()->with(['category:id,name', 'variants'])->where('products.category_id', $p->category_id)->where('products.id', '!=', $p->id)
                 ->inRandomOrder()->limit(8)->get()->map(fn ($r) => $this->card($r)),
             'rating' => $p->avgRating(), 'review_count' => $p->reviewCount(),
-            'reviews' => $p->reviews()->with('user:id,name')->limit(20)->get()->map(fn ($r) => ['name' => $r->author_name, 'rating' => (int) $r->rating,
+            'reviews' => $p->reviews()->with('user:id,name')->limit(20)->get()->map(fn ($r) => ['id' => $r->id, 'name' => $r->author_name, 'rating' => (int) $r->rating,
                 'comment' => $r->comment, 'verified' => (bool) $r->is_verified, 'date' => $r->created_at->toDateString(), 'reply' => $r->seller_reply,
                 'photos' => collect($r->photos)->map(fn ($f) => Storage::url($f))->all()]),
             'wishlisted' => $me ? Wishlist::where('user_id', $me->id)->where('product_id', $p->id)->exists() : false,
@@ -327,6 +368,9 @@ class MobileController extends Controller
         ]);
         // Ship only where the website does, with that country's state and postal-code rules.
         $country = config('checkout.countries.' . strtoupper($d['country']));
+        if ($country && $country['subdivisions']) {
+            $d['state'] = \App\Support\UsState::code($d['state'] ?? '', $country['subdivisions']); // "Texas" and "tx" both mean TX
+        }
         if (! $country) {
             return response()->json(['message' => 'We do not ship to that country.'], 422);
         }

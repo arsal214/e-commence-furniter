@@ -1,7 +1,8 @@
+import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { SafeAreaView, Back, BG, Btn, CheckRow, Err, GOLD, INK, MUTED, NAVY, PRIVACY_URL, TERMS_URL, Title, GOOGLE_WEB_CLIENT_ID, WEB, call, inputStyle, socialLogin } from './common';
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { SafeAreaView, Back, BG, Btn, CheckRow, Err, PasswordField, StatePicker, GOLD, INK, MUTED, NAVY, PRIVACY_URL, TERMS_URL, Title, GOOGLE_WEB_CLIENT_ID, WEB, call, inputStyle, socialLogin } from './common';
 import { GuestPrompt } from './Shop';
 
 const Screen = ({ children }) => <SafeAreaView style={{ flex: 1, backgroundColor: BG, padding: 16 }}>{children}</SafeAreaView>;
@@ -101,7 +102,7 @@ export function Auth({ nav, params, onAuth }) {
       <Title>{mode === 'login' ? 'Welcome back' : 'Create account'}</Title>
       {mode === 'register' && input('name', 'Full name', { autoCapitalize: 'words' })}
       {input('email', 'Email', { keyboardType: 'email-address' })}
-      {input('password', mode === 'register' ? 'Password (min 8)' : 'Password', { secureTextEntry: true })}
+      <PasswordField value={f.password} onChangeText={set('password')} placeholder={mode === 'register' ? 'Password (min 8)' : 'Password'} />
       <Err>{err}</Err>
       <Btn label={mode === 'login' ? 'Sign in' : 'Sign up'} onPress={submit} />
       {mode === 'register' ? (
@@ -121,39 +122,103 @@ export function Auth({ nav, params, onAuth }) {
   );
 }
 
-const MenuItem = ({ label, hint, onPress }) => (
-  <Pressable onPress={onPress} style={{ backgroundColor: '#fff', borderRadius: 10, padding: 14, marginBottom: 8 }}>
-    <Text style={{ color: INK, fontWeight: '700' }}>{label}</Text>
-    {hint ? <Text style={{ color: MUTED, fontSize: 12 }}>{hint}</Text> : null}
+const Row = ({ icon, label, hint, onPress, last, tint = GOLD }) => (
+  <Pressable onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingVertical: 13, paddingHorizontal: 14, backgroundColor: pressed ? '#F9FAFB' : '#fff', borderBottomWidth: last ? 0 : 1, borderBottomColor: '#F3F4F6' })}>
+    <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: '#FFF1E8', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={icon} size={20} color={tint} /></View>
+    <View style={{ flex: 1, marginLeft: 12 }}>
+      <Text style={{ color: INK, fontWeight: '700', fontSize: 15 }}>{label}</Text>
+      {hint ? <Text style={{ color: MUTED, fontSize: 12, marginTop: 1 }}>{hint}</Text> : null}
+    </View>
+    <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
   </Pressable>
 );
+const Group = ({ title, children }) => (
+  <View style={{ marginTop: 22 }}>
+    <Text style={{ color: MUTED, fontSize: 12, fontWeight: '800', letterSpacing: 1, marginBottom: 8, marginLeft: 4 }}>{title.toUpperCase()}</Text>
+    <View style={{ backgroundColor: '#fff', borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: '#EEF0F3', shadowColor: '#0F172A', shadowOpacity: 0.05, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 2 }}>{children}</View>
+  </View>
+);
 
-/** The "My account" tab, laid out like eBay's: header, Shopping, Selling. */
-export function AccountMenu({ nav, auth }) {
+/** The Account tab: a navy profile header, quick shortcuts, then grouped lists. */
+export function AccountMenu({ nav, auth, asBuyer, setAsBuyer, onLogout }) {
   const needLogin = (name, params) => () => (auth ? nav.go(name, params) : nav.go('auth', { mode: 'login' }));
+  const seller = !!auth?.user.is_seller;
+  const quick = [['bag-handle-outline', 'Orders', 'orders'], ['heart-outline', 'Saved', 'wishlist'], ['chatbubbles-outline', 'Messages', 'messages'], ['location-outline', 'Addresses', 'addresses']];
   return (
-    <Screen>
-      <ScrollView>
-        <Pressable onPress={auth ? () => nav.go('profile') : () => nav.go('auth', { mode: 'login' })} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
-          <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: GOLD, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: '#fff', fontWeight: '800', fontSize: 20 }}>{auth ? auth.user.name[0].toUpperCase() : '?'}</Text>
+    <SafeAreaView style={{ flex: 1, backgroundColor: BG }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+        <View style={{ backgroundColor: NAVY, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 56, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' }}>
+          <View style={{ position: 'absolute', top: -50, right: -40, width: 170, height: 170, borderRadius: 85, backgroundColor: GOLD, opacity: 0.18 }} />
+          <View style={{ position: 'absolute', bottom: -60, left: -30, width: 130, height: 130, borderRadius: 65, backgroundColor: '#fff', opacity: 0.05 }} />
+          <Pressable onPress={needLogin('profile')} style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: GOLD, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: 'rgba(255,255,255,0.25)' }}>
+              <Text style={{ color: '#fff', fontWeight: '900', fontSize: 26 }}>{auth ? (auth.user.name?.[0] || '?').toUpperCase() : '?'}</Text>
+            </View>
+            <View style={{ flex: 1, marginLeft: 14 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Text numberOfLines={1} style={{ color: '#fff', fontSize: 21, fontWeight: '800', flexShrink: 1 }}>{auth ? auth.user.name : 'Welcome'}</Text>{auth ? <Ionicons name="checkmark-circle" size={18} color="#FB923C" /> : null}</View>
+              <Text numberOfLines={1} style={{ color: '#CBD5E1', marginTop: 2 }}>{auth ? auth.user.email : 'Sign in to see your orders and saved items'}</Text>
+              {seller ? <View style={{ alignSelf: 'flex-start', marginTop: 8, backgroundColor: 'rgba(234,88,12,0.25)', borderRadius: 20, paddingHorizontal: 10, paddingVertical: 3 }}><Text style={{ color: '#FDBA74', fontWeight: '800', fontSize: 12 }}>{asBuyer ? 'Seller · buyer mode' : 'Seller'}</Text></View> : null}
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#94A3B8" />
+          </Pressable>
+          {!auth ? <View style={{ marginTop: 16 }}><Btn label="Sign in or create account" onPress={() => nav.go('auth', { mode: 'login' })} /></View> : null}
+        </View>
+
+        <View style={{ paddingHorizontal: 16, marginTop: -34 }}>
+          <View style={{ flexDirection: 'row', backgroundColor: '#fff', borderRadius: 20, paddingVertical: 14, borderWidth: 1, borderColor: '#E5E7EB', shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 }}>
+            {quick.map(([icon, label, go]) => (
+              <Pressable key={go} onPress={needLogin(go)} style={{ flex: 1, alignItems: 'center' }}>
+                <View style={{ width: 46, height: 46, borderRadius: 16, backgroundColor: '#FFF1E8', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={icon} size={22} color={GOLD} /></View>
+                <Text style={{ color: INK, fontWeight: '700', fontSize: 12, marginTop: 6 }}>{label}</Text>
+              </Pressable>
+            ))}
           </View>
-          <Text style={{ color: INK, fontSize: 20, fontWeight: '800', marginLeft: 12 }}>{auth ? auth.user.name : 'Sign in'}</Text>
-        </Pressable>
-        <Text style={{ color: INK, fontSize: 18, fontWeight: '800', marginBottom: 8 }}>Shopping</Text>
-        <MenuItem label="Saved" hint="Items you saved" onPress={needLogin('wishlist')} />
-        <MenuItem label="Purchases" hint="Your order history and tracking" onPress={needLogin('orders')} />
-        <MenuItem label="Messages" hint="Chats with sellers" onPress={needLogin('messages')} />
-        <MenuItem label="Addresses" hint="Where we deliver" onPress={needLogin('addresses')} />
-        <MenuItem label="Profile & security" hint="Name, password, delete account" onPress={needLogin('profile')} />
-        <Text style={{ color: INK, fontSize: 18, fontWeight: '800', marginVertical: 8 }}>Selling</Text>
-        <MenuItem label="Selling overview" hint="Listings, orders, payments and stats" onPress={() => nav.go('sell')} />
-        <MenuItem label="List an item" hint="Add and edit listings on our website" onPress={() => Linking.openURL(`${WEB}/seller/products/create`)} />
-        <Text style={{ color: INK, fontSize: 18, fontWeight: '800', marginVertical: 8 }}>About</Text>
-        <MenuItem label="Privacy policy" onPress={() => Linking.openURL(PRIVACY_URL)} />
-        <MenuItem label="Terms & conditions" onPress={() => Linking.openURL(TERMS_URL)} />
+
+          {seller ? (
+            <Group title="Selling">
+              {asBuyer
+                ? <Row icon="swap-horizontal" label="Switch to seller mode" hint="Back to your listings, orders and payouts" onPress={() => setAsBuyer(false)} last />
+                : (<>
+                  <Row icon="storefront-outline" label="Seller hub" hint="Listings, orders, payments and stats" onPress={() => nav.go('sell')} />
+                  <Row icon="add-circle-outline" label="List an item" hint="Add and edit listings on our website" onPress={() => Linking.openURL(`${WEB}/seller/products/create`)} />
+                  <Row icon="swap-horizontal" label="Switch to buyer mode" hint="Shop like a customer. Seller tools are hidden" onPress={() => setAsBuyer(true)} last />
+                </>)}
+            </Group>
+          ) : (
+            <Group title="Selling">
+              <Row icon="storefront-outline" label="Sell on Peyton Ghalib" hint="See what you can do as a seller" onPress={() => nav.go('sell')} last />
+            </Group>
+          )}
+
+          <Group title="Account">
+            <Row icon="person-circle-outline" label="Profile & security" hint="Name, password, delete account" onPress={needLogin('profile')} />
+            <Row icon="ban-outline" label="Blocked stores" hint="Stores you blocked" onPress={needLogin('blocked')} />
+            <Row icon="notifications-outline" label="Notifications" hint="Orders, messages and offers alerts" onPress={() => Linking.openSettings()} last />
+          </Group>
+
+          <Group title="Help">
+            <Row icon="headset-outline" label="Help & support" hint="Talk to our team" onPress={() => Linking.openURL(`${WEB}/support`)} />
+            <Row icon="return-down-back-outline" label="Return policy" onPress={() => Linking.openURL(`${WEB}/return-policy`)} />
+            <Row icon="car-outline" label="Shipping policy" onPress={() => Linking.openURL(`${WEB}/shipping-policy`)} last />
+          </Group>
+
+          <Group title="About">
+            <Row icon="shield-checkmark-outline" label="Privacy policy" onPress={() => Linking.openURL(PRIVACY_URL)} />
+            <Row icon="document-text-outline" label="Terms & conditions" onPress={() => Linking.openURL(TERMS_URL)} last />
+          </Group>
+
+          {auth ? (
+            <Pressable onPress={() => onLogout()} style={({ pressed }) => ({ marginTop: 22, backgroundColor: pressed ? '#FEE2E2' : '#fff', borderRadius: 16, paddingVertical: 14, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: '#FECACA' })}>
+              <Ionicons name="log-out-outline" size={20} color="#B91C1C" /><Text style={{ color: '#B91C1C', fontWeight: '800' }}>Sign out</Text>
+            </Pressable>
+          ) : null}
+          <View style={{ alignItems: 'center', marginTop: 24 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ionicons name="lock-closed" size={13} color="#9CA3AF" /><Text style={{ color: '#9CA3AF', fontSize: 12 }}>Secure shopping · Peyton Ghalib</Text></View>
+            <Text style={{ color: '#CBD5E1', fontSize: 11, marginTop: 4 }}>Version {Constants.expoConfig?.version || '1.0.0'}</Text>
+          </View>
+        </View>
       </ScrollView>
-    </Screen>
+    </SafeAreaView>
   );
 }
 
@@ -168,7 +233,7 @@ export function Profile({ nav, auth, onUser, onLogout }) {
   const saveName = run(async () => { onUser(await call('/me', { method: 'PATCH', body: { name } }, auth.token)); setMsg('Name saved.'); });
   const savePw = run(async () => { onUser(await call('/me/password', { method: 'POST', body: pw }, auth.token)); setPw({ current_password: '', password: '' }); setMsg('Password changed.'); });
   const remove = run(async () => { await call('/me', { method: 'DELETE', body: { confirm: del.confirm, current_password: del.current_password } }, auth.token); onLogout(false); });
-  const box = (v, set, ph, extra) => <TextInput value={v} onChangeText={set} placeholder={ph} autoCapitalize="none" style={inputStyle} {...extra} />;
+  const box = (v, set, ph, extra) => extra?.secureTextEntry ? <PasswordField value={v} onChangeText={set} placeholder={ph} /> : <TextInput value={v} onChangeText={set} placeholder={ph} autoCapitalize="none" style={inputStyle} {...extra} />;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: BG }}>
@@ -192,9 +257,9 @@ export function Profile({ nav, auth, onUser, onLogout }) {
         <Text style={{ color: 'crimson', fontSize: 18, fontWeight: '800', marginTop: 32 }}>Delete account</Text>
         {!del.open ? <Btn label="Delete my account" solid={false} onPress={() => setDel({ ...del, open: true })} /> : (
           <>
-            <Text style={{ color: INK, marginTop: 6 }}>This erases your details and cannot be undone. Orders stay on record without your name. Type DELETE and your password to confirm.</Text>
+            <Text style={{ color: INK, marginTop: 6 }}>This erases your details and cannot be undone. Orders stay on record without your name. Type DELETE and your password to confirm (no password if you signed in with Apple or Google).</Text>
             {box(del.confirm, (v) => setDel({ ...del, confirm: v }), 'Type DELETE')}
-            {box(del.current_password, (v) => setDel({ ...del, current_password: v }), 'Password', { secureTextEntry: true })}
+            {box(del.current_password, (v) => setDel({ ...del, current_password: v }), 'Password (not needed for Apple / Google)', { secureTextEntry: true })}
             <Btn label="Permanently delete" onPress={remove} />
           </>
         )}
@@ -203,25 +268,70 @@ export function Profile({ nav, auth, onUser, onLogout }) {
   );
 }
 
+const ago = (at) => {
+  if (!at) return '';
+  const d = new Date(String(at).replace(' ', 'T') + 'Z'); // the API sends UTC
+  const m = Math.floor((Date.now() - d.getTime()) / 60000);
+  if (m < 1) return 'now';
+  if (m < 60) return `${m}m`;
+  if (m < 1440) return `${Math.floor(m / 60)}h`;
+  if (m < 10080) return `${Math.floor(m / 1440)}d`;
+  return d.toLocaleDateString();
+};
+const clock = (at) => new Date(String(at).replace(' ', 'T') + 'Z').toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const Avatar = ({ name, size = 48 }) => (
+  <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#FFF1E8', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#FED7AA' }}>
+    <Text style={{ color: GOLD, fontWeight: '900', fontSize: size * 0.4 }}>{(name || '?')[0].toUpperCase()}</Text>
+  </View>
+);
+const Bar = ({ left, children, right }) => (
+  <View style={{ backgroundColor: NAVY, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingTop: 6, paddingBottom: 14, gap: 10 }}>
+    {left}<View style={{ flex: 1 }}>{children}</View>{right}
+  </View>
+);
+const BackBtn = ({ onPress }) => <Pressable onPress={onPress} accessibilityLabel="Back" hitSlop={8} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="chevron-back" size={24} color="#fff" /></Pressable>;
+
 export function Messages({ nav, auth }) {
   const [list, setList] = useState(null);
   const [err, setErr] = useState('');
-  useEffect(() => { if (auth) call('/conversations', {}, auth.token).then(setList).catch((e) => setErr(e.message)); }, [auth?.token]);
+  const load = () => call('/conversations', {}, auth.token).then(setList).catch((e) => setErr(e.message));
+  useEffect(() => { if (!auth) return; load(); const t = setInterval(load, 20000); return () => clearInterval(t); }, [auth?.token]);
   if (!auth) return <GuestPrompt nav={nav} title="Messages" />;
+  const unread = (list || []).reduce((t, c) => t + c.unread, 0);
   return (
-    <Screen>
-      <Back onPress={nav.back} />
-      <Title>Messages</Title>
-      {err ? <Err>{err}</Err> : !list ? <ActivityIndicator color={GOLD} /> : (
-        <FlatList data={list} keyExtractor={(c) => String(c.id)} ListEmptyComponent={<Text>No messages yet. Open a product and tap "Message seller".</Text>}
-          renderItem={({ item }) => (
-            <Pressable onPress={() => nav.go('thread', { id: item.id, name: item.with })} style={{ backgroundColor: '#fff', borderRadius: 10, padding: 12, marginBottom: 8 }}>
-              <Text style={{ color: INK, fontWeight: item.unread ? '800' : '600' }}>{item.with}{item.unread ? `  (${item.unread} new)` : ''}</Text>
-              <Text numberOfLines={1} style={{ color: MUTED }}>{item.last}</Text>
-            </Pressable>
-          )} />
+    <SafeAreaView style={{ flex: 1, backgroundColor: BG }}>
+      <Bar left={<BackBtn onPress={nav.back} />}>
+        <Text style={{ color: '#fff', fontSize: 20, fontWeight: '800' }}>Messages</Text>
+        <Text style={{ color: '#CBD5E1', fontSize: 12 }}>{unread ? `${unread} unread` : 'You are all caught up'}</Text>
+      </Bar>
+      {err ? <View style={{ padding: 16 }}><Err>{err}</Err></View> : !list ? <ActivityIndicator color={GOLD} style={{ marginTop: 30 }} /> : (
+        <FlatList data={list} keyExtractor={(c) => String(c.id)} contentContainerStyle={{ padding: 14, flexGrow: 1 }}
+          ListEmptyComponent={<View style={{ alignItems: 'center', marginTop: 60, paddingHorizontal: 30 }}>
+            <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: '#FFF1E8', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="chatbubbles-outline" size={40} color={GOLD} /></View>
+            <Text style={{ color: INK, fontWeight: '800', fontSize: 18, marginTop: 16 }}>No messages yet</Text>
+            <Text style={{ color: MUTED, textAlign: 'center', marginTop: 6, lineHeight: 20 }}>Open any product and tap "Message" to ask the seller a question.</Text>
+          </View>}
+          renderItem={({ item }) => {
+            const offer = String(item.last || '').startsWith('[Offer]');
+            return (
+              <Pressable onPress={() => nav.go('thread', { id: item.id, name: item.with, canBlock: item.role === 'buyer' })} style={({ pressed }) => ({ backgroundColor: pressed ? '#F9FAFB' : '#fff', borderRadius: 18, padding: 14, marginBottom: 10, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: item.unread ? '#FED7AA' : '#EEF0F3' })}>
+                <Avatar name={item.with} />
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <Text numberOfLines={1} style={{ flex: 1, color: INK, fontWeight: item.unread ? '800' : '700', fontSize: 16 }}>{item.with}</Text>
+                    <Text style={{ color: item.unread ? GOLD : '#9CA3AF', fontSize: 12, fontWeight: item.unread ? '800' : '500', marginLeft: 8 }}>{ago(item.at)}</Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3, gap: 6 }}>
+                    {offer ? <View style={{ backgroundColor: '#DCFCE7', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 }}><Text style={{ color: '#15803D', fontSize: 11, fontWeight: '800' }}>OFFER</Text></View> : null}
+                    <Text numberOfLines={1} style={{ flex: 1, color: item.unread ? INK : MUTED }}>{String(item.last || '').replace('[Offer] ', '')}</Text>
+                    {item.unread ? <View style={{ minWidth: 22, height: 22, borderRadius: 11, backgroundColor: GOLD, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}><Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{item.unread}</Text></View> : null}
+                  </View>
+                </View>
+              </Pressable>
+            );
+          }} />
       )}
-    </Screen>
+    </SafeAreaView>
   );
 }
 
@@ -231,40 +341,90 @@ export function Thread({ nav, auth, params }) {
   const [msgs, setMsgs] = useState([]);
   const [body, setBody] = useState('');
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
   const list = useRef(null);
 
   const load = () => id && call(`/conversations/${id}`, {}, auth.token).then(setMsgs).catch((e) => setErr(e.message));
-  useEffect(() => { load(); if (!id) return; const t = setInterval(load, 15000); return () => clearInterval(t); }, [id]);
+  useEffect(() => { load(); if (!id) return; const t = setInterval(load, 8000); return () => clearInterval(t); }, [id]);
 
+  const block = () => Alert.alert('Block this store?', 'You will not get messages from it and its items will leave your feed. You can unblock it later in Account > Blocked stores.', [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Block', style: 'destructive', onPress: () => call(`/conversations/${id}/block`, { method: 'POST' }, auth.token).then(() => nav.back()).catch((e) => Alert.alert('Could not block', e.message)) },
+  ]);
+  const menu = () => Alert.alert(params.name || 'Chat', undefined, [
+    { text: 'Report this chat', onPress: report },
+    ...(params.canBlock ? [{ text: 'Block this store', style: 'destructive', onPress: block }] : []),
+    { text: 'Cancel', style: 'cancel' },
+  ]);
+  const report = () => Alert.alert('Report this chat?', 'Our team will review the conversation. Use this for spam, abuse or anything unsafe.', [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Report', style: 'destructive', onPress: () => call(`/conversations/${id}/report`, { method: 'POST', body: { reason: 'Reported from the app' } }, auth.token).then(() => Alert.alert('Thanks', 'We will look into it.')).catch((e) => Alert.alert('Could not report', e.message)) },
+  ]);
   const send = async () => {
     const text = body.trim();
-    if (!text) return;
-    setErr('');
+    if (!text || busy) return;
+    setErr(''); setBusy(true);
     try {
       if (id) await call(`/conversations/${id}`, { method: 'POST', body: { body: text } }, auth.token);
       else setId((await call('/conversations', { method: 'POST', body: { seller: params.seller, body: text } }, auth.token)).id);
       setBody('');
       if (id) load();
-    } catch (e) { setErr(e.message); }
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
 
   return (
-    <Screen>
-      <Back onPress={nav.back} />
-      <Text style={{ fontSize: 20, fontWeight: '800', color: INK, marginVertical: 10 }}>{params.name}</Text>
-      <FlatList ref={list} data={msgs} keyExtractor={(m) => String(m.id)} onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
-        ListEmptyComponent={<Text style={{ color: MUTED }}>Say hello.</Text>}
-        renderItem={({ item }) => (
-          <View style={{ alignSelf: item.mine ? 'flex-end' : 'flex-start', maxWidth: '80%', backgroundColor: item.mine ? GOLD : '#fff', borderRadius: 12, padding: 10, marginBottom: 6 }}>
-            <Text style={{ color: item.mine ? '#fff' : INK }}>{item.body}</Text>
-          </View>
-        )} />
-      <Err>{err}</Err>
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-        <TextInput value={body} onChangeText={setBody} placeholder="Write a message" multiline maxLength={2000} style={{ ...inputStyle, flex: 1, marginTop: 0, maxHeight: 100 }} />
-        <Pressable onPress={send}><Text style={{ color: GOLD, fontWeight: '800' }}>Send</Text></Pressable>
-      </View>
-    </Screen>
+    <SafeAreaView style={{ flex: 1, backgroundColor: BG }}>
+      <Bar left={<BackBtn onPress={nav.back} />} right={id ? <Pressable onPress={menu} hitSlop={8} accessibilityLabel='Chat options' style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}><Ionicons name='ellipsis-horizontal' size={20} color='#fff' /></Pressable> : <Avatar name={params.name} size={40} />}>
+        <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{params.name || 'Chat'}</Text>
+        <Text style={{ color: '#CBD5E1', fontSize: 12 }}>Usually replies within a day</Text>
+      </Bar>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        <FlatList ref={list} data={msgs} keyExtractor={(m) => String(m.id)} contentContainerStyle={{ padding: 14, flexGrow: 1 }} onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
+          ListEmptyComponent={<View style={{ alignItems: 'center', marginTop: 50 }}><Ionicons name="hand-left-outline" size={36} color={GOLD} /><Text style={{ color: MUTED, marginTop: 8 }}>Say hello and ask your question.</Text></View>}
+          renderItem={({ item }) => {
+            const offer = item.body.startsWith('[Offer]');
+            return (
+              <View style={{ alignSelf: item.mine ? 'flex-end' : 'flex-start', maxWidth: '82%', marginBottom: 8 }}>
+                <View style={{ backgroundColor: item.mine ? GOLD : '#fff', borderRadius: 18, borderBottomRightRadius: item.mine ? 4 : 18, borderBottomLeftRadius: item.mine ? 18 : 4, paddingHorizontal: 14, paddingVertical: 10, borderWidth: item.mine ? 0 : 1, borderColor: '#EEF0F3' }}>
+                  {offer ? <Text style={{ color: item.mine ? '#FFEDD5' : '#15803D', fontSize: 11, fontWeight: '800', marginBottom: 2 }}>OFFER</Text> : null}
+                  <Text style={{ color: item.mine ? '#fff' : INK, fontSize: 15, lineHeight: 21 }}>{offer ? item.body.replace('[Offer] ', '') : item.body}</Text>
+                </View>
+                <Text style={{ color: '#9CA3AF', fontSize: 11, marginTop: 3, alignSelf: item.mine ? 'flex-end' : 'flex-start' }}>{clock(item.at)}</Text>
+              </View>
+            );
+          }} />
+        {err ? <View style={{ paddingHorizontal: 14 }}><Err>{err}</Err></View> : null}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, padding: 10, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#E5E7EB' }}>
+          <TextInput value={body} onChangeText={setBody} placeholder="Write a message" placeholderTextColor="#9CA3AF" multiline maxLength={2000} style={{ flex: 1, maxHeight: 110, backgroundColor: '#F3F4F6', borderRadius: 22, paddingHorizontal: 16, paddingVertical: 10, fontSize: 15, color: INK }} />
+          <Pressable onPress={send} disabled={!body.trim() || busy} accessibilityLabel="Send" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: body.trim() ? GOLD : '#FDBA74', alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="send" size={19} color="#fff" />
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+/** Stores this shopper blocked, with Unblock. */
+export function Blocked({ nav, auth }) {
+  const [list, setList] = useState(null);
+  const load = () => call('/blocks', {}, auth.token).then(setList).catch(() => setList([]));
+  useEffect(() => { load(); }, []);
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: BG }}>
+      <Bar left={<BackBtn onPress={nav.back} />}><Text style={{ color: '#fff', fontSize: 20, fontWeight: '800' }}>Blocked stores</Text></Bar>
+      {!list ? <ActivityIndicator color={GOLD} style={{ marginTop: 30 }} /> : (
+        <FlatList data={list} keyExtractor={(b) => String(b.id)} contentContainerStyle={{ padding: 14 }}
+          ListEmptyComponent={<Text style={{ color: MUTED, textAlign: 'center', marginTop: 40 }}>You have not blocked any store.</Text>}
+          renderItem={({ item }) => (
+            <View style={{ backgroundColor: '#fff', borderRadius: 16, padding: 14, marginBottom: 10, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#EEF0F3' }}>
+              <Avatar name={item.name} size={42} />
+              <Text numberOfLines={1} style={{ flex: 1, marginLeft: 12, color: INK, fontWeight: '700' }}>{item.name}</Text>
+              <Pressable onPress={() => call(`/blocks/${item.id}`, { method: 'DELETE' }, auth.token).then(load)} hitSlop={8}><Text style={{ color: GOLD, fontWeight: '800' }}>Unblock</Text></Pressable>
+            </View>
+          )} />
+      )}
+    </SafeAreaView>
   );
 }
 
@@ -305,7 +465,7 @@ export function Addresses({ nav, auth }) {
             {field('address', 'Street address')}
             {field('address2', 'Apt, suite (optional)')}
             {field('city', 'City')}
-            {field('state', 'State (e.g. TX)', { autoCapitalize: 'characters', maxLength: 2 })}
+            <StatePicker value={form.state} onChange={(v) => setForm({ ...form, state: v })} />
             {field('zip', 'ZIP')}
             <Btn label="Save address" onPress={save} />
             <Btn label="Cancel" solid={false} onPress={() => setForm(null)} />

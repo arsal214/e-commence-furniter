@@ -100,6 +100,7 @@ class AuctionService
             $p->update(['price' => $price] + ($extend ? ['auction_ends_at' => now()->addMinutes(self::EXTEND_MINUTES), 'auction_extensions' => (int) $p->auction_extensions + 1] : []));
 
             if ($outbid && $newLeader !== $outbid) {
+                app(PushService::class)->send($outbid, "You've been outbid", "Someone bid more on \"{$p->name}\". Bid again to stay in.", ['screen' => 'detail', 'slug' => $p->slug, 'mode' => 'buyer']);
                 $this->mail(User::find($outbid)?->email, "You've been outbid on {$p->name}", "Someone bid more than your maximum on \"{$p->name}\". The current bid is $" . number_format($price, 2) . ".\n\nBid again: " . route('product-details', $p->slug));
             }
 
@@ -130,6 +131,8 @@ class AuctionService
                     }
                     Offer::create(['product_id' => $p->id, 'seller_id' => $p->seller_id, 'buyer_id' => $leader, 'amount' => $price, 'qty' => 1,
                         'status' => 'accepted', 'from_seller' => true, 'expires_at' => now()->addHours(Offer::BUY_HOURS)]);
+                    app(PushService::class)->send($leader, 'You won the auction', "\"{$p->name}\" is yours at $" . number_format($price, 2) . '. Buy it now.', ['screen' => 'detail', 'slug' => $p->slug, 'mode' => 'buyer']);
+                    $p->seller?->user_id && app(PushService::class)->send($p->seller->user_id, 'Your auction sold', "\"{$p->name}\" sold for $" . number_format($price, 2) . '.', ['screen' => 'sell', 'mode' => 'seller']);
                     $this->mail(User::find($leader)?->email, "You won: {$p->name}", "You won the auction for \"{$p->name}\" at $" . number_format($price, 2) . '. Please pay within ' . Offer::BUY_HOURS . " hours.\n\nPay now: " . route('product-details', $p->slug) . '#offer');
                     $this->mail($sellerEmail, "Your auction sold: {$p->name}", "It sold for $" . number_format($price, 2) . '. The winner has ' . Offer::BUY_HOURS . ' hours to pay; we will email you the order.');
                 });

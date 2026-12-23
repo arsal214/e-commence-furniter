@@ -56,8 +56,9 @@ class AccountApiController extends Controller
     public function destroy(Request $request, AccountController $accounts)
     {
         $user = $request->user();
-        $request->validate(['confirm' => ['required', 'in:DELETE'], 'current_password' => ['required', 'string']], ['confirm.in' => 'Type DELETE in capital letters to confirm.']);
-        if (! Hash::check((string) $request->input('current_password'), $user->password)) {
+        $social = $user->google_id || $user->apple_id; // signed up with Google / Apple: they have no password to type
+        $request->validate(['confirm' => ['required', 'in:DELETE'], 'current_password' => [$social ? 'nullable' : 'required', 'string']], ['confirm.in' => 'Type DELETE in capital letters to confirm.']);
+        if (! $social && ! Hash::check((string) $request->input('current_password'), $user->password)) {
             return response()->json(['message' => 'Your password is not right.'], 422);
         }
         if ($why = $accounts->deleteBlocker($user)) {
@@ -79,6 +80,7 @@ class AccountApiController extends Controller
     public function addAddress(Request $request)
     {
         $us = config('checkout.countries.US');
+        $request->merge(['state' => \App\Support\UsState::code($request->input('state'), $us['subdivisions'])]);
         $d = $request->validate([
             'label' => ['required', 'string', 'max:30'], 'name' => ['required', 'string', 'max:120'], 'phone' => ['nullable', 'string', 'max:30'],
             'address' => ['required', 'string', 'max:160'], 'address2' => ['nullable', 'string', 'max:80'], 'city' => ['required', 'string', 'max:80'],
@@ -129,12 +131,13 @@ class AccountApiController extends Controller
         $sellerId = $user->seller?->id;
         return Conversation::with(['seller:id,store_name', 'buyer:id,name', 'lastMessage'])
             ->where(fn ($q) => $q->where('buyer_id', $user->id)->when($sellerId, fn ($w) => $w->orWhere('seller_id', $sellerId)))
+            ->whereNotIn('seller_id', DB::table('buyer_blocks')->where('user_id', $user->id)->pluck('seller_id')->all() ?: [0])
             ->orderByDesc('last_message_at')->limit(100)->get()
             ->map(function ($c) use ($user) {
                 $side = $this->side($c, $user);
 
                 return ['id' => $c->id, 'with' => $side === 'buyer' ? ($c->seller?->store_name ?: 'Peyton Ghalib support') : $c->buyer?->name,
-                    'last' => $c->lastMessage?->body, 'at' => $c->last_message_at?->toDateTimeString(), 'unread' => $c->unreadFor($side)->count()];
+                    'last' => $c->lastMessage?->body, 'at' => $c->last_message_at?->toDateTimeString(), 'unread' => $c->unreadFor($side)->count(), 'role' => $side];
             });
     }
 
@@ -154,6 +157,44 @@ class AccountApiController extends Controller
         $result = $messages->send($c, $this->side($c, $request->user()), $request->user(), $d['body']);
 
         return $result === true ? ['ok' => true] : response()->json(['message' => $result], 422);
+    }
+
+    /** Block the store of one of my chats. */
+    public function block(Request $request, int $id)
+    {
+        $c = $this->mine($request, $id);
+        abort_unless($c->seller_id && $c->buyer_id === $request->user()->id, 422, 'Only a shopper can block a store.');
+        DB::table('buyer_blocks')->updateOrInsert(['user_id' => $request->user()->id, 'seller_id' => $c->seller_id], ['updated_at' => now(), 'created_at' => now()]);
+
+        return ['ok' => true];
+    }
+
+    public function blocks(Request $request)
+    {
+        return DB::table('buyer_blocks')->join('sellers', 'sellers.id', '=', 'buyer_blocks.seller_id')->where('buyer_blocks.user_id', $request->user()->id)
+            ->orderBy('sellers.store_name')->get(['sellers.id', 'sellers.store_name as name']);
+    }
+
+    public function unblock(Request $request, int $seller)
+    {
+        DB::table('buyer_blocks')->where('user_id', $request->user()->id)->where('seller_id', $seller)->delete();
+
+        return ['ok' => true];
+    }
+
+    /** "Report": a person flags a chat to staff (App Store and Google Play require a way to report user content). */
+    public function report(Request $request, int $id)
+    {
+        $d = $request->validate(['reason' => ['required', 'string', 'max:500']]);
+        $c = $this->mine($request, $id);
+        $last = $c->messages()->orderByDesc('id')->limit(5)->get(['from', 'body'])->map(fn ($m) => "[{$m->from}] {$m->body}")->implode("\n");
+        try {
+            \Illuminate\Support\Facades\Mail::raw("Conversation #{$c->id} reported by user #{$request->user()->id}.\nReason: {$d['reason']}\n\nLast messages:\n{$last}", fn ($m) => $m->to(config('mail.contact_to') ?: config('mail.from.address'))->subject("Reported chat #{$c->id}"));
+        } catch (\Throwable $e) {
+            \Log::warning('Report email failed: ' . $e->getMessage());
+        }
+
+        return ['ok' => true];
     }
 
     /** A shopper writes to a store ("Message seller" on a product). */

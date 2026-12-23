@@ -7,6 +7,30 @@ use Illuminate\Support\Str;
 
 class Order extends Model
 {
+    protected static function booted(): void
+    {
+        // Tell the buyer's phone when their order moves. "shipped" is pushed by ShipmentService with the tracking number.
+        static::updated(function (Order $o) {
+            if (! $o->user_id) {
+                return;
+            }
+            $say = null;
+            if ($o->wasChanged('payment_status') && $o->payment_status === 'paid') {
+                $say = ['Payment received', 'Thanks! We are getting your order ready.'];
+            } elseif ($o->wasChanged('status')) {
+                $say = match ($o->status) {
+                    'processing' => ['Order confirmed', 'The seller is preparing your order.'],
+                    'out_for_delivery' => ['Out for delivery', 'Your order is on its way to you today.'],
+                    'delivered' => ['Order delivered', 'Your order has been delivered. Enjoy!'],
+                    'cancelled', 'canceled' => ['Order cancelled', 'Your order was cancelled.'],
+                    'refunded' => ['Order refunded', 'Your refund is on its way.'],
+                    default => null,
+                };
+            }
+            $say && app(\App\Services\PushService::class)->send($o->user_id, $say[0], "{$say[1]} Order {$o->tracking_number}", ['screen' => 'order', 'order' => $o->tracking_number, 'mode' => 'buyer']);
+        });
+    }
+
     protected $fillable = [
         'user_id', 'name', 'email', 'phone', 'city', 'state', 'zip', 'country',
         'address', 'address2', 'notes', 'payment_method', 'is_gift', 'gift_message', 'registry_id',

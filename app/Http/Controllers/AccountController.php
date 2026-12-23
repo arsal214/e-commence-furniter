@@ -189,7 +189,7 @@ class AccountController extends Controller
             $user->tokens()->delete();
             \App\Models\Review::where('user_id', $user->id)->update(['reviewer_name' => 'Former customer']);
             $user->forceFill(['name' => 'Deleted user', 'email' => 'deleted-' . $user->id . '-' . \Illuminate\Support\Str::random(8) . '@deleted.invalid',
-                'password' => \Illuminate\Support\Str::random(40), 'google_id' => null, 'two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'remember_token' => null, 'email_code_hash' => null, 'banned_at' => now(), 'ban_reason' => 'Deleted by the user'])->save();
+                'password' => \Illuminate\Support\Str::random(40), 'google_id' => null, 'apple_id' => null, 'two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'remember_token' => null, 'email_code_hash' => null, 'banned_at' => now(), 'ban_reason' => 'Deleted by the user'])->save();
         });
     }
 

@@ -1,26 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, Platform, Pressable, StatusBar, Text, View } from 'react-native';
+import { BackHandler, Linking, Platform, Pressable, StatusBar, Text, View } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
+import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GOLD, INK, MUTED, TabCtx, call, setUnauthorizedHandler } from './src/common';
-import { AccountMenu, Addresses, Auth, Messages, Profile, Thread, WelcomeSheet } from './src/Account';
+import { AccountMenu, Addresses, Auth, Blocked, Messages, Profile, Thread, WelcomeSheet } from './src/Account';
 import Onboarding from './src/Onboarding';
+import NotifySheet from './src/NotifySheet';
 import { clearInterest } from './src/interest';
 import { Analytics, Payments, Sell, SellerOrders } from './src/Seller';
 import { Cart, CategoryPage, Checkout, Detail, Home, OrderDetail, Orders, Wishlist } from './src/Shop';
 
 Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }) });
 
-// Returns this phone's Expo push token, or null (no permission, simulator, or no EAS projectId yet).
+// This phone's Expo push token, or null (no permission yet, simulator, or no EAS projectId).
 async function pushToken() {
   try {
-    if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('default', { name: 'Orders', importance: Notifications.AndroidImportance.HIGH });
-    let { status } = await Notifications.getPermissionsAsync();
-    if (status !== 'granted') ({ status } = await Notifications.requestPermissionsAsync());
-    if (status !== 'granted') return null;
+    if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('default', { name: 'Orders and messages', importance: Notifications.AndroidImportance.HIGH }).catch(() => {});
     const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
     return (await Notifications.getExpoPushTokenAsync({ projectId })).data;
   } catch { return null; }
@@ -28,13 +28,24 @@ async function pushToken() {
 
 const SCREENS = {
   home: Home, category: CategoryPage, detail: Detail, cart: Cart, checkout: Checkout, wishlist: Wishlist, orders: Orders, order: OrderDetail,
-  auth: Auth, account: AccountMenu, addresses: Addresses, profile: Profile, messages: Messages, thread: Thread,
+  auth: Auth, account: AccountMenu, addresses: Addresses, profile: Profile, blocked: Blocked, messages: Messages, thread: Thread,
   sell: Sell, sorders: SellerOrders, payments: Payments, analytics: Analytics,
 };
 const TABS = [['home', 'Home', 'home'], ['wishlist', 'Saved', 'heart'], ['cart', 'Cart', 'cart'], ['account', 'Account', 'person'], ['sell', 'Sell', 'storefront']];
 
 export default function App() {
   return <SafeAreaProvider><Main /></SafeAreaProvider>;
+}
+
+/** Floating tab bar: Liquid Glass on iOS 26+, frosted blur on older iPhones, a plain card on Android. */
+function TabBg({ children }) {
+  const shape = { flexDirection: 'row', borderRadius: 32, overflow: 'hidden' };
+  if (Platform.OS === 'ios') {
+    return isLiquidGlassAvailable()
+      ? <GlassView glassEffectStyle="regular" style={shape}>{children}</GlassView>
+      : <BlurView intensity={70} tint="light" style={{ ...shape, backgroundColor: 'rgba(255,255,255,0.6)' }}>{children}</BlurView>;
+  }
+  return <View style={{ flexDirection: 'row' }}>{children}</View>; // Android keeps the plain full-width bar
 }
 
 function Main() {
@@ -57,6 +68,8 @@ function Main() {
   const cur = stack[stack.length - 1];
 
   // Phone back button: one screen back; from a tab other than Home go to Home; only then leave the app.
+  const [asBuyer, setAsBuyerState] = useState(false); // a seller browsing as a plain buyer
+  const setAsBuyer = (v) => { setAsBuyerState(v); SecureStore.setItemAsync('buyer_mode', v ? '1' : '0').catch(() => {}); v ? nav.reset('home') : nav.reset('home', 'sell'); };
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (stack.length > 1) { nav.back(); return true; }
@@ -67,6 +80,7 @@ function Main() {
   }, [stack]);
 
   useEffect(() => {
+    SecureStore.getItemAsync('buyer_mode').then((v) => setAsBuyerState(v === '1')).catch(() => {});
     SecureStore.getItemAsync('seen_intro').then((v) => setIntro(!v)).catch(() => setIntro(false));
     SecureStore.getItemAsync('auth').then((v) => v && setAuth(JSON.parse(v))).finally(() => setLoaded(true));
     SecureStore.getItemAsync('cart').then((v) => { if (v) setCart(JSON.parse(v)); ready.current = true; });
@@ -104,19 +118,52 @@ function Main() {
     clear: () => saveCart([]),
   };
 
-  // Register this phone for push once signed in.
+  // Push: register silently if already allowed, otherwise show our own ask first (at most once a week), then the phone's box.
+  const [ask, setAsk] = useState(null); // null | { blocked }
+  const register = async () => {
+    const t = await pushToken();
+    if (t) { setPush(t); call('/push-token', { method: 'POST', body: { token: t } }, auth.token).catch(() => {}); }
+  };
   useEffect(() => {
     if (!auth) return;
-    pushToken().then((t) => { if (t) { setPush(t); call('/push-token', { method: 'POST', body: { token: t } }, auth.token).catch(() => {}); } });
+    let off = false;
+    (async () => {
+      const p = await Notifications.getPermissionsAsync().catch(() => null);
+      if (!p || off) return;
+      if (p.granted) return register();
+      const last = Number(await SecureStore.getItemAsync('push_asked').catch(() => 0)) || 0;
+      if (Date.now() - last < 7 * 864e5) return;
+      setTimeout(() => !off && setAsk({ blocked: !p.canAskAgain }), 1800);
+    })();
+    return () => { off = true; };
   }, [auth?.token]);
+  const answerAsk = async (yes) => {
+    const blocked = ask?.blocked;
+    setAsk(null);
+    SecureStore.setItemAsync('push_asked', String(Date.now())).catch(() => {});
+    if (!yes) return;
+    if (blocked) return Linking.openSettings();
+    if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('default', { name: 'Orders and messages', importance: Notifications.AndroidImportance.HIGH }).catch(() => {}); // Android 13+ only asks once a channel exists
+    const r = await Notifications.requestPermissionsAsync().catch(() => null);
+    if (r?.granted) register();
+  };
 
-  // Tapping a notification opens the matching screen.
+  // Tapping a notification opens the matching screen, and switches to seller or buyer mode if it belongs to the other one.
+  const tapRef = useRef(null);
+  tapRef.current = (d) => {
+    if (!auth) return; // still loading the saved login, or signed out
+    if (d.mode === 'seller' && auth?.user.is_seller && asBuyer) { setAsBuyerState(false); SecureStore.setItemAsync('buyer_mode', '0').catch(() => {}); }
+    if (d.mode === 'buyer' && auth?.user.is_seller && !asBuyer) { setAsBuyerState(true); SecureStore.setItemAsync('buyer_mode', '1').catch(() => {}); }
+    if (d.screen === 'order' && d.order) nav.go('order', { tracking: d.order });
+    else if (d.screen === 'sorders') nav.go('sorders');
+    else if (d.screen === 'thread' && d.id) nav.go('thread', { id: d.id });
+    else if (d.screen === 'detail' && d.slug) nav.go('detail', { slug: d.slug });
+    else if (d.screen === 'sell') nav.go('sell');
+  };
   useEffect(() => {
-    const sub = Notifications.addNotificationResponseReceivedListener((r) => {
-      const d = r.notification.request.content.data || {};
-      if (d.screen === 'order' && d.order) nav.go('order', { tracking: d.order });
-      else if (d.screen === 'sorders') nav.go('sorders');
-    });
+    const open = (r) => tapRef.current(r.notification.request.content.data || {});
+    const sub = Notifications.addNotificationResponseReceivedListener(open);
+    Notifications.getLastNotificationResponseAsync().then((r) => r && open(r)).catch(() => {}); // app was closed when it was tapped
     return () => sub.remove();
   }, []);
 
@@ -136,7 +183,7 @@ function Main() {
     <View style={{ flex: 1 }}>
       <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
       <View style={{ flex: 1 }}>
-        <TabCtx.Provider value={isTab}><Screen key={stack.length} askLogin={() => setAsked(true)} nav={nav} auth={auth} params={cur.params || {}} cart={cart} cartApi={cartApi} onAuth={onAuth} onUser={onUser} onLogout={onLogout} /></TabCtx.Provider>
+        <TabCtx.Provider value={isTab}><Screen key={stack.length} askLogin={() => setAsked(true)} nav={nav} auth={auth} params={cur.params || {}} cart={cart} cartApi={cartApi} onAuth={onAuth} onUser={onUser} onLogout={onLogout} asBuyer={asBuyer} setAsBuyer={setAsBuyer} /></TabCtx.Provider>
       </View>
       <WelcomeSheet
         visible={loaded && !auth && (asked || (welcome && cur.name === 'home'))}
@@ -144,12 +191,14 @@ function Main() {
         onSignIn={() => { setWelcome(false); setAsked(false); nav.go('auth', { mode: 'login' }); }}
         onSocial={(r, then) => { setWelcome(false); setAsked(false); if (r.two_factor) nav.go('auth', { mode: 'login', challenge: r.challenge }); else onAuth(r, then); }}
       />
+      <NotifySheet visible={!!ask} blocked={ask?.blocked} onAllow={() => answerAsk(true)} onLater={() => answerAsk(false)} />
       {isTab ? (
-        <View style={{ flexDirection: 'row', backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#E5E7EB', paddingBottom: insets.bottom + 6, paddingTop: 8 }}>
-          {TABS.map(([k, label, icon]) => {
+        <View style={Platform.OS === 'ios' ? { backgroundColor: '#F3F4F6', paddingHorizontal: 14, paddingTop: 6, paddingBottom: Math.max(insets.bottom, 10) } : { backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#E5E7EB', paddingBottom: insets.bottom + 4 }}>
+        <TabBg>
+          {TABS.filter(([k]) => !(k === 'sell' && auth?.user.is_seller && asBuyer)).map(([k, label, icon]) => {
             const on = cur.name === k;
             return (
-              <Pressable key={k} onPress={() => nav.reset(k)} style={{ flex: 1, alignItems: 'center' }}>
+              <Pressable key={k} onPress={() => nav.reset(k)} style={{ flex: 1, alignItems: 'center', paddingVertical: 8 }}>
                 <View>
                   <Ionicons name={on ? icon : `${icon}-outline`} size={24} color={on ? GOLD : MUTED} />
                   {k === 'cart' && count ? (
@@ -162,6 +211,7 @@ function Main() {
               </Pressable>
             );
           })}
+        </TabBg>
         </View>
       ) : null}
     </View>

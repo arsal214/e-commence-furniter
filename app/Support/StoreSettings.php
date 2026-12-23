@@ -29,6 +29,7 @@ class StoreSettings
             'delivery_max_days' => ['Delivery estimate', 'Slowest delivery (business days)', 'End of the window. Must not be lower than the fastest.', 'int', 'checkout.delivery.max_days', 1, 45],
 
             'welcome_offer_enabled' => ['Offers & badges', 'Welcome offer master switch', 'Emergency switch. The offer itself is configured under Welcome Offer; turning this Off hides it everywhere at once.', 'bool', 'checkout.welcome_offer_enabled'],
+            'mobile_seller_signup' => ['Mobile app', 'Show "Open seller sign-up" in the app', 'On: the Sell tab offers a seller sign-up button. Off: it only shows Sign in for existing sellers.', 'bool', 'marketplace.mobile_seller_signup'],
             'sold_badge_enabled' => ['Offers & badges', 'Show "N sold" on product cards', 'Real units from paid orders in the last 30 days.', 'bool', 'checkout.sold_badge_enabled'],
             'sold_badge_min' => ['Offers & badges', 'Show "N sold" only from', 'Hide the badge below this many units.', 'int', 'checkout.sold_badge_min', 1, 1000],
 

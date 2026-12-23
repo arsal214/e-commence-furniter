@@ -1,6 +1,6 @@
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { FlatList, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -145,3 +145,50 @@ export const CheckRow = ({ on, onPress, children, hint }) => (
     </View>
   </Pressable>
 );
+
+
+/** A password box with a show/hide eye. */
+export function PasswordField({ value, onChangeText, placeholder = 'Password', style }) {
+  const [show, setShow] = useState(false);
+  return (
+    <View style={{ justifyContent: 'center' }}>
+      <TextInput placeholder={placeholder} placeholderTextColor="#9CA3AF" value={value} onChangeText={onChangeText} secureTextEntry={!show} autoCapitalize="none" autoCorrect={false} style={{ ...inputStyle, paddingRight: 48, ...style }} />
+      <Pressable onPress={() => setShow(!show)} hitSlop={8} accessibilityLabel={show ? 'Hide password' : 'Show password'} style={{ position: 'absolute', right: 14, top: 10 + 14 }}>
+        <Ionicons name={show ? 'eye-off-outline' : 'eye-outline'} size={22} color={MUTED} />
+      </Pressable>
+    </View>
+  );
+}
+
+export const US_STATES = [['AL', 'Alabama'], ['AK', 'Alaska'], ['AZ', 'Arizona'], ['AR', 'Arkansas'], ['CA', 'California'], ['CO', 'Colorado'], ['CT', 'Connecticut'], ['DE', 'Delaware'], ['DC', 'District of Columbia'], ['FL', 'Florida'], ['GA', 'Georgia'], ['HI', 'Hawaii'], ['ID', 'Idaho'], ['IL', 'Illinois'], ['IN', 'Indiana'], ['IA', 'Iowa'], ['KS', 'Kansas'], ['KY', 'Kentucky'], ['LA', 'Louisiana'], ['ME', 'Maine'], ['MD', 'Maryland'], ['MA', 'Massachusetts'], ['MI', 'Michigan'], ['MN', 'Minnesota'], ['MS', 'Mississippi'], ['MO', 'Missouri'], ['MT', 'Montana'], ['NE', 'Nebraska'], ['NV', 'Nevada'], ['NH', 'New Hampshire'], ['NJ', 'New Jersey'], ['NM', 'New Mexico'], ['NY', 'New York'], ['NC', 'North Carolina'], ['ND', 'North Dakota'], ['OH', 'Ohio'], ['OK', 'Oklahoma'], ['OR', 'Oregon'], ['PA', 'Pennsylvania'], ['RI', 'Rhode Island'], ['SC', 'South Carolina'], ['SD', 'South Dakota'], ['TN', 'Tennessee'], ['TX', 'Texas'], ['UT', 'Utah'], ['VT', 'Vermont'], ['VA', 'Virginia'], ['WA', 'Washington'], ['WV', 'West Virginia'], ['WI', 'Wisconsin'], ['WY', 'Wyoming'], ['AS', 'American Samoa'], ['GU', 'Guam'], ['MP', 'Northern Mariana Islands'], ['PR', 'Puerto Rico'], ['VI', 'U.S. Virgin Islands'], ['AA', 'Armed Forces Americas'], ['AE', 'Armed Forces Europe'], ['AP', 'Armed Forces Pacific']];
+
+/** Pick a US state from a list (stores the 2-letter code, which is what the server expects). */
+export function StatePicker({ value, onChange, style }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const shown = US_STATES.filter(([c, n]) => !q || n.toLowerCase().includes(q.toLowerCase()) || c.toLowerCase() === q.toLowerCase());
+  const name = US_STATES.find(([c]) => c === String(value).toUpperCase())?.[1];
+  return (
+    <>
+      <Pressable onPress={() => { setQ(''); setOpen(true); }} style={{ ...inputStyle, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', ...style }}>
+        <Text style={{ color: name ? INK : '#9CA3AF', fontSize: 15 }}>{name || 'State'}</Text>
+        <Ionicons name="chevron-down" size={18} color={MUTED} />
+      </Pressable>
+      <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: '#fff', paddingTop: 40 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 10 }}>
+            <TextInput autoFocus value={q} onChangeText={setQ} placeholder="Search state" placeholderTextColor="#9CA3AF" style={{ ...inputStyle, flex: 1, marginTop: 0 }} />
+            <Pressable onPress={() => setOpen(false)} hitSlop={8}><Text style={{ color: GOLD, fontWeight: '800' }}>Close</Text></Pressable>
+          </View>
+          <FlatList data={shown} keyboardShouldPersistTaps="handled" keyExtractor={([c]) => c} contentContainerStyle={{ padding: 16 }}
+            renderItem={({ item: [c, n] }) => (
+              <Pressable onPress={() => { onChange(c); setOpen(false); }} style={{ paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#F3F4F6', flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ color: INK, fontSize: 16, fontWeight: c === String(value).toUpperCase() ? '800' : '400' }}>{n}</Text>
+                <Text style={{ color: MUTED }}>{c}</Text>
+              </Pressable>
+            )} />
+        </View>
+      </Modal>
+    </>
+  );
+}

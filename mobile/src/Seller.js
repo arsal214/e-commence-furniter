@@ -22,11 +22,21 @@ const Seg = ({ tabs, value, onPick }) => (
   </View>
 );
 
-const STEPS = [['storefront-outline', 'Sign up on our website', 'Add your business, ID and bank details.'], ['shield-checkmark-outline', 'Get approved', 'We review your store, usually within a few days.'], ['phone-portrait-outline', 'Sign in here', 'Use the same email to manage everything from your phone.']];
+// What a seller can do from the app once approved.
+const CAN = [
+  ['pricetags-outline', 'Manage your listings', 'Update prices and stock in seconds.'],
+  ['receipt-outline', 'Ship orders', 'Add tracking and mark orders delivered.'],
+  ['wallet-outline', 'Track your payouts', 'See what is coming and what was paid.'],
+  ['bar-chart-outline', 'See how you are doing', 'Sales, low-stock alerts and more.'],
+  ['chatbubbles-outline', 'Message buyers', 'Answer questions and offers on the go.'],
+];
 
-/** The Sell tab: sellers get their tools; everyone else is pointed to seller sign-up on the website. */
-export function Sell({ nav, auth }) {
-  if (auth?.user.is_seller) return <Seller nav={nav} auth={auth} />;
+/** The Sell tab: sellers get their tools; everyone else sees what selling offers, with Sign in and (if the admin allows) Open seller sign-up. */
+export function Sell({ nav, auth, onLogout, setAsBuyer }) {
+  const [cfg, setCfg] = useState(null); // { seller_signup } from Admin > Store Settings
+  useEffect(() => { if (!auth?.user.is_seller) call('/app-config').then(setCfg).catch(() => setCfg({ seller_signup: true })); }, [auth?.user.is_seller]);
+  if (auth?.user.is_seller) return <Seller nav={nav} auth={auth} setAsBuyer={setAsBuyer} />;
+  const signIn = () => { if (auth) onLogout(); nav.go('auth', { mode: 'login' }); }; // a buyer signs out first, to use a seller account
   return (
     <Screen>
       <ScrollView showsVerticalScrollIndicator={false}>
@@ -34,27 +44,22 @@ export function Sell({ nav, auth }) {
           <View style={{ position: 'absolute', top: -40, right: -30, width: 150, height: 150, borderRadius: 75, backgroundColor: GOLD, opacity: 0.14 }} />
           <View style={{ width: 56, height: 56, borderRadius: 16, backgroundColor: GOLD, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="storefront" size={28} color="#fff" /></View>
           <Text style={{ color: INK, fontSize: 26, fontWeight: '900', marginTop: 16 }}>Sell on Peyton Ghalib</Text>
-          <Text style={{ color: '#4B5563', marginTop: 6, lineHeight: 21 }}>Open a store to list items, ship orders and get paid.</Text>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
-            {['List items', 'Ship orders', 'Get paid'].map((t) => <View key={t} style={{ backgroundColor: '#fff', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 }}><Text style={{ color: INK, fontWeight: '700', fontSize: 12.5 }}>{t}</Text></View>)}
-          </View>
+          <Text style={{ color: '#4B5563', marginTop: 6, lineHeight: 21 }}>Run your store from your phone.</Text>
         </View>
 
-        <Text style={{ fontSize: 17, fontWeight: '800', color: INK, marginTop: 22, marginBottom: 6 }}>How it works</Text>
-        {STEPS.map(([icon, t, d], i) => (
+        <Text style={{ fontSize: 17, fontWeight: '800', color: INK, marginTop: 22, marginBottom: 6 }}>What you can do in the app</Text>
+        {CAN.map(([icon, t, d]) => (
           <View key={t} style={{ ...card, flexDirection: 'row', alignItems: 'center', padding: 14, marginTop: 8 }}>
             <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFF1E8', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={icon} size={22} color={GOLD} /></View>
             <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={{ color: INK, fontWeight: '800' }}>{i + 1}. {t}</Text>
+              <Text style={{ color: INK, fontWeight: '800' }}>{t}</Text>
               <Text style={{ color: MUTED, marginTop: 2, lineHeight: 18 }}>{d}</Text>
             </View>
           </View>
         ))}
 
-        <Btn label="Open seller sign-up" onPress={() => Linking.openURL(`${WEB}/sell/signup`)} />
-        {auth
-          ? <Text style={{ color: MUTED, marginTop: 12, lineHeight: 19, textAlign: 'center' }}>A seller account is separate from your shopping account, so use a different email. Already approved? Sign out and sign in with your seller email.</Text>
-          : <Btn label="Already a seller? Sign in" solid={false} onPress={() => nav.go('auth', { mode: 'login' })} />}
+        {cfg?.seller_signup ? <Btn label="Open seller sign-up" onPress={() => Linking.openURL(`${WEB}/sell/signup`)} /> : null}
+        <Btn label={auth ? 'Sign in with a seller account' : 'Sign in'} solid={!cfg?.seller_signup} onPress={signIn} />
       </ScrollView>
     </Screen>
   );
@@ -62,7 +67,7 @@ export function Sell({ nav, auth }) {
 
 const TOOLS = [['sorders', 'Orders', 'receipt-outline', '#FFF1E8'], ['payments', 'Payments', 'wallet-outline', '#E6F3E3'], ['analytics', 'Analytics', 'bar-chart-outline', '#E7EEF5'], ['messages', 'Messages', 'chatbubbles-outline', '#F1E9F7']];
 
-function Seller({ nav, auth }) {
+function Seller({ nav, auth, setAsBuyer }) {
   const { items, err, more, reload, refreshing, refresh } = usePaged('/seller/listings', auth.token);
   const [edit, setEdit] = useState(null); // { id, price, stock }
   const [saveErr, setSaveErr] = useState('');
@@ -75,6 +80,9 @@ function Seller({ nav, auth }) {
   const header = (
     <View>
       <Head title="Seller hub" sub={`Welcome back, ${auth.user.name?.split(' ')[0] || 'seller'}`} />
+      <Pressable onPress={() => setAsBuyer(true)} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FFF1E8', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, marginBottom: 12 }}>
+        <Ionicons name="swap-horizontal" size={16} color={GOLD} /><Text style={{ color: GOLD, fontWeight: '800' }}>Switch to buyer mode</Text>
+      </Pressable>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {TOOLS.map(([k, n, icon, tint]) => (
           <Pressable key={k} onPress={() => nav.go(k)} style={({ pressed }) => ({ ...card, opacity: pressed ? 0.85 : 1, width: '48%', flexGrow: 1, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 })}>
